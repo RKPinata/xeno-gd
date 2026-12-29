@@ -1,5 +1,5 @@
 extends ReactivityTest
-## Port of alien-signals 3.2.1 tests/trigger.spec.ts.
+## X.trigger().
 
 
 func _size_of(source: ReactiveRef) -> ReactiveComputed:

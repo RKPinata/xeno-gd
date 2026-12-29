@@ -1,6 +1,6 @@
 class_name ReactivityTest
 extends GutTest
-## Base for the ported alien-signals tests.
+## Base for the tests that are ported from JavaScript, see tools/fuzz/README.md.
 ##
 ## Like upstream's conformance adapter, every test runs inside an effect scope
 ## that is stopped afterwards. Nothing a test creates may outlive that.

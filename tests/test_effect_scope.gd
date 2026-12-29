@@ -1,5 +1,5 @@
 extends ReactivityTest
-## Port of alien-signals 3.2.1 tests/effectScope.spec.ts.
+## X.effect_scope().
 
 
 func test_scope_dispose_runs_child_effect_cleanup() -> void:

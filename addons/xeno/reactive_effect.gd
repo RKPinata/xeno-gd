@@ -1,7 +1,6 @@
 class_name ReactiveEffect
 extends ReactiveNode
-## A callback that re-runs when something it read changes (Vue's and
-## alien-signals' [code]effect()[/code]). Create one with
+## A callback that re-runs when something it read changes. Create one with
 ## [method X.effect] or [method X.watch].
 ##
 ## An effect lives until it is stopped, whether or not this object is kept.

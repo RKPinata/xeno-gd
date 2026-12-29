@@ -1,5 +1,5 @@
 extends ReactivityTest
-## Port of alien-signals 3.2.1 tests/effect.spec.ts.
+## X.effect().
 
 
 func test_should_support_custom_recurse_effect() -> void:
@@ -156,7 +156,6 @@ func test_cleanup_order_is_correct_on_outer_rerun_after_a_prior_inner_only_rerun
 
 
 func test_outer_effect_keeps_responding_to_its_own_dep_after_inner_reruns() -> void:
-	# https://github.com/stackblitz/alien-signals/issues/115
 	var a: ReactiveRef = X.ref(0)
 	var b: ReactiveRef = X.ref(0)
 	var n: Dictionary = {outer = 0, inner = 0}

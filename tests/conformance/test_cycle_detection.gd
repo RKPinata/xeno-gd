@@ -1,7 +1,7 @@
 extends ReactivityTest
 ## Port of reactive-framework-test-suite 0.0.2 src/cycleDetection.ts.
 ##
-## Upstream lets a framework either stop or throw on a cycle. alien-signals
+## Upstream lets a framework either stop or throw on a cycle. The reference
 ## never throws, so upstream's try/catch is dropped: an error in a loop fails the
 ## test instead of passing for a bounded one.
 ##

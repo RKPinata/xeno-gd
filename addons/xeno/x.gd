@@ -3,7 +3,7 @@ extends RefCounted
 ## Fine-grained reactive state: refs, lazy computed values and effects with
 ## automatic dependency tracking.
 ##
-## A GDScript port of alien-signals 3.2.1 with a Vue-inspired API.
+## The API follows Vue's.
 ## [codeblock]
 ## var health := X.ref(100)
 ## var is_dead := X.computed(func(): return health.value <= 0)

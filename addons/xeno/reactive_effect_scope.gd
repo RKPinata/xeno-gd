@@ -1,7 +1,6 @@
 class_name ReactiveEffectScope
 extends ReactiveNode
-## Owns the effects created inside it and stops them together (Vue's and
-## alien-signals' [code]effectScope()[/code]). Create one with
+## Owns the effects created inside it and stops them together. Create one with
 ## [method X.effect_scope].
 
 ## False once the scope has been stopped. Stopping is final.

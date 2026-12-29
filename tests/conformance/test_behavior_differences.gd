@@ -2,7 +2,7 @@ extends ReactivityTest
 ## Port of reactive-framework-test-suite 0.0.2 src/behaviorDifferences.ts.
 ##
 ## Upstream's cases only describe a framework, as in "lazy" or "eager". Here they
-## assert what alien-signals 3.2.1 answers, quoted in each assertion's message.
+## assert what the reference implementation answers, quoted in each assertion's message.
 ## Where GDScript makes the answer differ, a comment says so.
 
 

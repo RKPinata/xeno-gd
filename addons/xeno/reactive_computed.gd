@@ -1,7 +1,6 @@
 class_name ReactiveComputed
 extends RefCounted
-## A lazy, cached value derived from other reactive values (Vue's and
-## alien-signals' [code]computed()[/code]). Create one with
+## A lazy, cached value derived from other reactive values. Create one with
 ## [method X.computed].
 ##
 ## This is a handle. The graph holds on to [member node] in both directions,

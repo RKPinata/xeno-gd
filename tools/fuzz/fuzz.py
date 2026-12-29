@@ -8,7 +8,7 @@
 By default alien-signals is patched with the deliberate differences in patches/.
 With --unpatched it is not. Combined with --flat, which leaves out nested effects
 and stopping from inside callbacks, that comes out nearly identical too: a few
-programs in 10,000 differ (see "One recompute more, rarely" in docs/upstream.md) or
+programs in 10,000 differ (see "One recompute more, rarely" in README.md) or
 crash alien-signals.
 
 Needs Godot (GODOT_PATH, or `godot` on PATH), Node.js, npm and git. Exits with 1

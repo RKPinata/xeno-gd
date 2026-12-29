@@ -2,8 +2,8 @@ class_name ReactiveLink
 extends RefCounted
 ## An edge of the reactive graph: [member sub] depends on [member dep].
 ##
-## Port of alien-signals' [code]Link[/code]. Every link sits in two lists at
-## once: its subscriber's dependencies and its dependency's subscribers.
+## Every link sits in two lists at once: its subscriber's dependencies and its
+## dependency's subscribers.
 
 ## [member version] of a link that is no longer part of the graph.
 const REMOVED: int = -1
