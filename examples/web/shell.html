@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>$GODOT_PROJECT_NAME</title>
+$GODOT_HEAD_INCLUDE
+<style>
+  html, body { margin: 0; height: 100%; background: #10231f; color: #d7f04a; overflow: hidden; font: 600 15px/1.4 system-ui, sans-serif; }
+  canvas { display: block; outline: none; touch-action: none; }
+  #wait { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; padding: 24px; background: #10231f; }
+  progress { width: 220px; height: 14px; appearance: none; border: 3px solid #d7f04a; border-radius: 9px; background: none; overflow: hidden; justify-self: center; }
+  progress::-webkit-progress-bar { background: none; }
+  progress::-webkit-progress-value { background: #ff6a4d; }
+  progress::-moz-progress-bar { background: #ff6a4d; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This example needs a browser with canvas support.</canvas>
+<div id="wait"><progress id="progress" max="1" value="0"></progress><span id="note">Loading Godot</span></div>
+<script>
+const wait = document.getElementById('wait')
+const note = document.getElementById('note')
+const progress = document.getElementById('progress')
+const fail = (error) => { progress.remove(); note.textContent = String(error?.message ?? error) }
+
+// The engine is published compressed, so that it loads quickly on servers that
+// do not compress WebAssembly themselves.
+const SIZE = 10.1e6
+const plainFetch = window.fetch
+window.fetch = async (request, options) => {
+  const url = typeof request === 'string' ? request : request.url
+  if (!url.endsWith('.wasm')) return plainFetch(request, options)
+  const packed = await plainFetch(url + '.bin', options)
+  if (!packed.ok) return packed
+  let got = 0
+  const counted = packed.body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      got += chunk.length
+      progress.value = Math.min(1, got / SIZE)
+      out.enqueue(chunk)
+    },
+  }))
+  return new Response(counted.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } })
+}
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED })
+if (missing.length > 0) fail('This browser lacks: ' + missing.join(', '))
+else new Engine($GODOT_CONFIG).startGame().then(() => { wait.remove(); document.getElementById('canvas').focus() }, fail)
+</script>
+</body>
+</html>
