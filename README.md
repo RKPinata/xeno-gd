@@ -3,14 +3,14 @@
 Fine-grained reactivity for Godot 4. Refs, computed values and effects in pure GDScript, with an API that Vue users will recognise. No autoload, no plugin to enable, no dependencies.
 
 ```gdscript
-var health: ReactiveRef = Reactive.ref(100)
-var is_dead: ReactiveComputed = Reactive.computed(func() -> bool: return health.value <= 0)
+var health: ReactiveRef = X.ref(100)
+var is_dead: ReactiveComputed = X.computed(func() -> bool: return health.value <= 0)
 
 func _ready() -> void:
 	# Runs now, and again whenever something it read changes.
-	Reactive.effect(func() -> void: $Bar.value = health.value)
+	X.effect(func() -> void: $Bar.value = health.value)
 	# Runs only on change. The callback itself is not tracked.
-	Reactive.watch(is_dead, func(dead: bool) -> void: $Corpse.visible = dead)
+	X.watch(is_dead, func(dead: bool) -> void: $Corpse.visible = dead)
 
 func hit(damage: int) -> void:
 	health.value -= damage
@@ -18,13 +18,13 @@ func hit(damage: int) -> void:
 
 - **Automatic tracking.** Dependencies are whatever the latest run read, so branches that were not taken cost nothing.
 - **Lazy computeds.** They run on the first read, then only when a dependency changed. If the result is the same, nothing downstream runs.
-- **Synchronous effects.** They run before the write returns. Use `Reactive.batch(fn)` to group writes.
+- **Synchronous effects.** They run before the write returns. Use `X.batch(fn)` to group writes.
 - **Cleanup.** An effect may return a `Callable`, which runs before its next run and when it stops.
-- **In-place changes** to an array, dictionary or object go unnoticed: replace the value, or call `Reactive.trigger(ref)`.
+- **In-place changes** to an array, dictionary or object go unnoticed: replace the value, or call `X.trigger(ref)`.
 
 ## Install
 
-Copy `addons/xeno/` into your project's `addons/` folder. Its classes are then available everywhere: `Reactive` is the API, the others start with `Reactive` too.
+Copy `addons/xeno/` into your project's `addons/` folder. Its classes are then available everywhere: `X` is the API, the others start with `X` too.
 
 Needs Godot 4.5 or later.
 
@@ -39,8 +39,8 @@ Every effect and scope has one owner that stops it. The first of these that appl
 An effect with none of these is an error, because nothing would ever stop it. (It still runs.) To manage effects yourself, create them in a scope. Only scopes may go without an owner:
 
 ```gdscript
-var scope: ReactiveEffectScope = Reactive.effect_scope()
-scope.run(func() -> void: Reactive.effect(func() -> void: print(count.value)))
+var scope: ReactiveEffectScope = X.effect_scope()
+scope.run(func() -> void: X.effect(func() -> void: print(count.value)))
 scope.stop()
 ```
 
@@ -58,15 +58,15 @@ A computed needs no owner: it detaches when the last reference to it is dropped.
 
 | | |
 | --- | --- |
-| `Reactive.ref(value)` | A value: `.value` |
-| `Reactive.computed(getter)` | A derived value: `.value`, read-only |
-| `Reactive.effect(fn, owner)` | Runs now and on change: `.stop()`, `.active` |
-| `Reactive.watch(source, callback, immediate, owner)` | Calls back with the new and old value |
-| `Reactive.effect_scope(fn, owner)` | Groups effects: `.run(fn)`, `.stop()`, `.active` |
-| `Reactive.trigger(source)` | Announces a change made in place |
-| `Reactive.batch(fn)`, `start_batch()`, `end_batch()`, `get_batch_depth()` | Group writes |
-| `Reactive.untracked(fn)`, `get_active_sub()`, `set_active_sub(sub)` | Control tracking |
-| `Reactive.is_ref(x)`, `is_computed(x)`, `is_effect(x)`, `is_effect_scope(x)` | Type checks |
+| `X.ref(value)` | A value: `.value` |
+| `X.computed(getter)` | A derived value: `.value`, read-only |
+| `X.effect(fn, owner)` | Runs now and on change: `.stop()`, `.active` |
+| `X.watch(source, callback, immediate, owner)` | Calls back with the new and old value |
+| `X.effect_scope(fn, owner)` | Groups effects: `.run(fn)`, `.stop()`, `.active` |
+| `X.trigger(source)` | Announces a change made in place |
+| `X.batch(fn)`, `start_batch()`, `end_batch()`, `get_batch_depth()` | Group writes |
+| `X.untracked(fn)`, `get_active_sub()`, `set_active_sub(sub)` | Control tracking |
+| `X.is_ref(x)`, `is_computed(x)`, `is_effect(x)`, `is_effect_scope(x)` | Type checks |
 
 ## Good to know
 

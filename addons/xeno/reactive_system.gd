@@ -6,7 +6,7 @@ extends RefCounted
 ## Port of alien-signals 3.2.1 [code]src/system.ts[/code]. Upstream passes three
 ## callbacks to [code]createReactiveSystem()[/code]; here they are the abstract
 ## methods [method _update], [method _notify] and [method _unwatched].
-## [ReactiveRuntime] is the implementation behind [Reactive]. Extend this class
+## [ReactiveRuntime] is the implementation behind [X]. Extend this class
 ## only to build a different set of primitives on the same algorithm.
 
 const MUTABLE: int = ReactiveNode.Flags.MUTABLE

@@ -2,7 +2,7 @@ class_name ReactiveComputed
 extends RefCounted
 ## A lazy, cached value derived from other reactive values (Vue's and
 ## alien-signals' [code]computed()[/code]). Create one with
-## [method Reactive.computed].
+## [method X.computed].
 ##
 ## This is a handle. The graph holds on to [member node] in both directions,
 ## which is a reference cycle, so dropping the handle is what detaches a
@@ -19,8 +19,8 @@ var value: Variant:
 ## The graph vertex behind this handle.
 var node: ComputedNode
 
-# Kept here because, on exit, Reactive may be gone before the last computed.
-var _runtime: ReactiveRuntime = Reactive.runtime
+# Kept here because, on exit, X may be gone before the last computed.
+var _runtime: ReactiveRuntime = X.runtime
 
 
 func _init(getter: Callable) -> void:

@@ -8,12 +8,12 @@ func test_12_active_dep_triggers_inactive_dep_does_not() -> void:
 	# S(cond)  -> C(c)
 	# S(a)    ?-> C(c)   (when cond = true)
 	# S(b)    ?-> C(c)   (when cond = false)
-	var a: ReactiveRef = Reactive.ref("a")
-	var b: ReactiveRef = Reactive.ref("b")
-	var cond: ReactiveRef = Reactive.ref(true)
+	var a: ReactiveRef = X.ref("a")
+	var b: ReactiveRef = X.ref("b")
+	var cond: ReactiveRef = X.ref(true)
 
 	var n: Dictionary = {c = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> String:
+	var c: ReactiveComputed = X.computed(func() -> String:
 		n.c += 1
 		return a.value if cond.value else b.value)
 
@@ -35,12 +35,12 @@ func test_13_switching_branches_deactivates_old_deps() -> void:
 	# S(cond)  -> C(c)
 	# S(a)    ?-> C(c)   (when cond = true)
 	# S(b)    ?-> C(c)   (when cond = false)
-	var a: ReactiveRef = Reactive.ref("a")
-	var b: ReactiveRef = Reactive.ref("b")
-	var cond: ReactiveRef = Reactive.ref(true)
+	var a: ReactiveRef = X.ref("a")
+	var b: ReactiveRef = X.ref("b")
+	var cond: ReactiveRef = X.ref(true)
 
 	var n: Dictionary = {c = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> String:
+	var c: ReactiveComputed = X.computed(func() -> String:
 		n.c += 1
 		return a.value if cond.value else b.value)
 
@@ -68,12 +68,12 @@ func test_14_new_deps_updated_before_dependee() -> void:
 	# S(cond)  -> C(d)
 	# C(c)    ?-> C(d)   (when cond = true)
 	# S(b)    ?-> C(d)   (when cond = false)
-	var a: ReactiveRef = Reactive.ref(1)
-	var b: ReactiveRef = Reactive.ref(10)
-	var cond: ReactiveRef = Reactive.ref(false)
+	var a: ReactiveRef = X.ref(1)
+	var b: ReactiveRef = X.ref(10)
+	var cond: ReactiveRef = X.ref(false)
 
-	var c: ReactiveComputed = Reactive.computed(func() -> int: return a.value)
-	var d: ReactiveComputed = Reactive.computed(func() -> int:
+	var c: ReactiveComputed = X.computed(func() -> int: return a.value)
+	var d: ReactiveComputed = X.computed(func() -> int:
 		return c.value if cond.value else b.value)
 
 	assert_eq(d.value, 10)
@@ -89,9 +89,9 @@ func test_16_lazy_branch() -> void:
 	# S(a)  -> C(b)
 	# S(a)  -> C(c)
 	# C(b) ?-> C(c)   (when a <= 0)
-	var a: ReactiveRef = Reactive.ref(0)
-	var b: ReactiveComputed = Reactive.computed(func() -> int: return a.value)
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
+	var a: ReactiveRef = X.ref(0)
+	var b: ReactiveComputed = X.computed(func() -> int: return a.value)
+	var c: ReactiveComputed = X.computed(func() -> int:
 		return a.value if a.value > 0 else b.value)
 
 	assert_eq(c.value, 0)
@@ -106,14 +106,14 @@ func test_165_computed_dep_cleanup_doesnt_delete_sibling_subscription() -> void:
 	# S(state)  ?-> C(p)   (when toggle = true)
 	# S(state)   -> C(pp)
 	# p dropping its subscription to state must not remove pp's.
-	var toggle: ReactiveRef = Reactive.ref(true)
-	var state: ReactiveRef = Reactive.ref(1)
+	var toggle: ReactiveRef = X.ref(true)
+	var state: ReactiveRef = X.ref(1)
 
-	var p: ReactiveComputed = Reactive.computed(func() -> int:
+	var p: ReactiveComputed = X.computed(func() -> int:
 		return state.value if toggle.value else 111)
-	var pp: ReactiveComputed = Reactive.computed(func() -> int: return state.value)
+	var pp: ReactiveComputed = X.computed(func() -> int: return state.value)
 
-	Reactive.effect(func() -> void: p.value)
+	X.effect(func() -> void: p.value)
 
 	toggle.value = false
 	assert_eq(p.value, 111)
@@ -125,13 +125,13 @@ func test_165_computed_dep_cleanup_doesnt_delete_sibling_subscription() -> void:
 func test_166_after_dep_removed_via_branch_switch_re_subscribing_works() -> void:
 	# S(flag)  -> C(c) -> E
 	# S(src)  ?-> C(c)   (when flag = true)
-	var flag: ReactiveRef = Reactive.ref(true)
-	var src: ReactiveRef = Reactive.ref(1)
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
+	var flag: ReactiveRef = X.ref(true)
+	var src: ReactiveRef = X.ref(1)
+	var c: ReactiveComputed = X.computed(func() -> int:
 		return src.value if flag.value else 0)
 	var n: Dictionary = {seen = -1}
 
-	Reactive.effect(func() -> void: n.seen = c.value)
+	X.effect(func() -> void: n.seen = c.value)
 	assert_eq(n.seen, 1)
 
 	flag.value = false
@@ -148,13 +148,13 @@ func test_193_sequential_dirty_check_branch_switch_skips_unreachable_computed() 
 	# When a becomes null, b becomes null, d skips c.
 	# c should NOT re-evaluate even though its dep b changed.
 	var n: Dictionary = {c = 0}
-	var a: ReactiveRef = Reactive.ref({v = 1})
-	var b: ReactiveComputed = Reactive.computed(func() -> Variant: return a.value)
-	var c: ReactiveComputed = Reactive.computed(func() -> Variant:
+	var a: ReactiveRef = X.ref({v = 1})
+	var b: ReactiveComputed = X.computed(func() -> Variant: return a.value)
+	var c: ReactiveComputed = X.computed(func() -> Variant:
 		n.c += 1
 		var object: Variant = b.value
 		return object.v if object != null else null)
-	var d: ReactiveComputed = Reactive.computed(func() -> Variant:
+	var d: ReactiveComputed = X.computed(func() -> Variant:
 		if b.value != null:
 			return c.value
 		return 0)
@@ -171,13 +171,13 @@ func test_193_sequential_dirty_check_branch_switch_skips_unreachable_computed() 
 func test_194_chained_computed_dirty_reallocation_via_effect() -> void:
 	# S(items) -> C(is_loaded) -> C(msg) -> E
 	var n: Dictionary = {seen = ""}
-	var items: ReactiveRef = Reactive.ref(null)
-	var is_loaded: ReactiveComputed = Reactive.computed(func() -> bool:
+	var items: ReactiveRef = X.ref(null)
+	var is_loaded: ReactiveComputed = X.computed(func() -> bool:
 		return items.value != null)
-	var msg: ReactiveComputed = Reactive.computed(func() -> String:
+	var msg: ReactiveComputed = X.computed(func() -> String:
 		return "loaded" if is_loaded.value else "not loaded")
 
-	Reactive.effect(func() -> void: n.seen = msg.value)
+	X.effect(func() -> void: n.seen = msg.value)
 	assert_eq(n.seen, "not loaded")
 
 	items.value = [1, 2, 3]
@@ -193,10 +193,10 @@ func test_194_chained_computed_dirty_reallocation_via_effect() -> void:
 func test_195_chained_computed_dirty_reallocation_via_manual_read() -> void:
 	# Same chain as #194 but driven by manual reads with
 	# intermediate computed reads interleaved.
-	var items: ReactiveRef = Reactive.ref(null)
-	var is_loaded: ReactiveComputed = Reactive.computed(func() -> bool:
+	var items: ReactiveRef = X.ref(null)
+	var is_loaded: ReactiveComputed = X.computed(func() -> bool:
 		return items.value != null)
-	var msg: ReactiveComputed = Reactive.computed(func() -> String:
+	var msg: ReactiveComputed = X.computed(func() -> String:
 		return "loaded" if is_loaded.value else "not loaded")
 
 	assert_eq(msg.value, "not loaded")
@@ -215,12 +215,12 @@ func test_196_maybe_dirty_diamond_first_dep_unmarked_second_still_triggers() -> 
 	# When src1: 0->2, c1 changes but c2 stays 0. c3 must still re-evaluate.
 	# When src2: 0->1, c2 changes. c3 must re-evaluate again.
 	var n: Dictionary = {c3 = 0}
-	var src1: ReactiveRef = Reactive.ref(0)
-	var src2: ReactiveRef = Reactive.ref(0)
-	var c1: ReactiveComputed = Reactive.computed(func() -> int: return src1.value)
-	var c2: ReactiveComputed = Reactive.computed(func() -> int:
+	var src1: ReactiveRef = X.ref(0)
+	var src2: ReactiveRef = X.ref(0)
+	var c1: ReactiveComputed = X.computed(func() -> int: return src1.value)
+	var c2: ReactiveComputed = X.computed(func() -> int:
 		return (src1.value % 2) + src2.value)
-	var c3: ReactiveComputed = Reactive.computed(func() -> int:
+	var c3: ReactiveComputed = X.computed(func() -> int:
 		n.c3 += 1
 		return c1.value + c2.value)
 
@@ -242,15 +242,15 @@ func test_197_chained_value_equality_stops_propagation_across_multiple_writes() 
 	# c2 and effect should not re-run.
 	var n: Dictionary = {c1 = 0, c2 = 0, effect = 0}
 
-	var src: ReactiveRef = Reactive.ref(0)
-	var c1: ReactiveComputed = Reactive.computed(func() -> int:
+	var src: ReactiveRef = X.ref(0)
+	var c1: ReactiveComputed = X.computed(func() -> int:
 		n.c1 += 1
 		return src.value % 2)
-	var c2: ReactiveComputed = Reactive.computed(func() -> int:
+	var c2: ReactiveComputed = X.computed(func() -> int:
 		n.c2 += 1
 		return c1.value + 1)
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		c2.value
 		n.effect += 1)
 
@@ -272,11 +272,11 @@ func test_197_chained_value_equality_stops_propagation_across_multiple_writes() 
 func test_198_effect_discovers_new_branch_deps() -> void:
 	# S(cond)  -> E
 	# S(a)    ?-> E   (when cond = true, initially false)
-	var cond: ReactiveRef = Reactive.ref(false)
-	var a: ReactiveRef = Reactive.ref("value")
+	var cond: ReactiveRef = X.ref(false)
+	var a: ReactiveRef = X.ref("value")
 	var n: Dictionary = {runs = 0, seen = ""}
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		n.seen = a.value if cond.value else "other")
 
@@ -302,11 +302,11 @@ func test_198_effect_discovers_new_branch_deps() -> void:
 func test_199_effect_ignores_inactive_branch_dep() -> void:
 	# S(cond)  -> E
 	# S(a)    ?-> E   (when cond = true, initially true)
-	var cond: ReactiveRef = Reactive.ref(true)
-	var a: ReactiveRef = Reactive.ref("value")
+	var cond: ReactiveRef = X.ref(true)
+	var a: ReactiveRef = X.ref("value")
 	var n: Dictionary = {runs = 0, seen = ""}
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		n.seen = a.value if cond.value else "other")
 
@@ -329,14 +329,14 @@ func test_200_independent_dep_tracking_across_effects_with_dynamic_deps() -> voi
 	# based on a shared condition signal.
 	# fx1: c<2 -> reads a; c>1 -> reads b
 	# fx2: c>1 -> reads a; c<3 -> reads b; also reads fx1 output
-	var a: ReactiveRef = Reactive.ref(1)
-	var b: ReactiveRef = Reactive.ref(2)
-	var c: ReactiveRef = Reactive.ref(0)
-	var fx1_out: ReactiveRef = Reactive.ref(0)
-	var fx2_out: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(1)
+	var b: ReactiveRef = X.ref(2)
+	var c: ReactiveRef = X.ref(0)
+	var fx1_out: ReactiveRef = X.ref(0)
+	var fx2_out: ReactiveRef = X.ref(0)
 	var n: Dictionary = {fx1 = 0, fx2 = 0}
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.fx1 += 1
 		var result: int = 0
 		if c.value < 2:
@@ -345,7 +345,7 @@ func test_200_independent_dep_tracking_across_effects_with_dynamic_deps() -> voi
 			result += b.value
 		fx1_out.value = result)
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.fx2 += 1
 		var result: int = 0
 		if c.value > 1:

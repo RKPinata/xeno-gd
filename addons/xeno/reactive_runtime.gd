@@ -1,6 +1,6 @@
 class_name ReactiveRuntime
 extends ReactiveSystem
-## The state and scheduling behind [Reactive]: what is being tracked, how deep
+## The state and scheduling behind [X]: what is being tracked, how deep
 ## the current batch is, and which effects are waiting to run.
 ##
 ## Port of alien-signals 3.2.1 [code]src/index.ts[/code]. Upstream's
@@ -379,4 +379,4 @@ class OwnerGuard extends Node:
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:
-			Reactive.runtime._release_owner(owner_id)
+			X.runtime._release_owner(owner_id)

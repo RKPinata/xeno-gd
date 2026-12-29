@@ -18,7 +18,7 @@ class Counter extends Node:
 		seen.push_back(count.value)
 
 	func bind() -> void:
-		Reactive.effect(func() -> Callable:
+		X.effect(func() -> Callable:
 			observe()
 			return func() -> void: log.push_back("cleanup of %s" % name))
 
@@ -30,7 +30,7 @@ class Counter extends Node:
 		if bind_on == &"ready":
 			bind()
 		elif bind_on == &"parent":
-			Reactive.effect(observe, get_parent())
+			X.effect(observe, get_parent())
 
 
 ## Counts reports instead of printing them.
@@ -55,15 +55,15 @@ var _seen: Array[int]
 
 func before_each() -> void:
 	super()
-	_count = Reactive.ref(0)
+	_count = X.ref(0)
 	_seen = []
 
 
 # Runs outside the scope of the test, like code in a game would.
 func _at_root(fn: Callable) -> void:
-	Reactive.set_active_sub(null)
+	X.set_active_sub(null)
 	fn.call()
-	Reactive.set_active_sub(_scope)
+	X.set_active_sub(_scope)
 
 
 # --- owner nodes -----------------------------------------------------------
@@ -142,13 +142,13 @@ func test_owner_freed_before_setup_is_over() -> void:
 
 func test_explicit_owner_takes_precedence_over_the_running_effect() -> void:
 	var node: Node = Node.new()
-	var rerun: ReactiveRef = Reactive.ref(0)
+	var rerun: ReactiveRef = X.ref(0)
 	var n: Dictionary = {spawned = false}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		rerun.value
 		if not n.spawned:
 			n.spawned = true
-			Reactive.effect(func() -> void: _seen.push_back(_count.value), node))
+			X.effect(func() -> void: _seen.push_back(_count.value), node))
 	rerun.value = 1
 	_count.value = 1
 	assert_eq(_seen, [0, 1], "Not stopped along with the effect that created it")
@@ -159,8 +159,8 @@ func test_explicit_owner_takes_precedence_over_the_running_effect() -> void:
 
 func test_scope_and_watch_accept_an_owner() -> void:
 	var node: Node = Node.new()
-	var scope: ReactiveEffectScope = Reactive.effect_scope(Callable(), node)
-	var watcher: ReactiveEffect = Reactive.watch(_count, func() -> void: pass, false, node)
+	var scope: ReactiveEffectScope = X.effect_scope(Callable(), node)
+	var watcher: ReactiveEffect = X.watch(_count, func() -> void: pass, false, node)
 	node.free()
 	assert_false(scope.active)
 	assert_false(watcher.active)
@@ -168,7 +168,7 @@ func test_scope_and_watch_accept_an_owner() -> void:
 
 func test_watch_belongs_to_the_node_of_its_callback() -> void:
 	var node: Counter = Counter.new(_count, _seen)
-	_at_root(func() -> void: Reactive.watch(_count, node.observe))
+	_at_root(func() -> void: X.watch(_count, node.observe))
 	_count.value = 1
 	assert_eq(_seen, [1])
 	node.free()
@@ -183,25 +183,25 @@ func test_lambda_that_does_not_use_self_belongs_to_no_node() -> void:
 
 
 func test_only_an_effect_without_an_owner_is_reported() -> void:
-	var original: ReactiveRuntime = Reactive.runtime
+	var original: ReactiveRuntime = X.runtime
 	var runtime: CountingRuntime = CountingRuntime.new()
-	Reactive.runtime = runtime
+	X.runtime = runtime
 	var node: Counter = autofree(Counter.new(_count, _seen))
 	var count: ReactiveRef = _count
 	var read: Callable = func() -> void: count.value
 
-	Reactive.effect(read, node)
-	Reactive.effect(node.observe)
-	Reactive.watch(count, node.observe)
-	Reactive.effect(func() -> void: Reactive.effect(read), node)
-	var scope: ReactiveEffectScope = Reactive.effect_scope()
-	scope.run(func() -> void: Reactive.effect(read))
+	X.effect(read, node)
+	X.effect(node.observe)
+	X.watch(count, node.observe)
+	X.effect(func() -> void: X.effect(read), node)
+	var scope: ReactiveEffectScope = X.effect_scope()
+	scope.run(func() -> void: X.effect(read))
 	scope.stop()
 	assert_eq(runtime.unowned, 0)
 
-	var effect: ReactiveEffect = Reactive.effect(read)
+	var effect: ReactiveEffect = X.effect(read)
 	assert_eq(runtime.unowned, 1, "effect")
-	var watcher: ReactiveEffect = Reactive.watch(count, func() -> void: pass)
+	var watcher: ReactiveEffect = X.watch(count, func() -> void: pass)
 	assert_eq(runtime.unowned, 2, "watch")
 	assert_true(effect.active, "Reported, but it works")
 
@@ -209,16 +209,16 @@ func test_only_an_effect_without_an_owner_is_reported() -> void:
 	watcher.stop()
 	node.free()
 	assert_null(count.subs)
-	Reactive.runtime = original
+	X.runtime = original
 
 
 func test_watch_inside_an_effect_belongs_to_that_effect() -> void:
-	var a: ReactiveRef = Reactive.ref(0)
-	var rerun: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
+	var rerun: ReactiveRef = X.ref(0)
 	var w: Counter = autofree(Counter.new(a, _seen))
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		rerun.value
-		Reactive.watch(a, w.observe))
+		X.watch(a, w.observe))
 	rerun.value = 1
 	a.value = 1
 	assert_eq(_seen, [1])
@@ -226,13 +226,13 @@ func test_watch_inside_an_effect_belongs_to_that_effect() -> void:
 
 func test_owner_keeps_no_trace_of_stopped_effects() -> void:
 	var node: Node = Node.new()
-	var before: int = Reactive.runtime._owner_scopes.size()
-	var effect: ReactiveEffect = Reactive.effect(func() -> void: pass, node)
+	var before: int = X.runtime._owner_scopes.size()
+	var effect: ReactiveEffect = X.effect(func() -> void: pass, node)
 	assert_eq(node.get_child_count(), 0, "The guard is hidden")
 	effect.stop()
-	assert_null(Reactive.runtime._owner_scopes[node.get_instance_id()].deps)
+	assert_null(X.runtime._owner_scopes[node.get_instance_id()].deps)
 	node.free()
-	assert_eq(Reactive.runtime._owner_scopes.size(), before)
+	assert_eq(X.runtime._owner_scopes.size(), before)
 
 
 func test_owner_that_is_busy_with_its_children() -> void:
@@ -243,7 +243,7 @@ func test_owner_that_is_busy_with_its_children() -> void:
 	parent.add_child(child)
 	add_child(parent)
 	remove_child(parent)
-	child.tree_entered.connect(func() -> void: Reactive.effect(child.observe, parent))
+	child.tree_entered.connect(func() -> void: X.effect(child.observe, parent))
 	add_child(parent)
 	await wait_process_frames(1)
 	parent.free()
@@ -264,8 +264,8 @@ func test_effect_stops_when_the_object_behind_its_callback_is_gone() -> void:
 	var listener: Listener = Listener.new()
 	listener.count = _count
 	listener.seen = _seen
-	var effect: ReactiveEffect = Reactive.effect(listener.observe)
-	var watcher: ReactiveEffect = Reactive.watch(_count, listener.observe)
+	var effect: ReactiveEffect = X.effect(listener.observe)
+	var watcher: ReactiveEffect = X.watch(_count, listener.observe)
 	listener = null
 	_count.value = 1
 	assert_eq(_seen, [0])
@@ -279,11 +279,11 @@ func test_effect_stops_when_the_object_behind_its_callback_is_gone() -> void:
 func test_effect_stopped_by_its_own_run_leaves_nothing_behind() -> void:
 	var log: Array[String] = []
 	var n: Dictionary = {}
-	n.effect = Reactive.effect(func() -> Callable:
+	n.effect = X.effect(func() -> Callable:
 		if _count.value == 1:
 			n.effect.stop()
 			_count.value
-			Reactive.effect(func() -> Callable:
+			X.effect(func() -> Callable:
 				return func() -> void: log.push_back("late child"))
 		return func() -> void: log.push_back("cleanup %d" % _count.value))
 	_count.value = 1
@@ -293,10 +293,10 @@ func test_effect_stopped_by_its_own_run_leaves_nothing_behind() -> void:
 
 func test_effect_stopped_by_its_childs_cleanup_does_not_run_again() -> void:
 	var n: Dictionary = {runs = 0}
-	n.outer = Reactive.effect(func() -> void:
+	n.outer = X.effect(func() -> void:
 		_count.value
 		n.runs += 1
-		Reactive.effect(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: n.outer.stop()))
 	_count.value = 1
 	assert_eq(n.runs, 1)
@@ -305,11 +305,11 @@ func test_effect_stopped_by_its_childs_cleanup_does_not_run_again() -> void:
 
 func test_cleanup_may_stop_a_sibling() -> void:
 	var n: Dictionary = {stopped = 0}
-	var scope: ReactiveEffectScope = Reactive.effect_scope(func() -> void:
-		n.first = Reactive.effect(func() -> Callable:
+	var scope: ReactiveEffectScope = X.effect_scope(func() -> void:
+		n.first = X.effect(func() -> Callable:
 			_count.value
 			return func() -> void: n.stopped += 1)
-		Reactive.effect(func() -> Callable:
+		X.effect(func() -> Callable:
 			_count.value
 			return func() -> void: n.first.stop()))
 	scope.stop()
@@ -319,15 +319,15 @@ func test_cleanup_may_stop_a_sibling() -> void:
 
 func test_computed_stays_fresh_when_a_nested_cleanup_writes_during_teardown() -> void:
 	# Found by fuzzing.
-	var a: ReactiveRef = Reactive.ref(0)
-	var b: ReactiveRef = Reactive.ref(0)
-	var c: ReactiveComputed = Reactive.computed(func() -> int: return b.value)
-	Reactive.effect(func() -> void:
+	var a: ReactiveRef = X.ref(0)
+	var b: ReactiveRef = X.ref(0)
+	var c: ReactiveComputed = X.computed(func() -> int: return b.value)
+	X.effect(func() -> void:
 		b.value = a.value
-		Reactive.effect(func() -> void:
+		X.effect(func() -> void:
 			a.value
 			b.value
-			Reactive.effect(func() -> Callable:
+			X.effect(func() -> Callable:
 				return func() -> void:
 					b.value = 0
 					c.value)
@@ -341,8 +341,8 @@ func test_computed_stays_fresh_when_a_nested_cleanup_writes_during_teardown() ->
 func test_pending_computed_survives_losing_its_only_dependency() -> void:
 	# Found by fuzzing: upstream crashes on the second read.
 	var n: Dictionary = {}
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
-		n.scope = Reactive.effect_scope(func() -> void:
+	var c: ReactiveComputed = X.computed(func() -> int:
+		n.scope = X.effect_scope(func() -> void:
 			_count.value
 			_count.value = 1)
 		return 5)
@@ -354,18 +354,18 @@ func test_pending_computed_survives_losing_its_only_dependency() -> void:
 func test_effect_created_during_a_teardown_that_revisits_a_link_keeps_reacting() -> void:
 	# The cleanup makes the computed drop links that its teardown has yet to
 	# reach. Removing them twice would corrupt the subscribers of b.
-	var b: ReactiveRef = Reactive.ref(0)
+	var b: ReactiveRef = X.ref(0)
 	var n: Dictionary = {first = true}
 	var seen: Array[int] = []
-	n.c = Reactive.computed(func() -> int:
+	n.c = X.computed(func() -> int:
 		if n.first:
 			n.first = false
 			b.value
-			Reactive.effect(func() -> Callable: return func() -> void:
+			X.effect(func() -> Callable: return func() -> void:
 				n.c.value
-				n.late = Reactive.effect(func() -> void: seen.push_back(b.value), self))
+				n.late = X.effect(func() -> void: seen.push_back(b.value), self))
 		return 1)
-	var e: ReactiveEffect = Reactive.effect(func() -> void: n.c.value)
+	var e: ReactiveEffect = X.effect(func() -> void: n.c.value)
 	e.stop()
 	b.value = 1
 	b.value = 2
@@ -375,26 +375,26 @@ func test_effect_created_during_a_teardown_that_revisits_a_link_keeps_reacting()
 
 
 func test_scope_stopped_by_its_own_run_leaves_nothing_behind() -> void:
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var seen: Array[int] = []
-	var s: ReactiveEffectScope = Reactive.effect_scope()
+	var s: ReactiveEffectScope = X.effect_scope()
 	s.run(func() -> void:
 		s.stop()
-		Reactive.effect(func() -> void: seen.push_back(a.value)))
+		X.effect(func() -> void: seen.push_back(a.value)))
 	a.value = 1
 	assert_eq(seen, [0])
 
 
 func test_computed_read_by_a_cleanup_during_its_own_teardown_stays_fresh() -> void:
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {on = true}
-	n.c = Reactive.computed(func() -> int:
+	n.c = X.computed(func() -> int:
 		var r: int = a.value
-		Reactive.effect(func() -> Callable: return func() -> void:
+		X.effect(func() -> Callable: return func() -> void:
 			if n.on:
 				n.c.value)
 		return r)
-	var e: ReactiveEffect = Reactive.effect(func() -> void: n.c.value)
+	var e: ReactiveEffect = X.effect(func() -> void: n.c.value)
 	e.stop()
 	a.value = 1
 	assert_eq(n.c.value, 1)
@@ -405,30 +405,30 @@ func test_computed_read_by_a_cleanup_during_its_own_teardown_stays_fresh() -> vo
 
 
 func test_effect_stopped_by_a_computed_it_is_waiting_for() -> void:
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {}
 	var seen: Array[int] = []
-	var c2: ReactiveComputed = Reactive.computed(func() -> int:
+	var c2: ReactiveComputed = X.computed(func() -> int:
 		if a.value == 1:
 			n.e.stop()
 		return a.value)
-	var c1: ReactiveComputed = Reactive.computed(func() -> int: return c2.value)
-	n.e = Reactive.effect(func() -> void: seen.push_back(c1.value))
+	var c1: ReactiveComputed = X.computed(func() -> int: return c2.value)
+	n.e = X.effect(func() -> void: seen.push_back(c1.value))
 	a.value = 1
 	assert_eq(seen, [0])
 	assert_eq(c1.value, 1)
 
 
 func test_pending_computed_that_lost_its_dependencies_under_an_effect() -> void:
-	var x: ReactiveRef = Reactive.ref(0)
-	var u: ReactiveRef = Reactive.ref(0)
+	var x: ReactiveRef = X.ref(0)
+	var u: ReactiveRef = X.ref(0)
 	var n: Dictionary = {}
 	var seen: Array[int] = []
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
-		n.s = Reactive.effect_scope(func() -> void: x.value)
+	var c: ReactiveComputed = X.computed(func() -> int:
+		n.s = X.effect_scope(func() -> void: x.value)
 		return 5)
-	Reactive.effect(func() -> void: seen.push_back(c.value + u.value))
-	Reactive.batch(func() -> void:
+	X.effect(func() -> void: seen.push_back(c.value + u.value))
+	X.batch(func() -> void:
 		x.value = 1
 		n.s.stop())
 	u.value = 1
@@ -440,7 +440,7 @@ func test_pending_computed_that_lost_its_dependencies_under_an_effect() -> void:
 
 func test_dropping_a_computed_detaches_it() -> void:
 	_at_root(func() -> void:
-		var c: ReactiveComputed = Reactive.computed(func() -> int: return _count.value)
+		var c: ReactiveComputed = X.computed(func() -> int: return _count.value)
 		c.value
 		assert_not_null(_count.subs))
 	assert_null(_count.subs)
@@ -448,8 +448,8 @@ func test_dropping_a_computed_detaches_it() -> void:
 
 func test_dropped_computed_lives_on_while_something_depends_on_it() -> void:
 	var held: Array[ReactiveComputed] = [
-		Reactive.computed(func() -> int: return _count.value * 2)]
-	var effect: ReactiveEffect = Reactive.effect(func() -> void:
+		X.computed(func() -> int: return _count.value * 2)]
+	var effect: ReactiveEffect = X.effect(func() -> void:
 		if held.is_empty():
 			_seen.push_back(-1)
 		else:
@@ -471,14 +471,14 @@ func test_nothing_is_leaked() -> void:
 
 func _build_and_drop_a_graph(refs: Array[WeakRef]) -> void:
 	var n: Dictionary = {}
-	var a: ReactiveRef = Reactive.ref(0)
-	var b: ReactiveComputed = Reactive.computed(func() -> int: return a.value)
+	var a: ReactiveRef = X.ref(0)
+	var b: ReactiveComputed = X.computed(func() -> int: return a.value)
 	# Unsubscribed in the middle of its own evaluation, by the effect that the
 	# batch flushes.
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
-		Reactive.batch(func() -> void: a.value)
+	var c: ReactiveComputed = X.computed(func() -> int:
+		X.batch(func() -> void: a.value)
 		return b.value)
-	n.effect = Reactive.effect(func() -> void:
+	n.effect = X.effect(func() -> void:
 		n.runs = n.get("runs", 0) + 1  # The effect refers to itself through n.
 		if a.value % 2 == 0:
 			c.value
@@ -491,29 +491,29 @@ func _build_and_drop_a_graph(refs: Array[WeakRef]) -> void:
 
 func _stop_reader_mid_run(a: ReactiveRef, b: ReactiveRef, d: ReactiveRef) -> WeakRef:
 	var n: Dictionary = {}
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
+	var c: ReactiveComputed = X.computed(func() -> int:
 		if a.value == 1:
 			n.e.stop()
 			return d.value
 		return b.value)
-	n.e = Reactive.effect(func() -> void: c.value)
+	n.e = X.effect(func() -> void: c.value)
 	a.value = 1
 	return weakref(c.node)
 
 
 func test_computed_unsubscribed_mid_run_is_not_leaked() -> void:
 	# What it reads afterwards must not be chained onto a removed link.
-	assert_null(_stop_reader_mid_run(Reactive.ref(0), Reactive.ref(0), Reactive.ref(0)).get_ref())
+	assert_null(_stop_reader_mid_run(X.ref(0), X.ref(0), X.ref(0)).get_ref())
 
 
 func _drop_and_stop_reader_mid_run(a: ReactiveRef, b: ReactiveRef) -> WeakRef:
 	var n: Dictionary = {}
-	var held: Array[ReactiveComputed] = [Reactive.computed(func() -> int:
+	var held: Array[ReactiveComputed] = [X.computed(func() -> int:
 		if a.value == 1:
 			n.e.stop()
 		return b.value)]
 	var w: WeakRef = weakref(held[0].node)
-	n.e = Reactive.effect(func() -> void:
+	n.e = X.effect(func() -> void:
 		if not held.is_empty():
 			held[0].value)
 	held.clear()
@@ -522,6 +522,6 @@ func _drop_and_stop_reader_mid_run(a: ReactiveRef, b: ReactiveRef) -> WeakRef:
 
 
 func test_dropped_computed_unsubscribed_mid_run_is_not_leaked() -> void:
-	var b: ReactiveRef = Reactive.ref(0)
-	assert_null(_drop_and_stop_reader_mid_run(Reactive.ref(0), b).get_ref())
+	var b: ReactiveRef = X.ref(0)
+	assert_null(_drop_and_stop_reader_mid_run(X.ref(0), b).get_ref())
 	assert_null(b.subs)
