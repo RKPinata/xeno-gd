@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="https://claude.ai/artifact/DLPc97v7tAmp4Jg8NtvQvN">Website</a> ·
   <a href="docs/guide/getting-started.md">Get started</a> ·
   <a href="docs/guide/introduction.md">Guide</a> ·
   <a href="docs/reference/api.md">API reference</a> ·
@@ -82,7 +83,7 @@ xeno suits UI and game state: HUDs, menus, inventories, settings. It runs in GDS
 
 ## Documentation
 
-Everything is in [`docs/`](docs/), readable here on GitHub or as a website with interactive diagrams:
+The [website](https://claude.ai/artifact/DLPc97v7tAmp4Jg8NtvQvN) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
 
 ```sh
 cd docs
