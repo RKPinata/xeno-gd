@@ -1,0 +1,24 @@
+diff --git a/index.mjs b/index.mjs
+--- a/index.mjs
++++ b/index.mjs
+@@ -155,9 +155,10 @@ export function trigger(fn) {
+     const sub = {
+         deps: undefined,
+         depsTail: undefined,
+-        flags: 2,
++        flags: 2 | 4,
+     };
+     const prevSub = setActiveSub(sub);
++    ++batchDepth;
+     try {
+         fn();
+     }
+@@ -174,7 +175,7 @@ export function trigger(fn) {
+                 shallowPropagate(subs);
+             }
+         }
+-        if (!batchDepth) {
++        if (!--batchDepth) {
+             flush();
+         }
+     }

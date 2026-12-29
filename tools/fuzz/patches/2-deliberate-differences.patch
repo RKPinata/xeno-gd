@@ -1,0 +1,129 @@
+diff --git a/index.mjs b/index.mjs
+--- a/index.mjs
++++ b/index.mjs
+@@ -40,7 +40,7 @@ const { link, unlink, propagate, checkDirty, shallowPropagate, } = createReactiv
+         if ('getter' in node) {
+             if (node.depsTail !== undefined) {
+                 node.flags = 1 | 16;
+-                disposeAllDepsInReverse(node);
++                disposeAllDepsInReverse(node); node.flags = 1 | 16;
+             }
+         }
+         else if ('currentValue' in node) {
+@@ -127,6 +127,7 @@ export function effect(fn) {
+         --runDepth;
+         activeSub = prevSub;
+         e.flags &= ~4;
++        if (e.stopped) { disposeAllDepsInReverse(e); if (e.cleanup) runCleanup(e); }
+     }
+     return effectOper.bind(e);
+ }
+@@ -148,6 +149,7 @@ export function effectScope(fn) {
+     }
+     finally {
+         activeSub = prevSub;
++        if (e.stopped) disposeAllDepsInReverse(e);
+     }
+     return effectScopeOper.bind(e);
+ }
+@@ -215,7 +217,7 @@ function run(e) {
+     if (flags & 16
+         || (flags & 32
+             && checkDirty(e.deps, e))) {
+-        if (flags & HasChildEffect) {
++        if (!e.stopped && flags & HasChildEffect) {
+             let link = e.depsTail;
+             while (link !== undefined) {
+                 const prev = link.prevDep;
+@@ -226,12 +228,10 @@ function run(e) {
+                 link = prev;
+             }
+         }
+-        if (e.cleanup) {
++        if (!e.stopped && e.cleanup) {
+             runCleanup(e);
+-            if (!e.flags) {
+-                return;
+-            }
+         }
++        if (e.stopped) return;
+         e.depsTail = undefined;
+         e.flags = 2 | 4;
+         const prevSub = setActiveSub(e);
+@@ -244,6 +244,7 @@ function run(e) {
+             --runDepth;
+             activeSub = prevSub;
+             e.flags &= ~4;
++            if (e.stopped) { disposeAllDepsInReverse(e); if (e.cleanup) runCleanup(e); }
+             purgeDeps(e);
+         }
+     }
+@@ -341,12 +342,15 @@ function runCleanup(e) {
+     }
+ }
+ function effectOper() {
++    if (this.stopped) return;
+     effectScopeOper.call(this);
+     if (this.cleanup) {
+         runCleanup(this);
+     }
+ }
+ function effectScopeOper() {
++    if (this.stopped) return;
++    this.stopped = true;
+     this.flags = 0;
+     disposeAllDepsInReverse(this);
+     const sub = this.subs;
+diff --git a/system.mjs b/system.mjs
+--- a/system.mjs
++++ b/system.mjs
+@@ -58,13 +58,13 @@ export function createReactiveSystem({ update, notify, unwatched, }) {
+         }
+     }
+     function unlink(link, sub = link.sub) {
++        if (link.version === -1) return link.nextDep;
++        link.version = -1;
+         const { dep, prevDep, nextDep, nextSub, prevSub } = link;
+         if (nextDep !== undefined) {
+             nextDep.prevDep = prevDep;
+         }
+-        else {
+-            sub.depsTail = prevDep;
+-        }
++        if (sub.depsTail === link) sub.depsTail = prevDep;
+         if (prevDep !== undefined) {
+             prevDep.nextDep = nextDep;
+         }
+@@ -140,6 +140,7 @@ export function createReactiveSystem({ update, notify, unwatched, }) {
+         } while (true);
+     }
+     function checkDirty(link, sub) {
++        if (link === undefined) return false;
+         let stack;
+         let checkDepth = 0;
+         let dirty = false;
+@@ -152,13 +153,13 @@ export function createReactiveSystem({ update, notify, unwatched, }) {
+             else if ((flags & (1 | 16)) === (1 | 16)) {
+                 const subs = dep.subs;
+                 if (update(dep)) {
+-                    if (subs.nextSub !== undefined) {
++                    if (subs?.nextSub !== undefined) {
+                         shallowPropagate(subs);
+                     }
+                     dirty = true;
+                 }
+             }
+-            else if ((flags & (1 | 32)) === (1 | 32)) {
++            else if ((flags & (1 | 32)) === (1 | 32) && dep.deps !== undefined) {
+                 stack = { value: link, prev: stack };
+                 link = dep.deps;
+                 sub = dep;
+@@ -178,7 +179,7 @@ export function createReactiveSystem({ update, notify, unwatched, }) {
+                 if (dirty) {
+                     const subs = sub.subs;
+                     if (update(sub)) {
+-                        if (subs.nextSub !== undefined) {
++                        if (subs?.nextSub !== undefined) {
+                             shallowPropagate(subs);
+                         }
+                         sub = link.sub;
