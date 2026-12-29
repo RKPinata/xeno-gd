@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <a href="https://claude.ai/artifact/DLPc97v7tAmp4Jg8NtvQvN">Website</a> ·
+  <a href="https://rkpinata.github.io/xeno-gd/">Website</a> ·
   <a href="docs/guide/getting-started.md">Get started</a> ·
   <a href="docs/guide/introduction.md">Guide</a> ·
   <a href="docs/reference/api.md">API reference</a> ·
   <a href="docs/guide/recipes.md">Recipes</a> ·
-  <a href="examples/">Example game</a>
+  <a href="https://rkpinata.github.io/xeno-gd/examples.html">Play the example</a>
 </p>
 
 xeno keeps your scene in step with your game's state. You hold values in **refs**, derive others with **computed**, and describe what follows from them in **effects**. When a value changes, the effects that read it run again, and nothing else does.
@@ -83,7 +83,7 @@ xeno suits UI and game state: HUDs, menus, inventories, settings. It runs in GDS
 
 ## Documentation
 
-The [website](https://claude.ai/artifact/DLPc97v7tAmp4Jg8NtvQvN) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
+The [website](https://rkpinata.github.io/xeno-gd/) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
 
 ```sh
 cd docs

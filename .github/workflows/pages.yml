@@ -1,8 +1,10 @@
-# Publishes the docs to GitHub Pages. Started by hand: first choose "GitHub
-# Actions" as the source under Settings > Pages.
+# Publishes the docs, with the playable example game, to GitHub Pages. Needs
+# "GitHub Actions" as the source under Settings > Pages.
 name: Publish docs
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,8 @@ jobs:
         run: godot --headless --path . --import
       - name: Build the docs with the example game
         working-directory: docs
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/
         run: |
           npm ci
           npm run demo

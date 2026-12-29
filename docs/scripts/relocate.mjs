@@ -44,7 +44,10 @@ for (const entry of readdirSync(DIST, { recursive: true, withFileTypes: true }))
   if (!text.includes(BASE)) continue
   if (path.endsWith('.html')) {
     const depth = relative(DIST, path).split(sep).length - 1
-    text = relocatePage(text, '../'.repeat(depth) || './')
+    // Servers show 404.html in place of pages at any depth, so it alone has to be
+    // told where the site is.
+    const fixed = entry.name === '404.html' && process.env.DOCS_BASE
+    text = relocatePage(text, fixed || '../'.repeat(depth) || './')
     text = text.replace(/("base\\":\\")\/__BASE__\//, '$1/')
   } else if (path.endsWith('.js')) {
     text = relocateScript(text)
