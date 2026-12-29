@@ -46,7 +46,7 @@ func test_63_cycle_from_modifying_a_branch_dynamic_cycle_creation() -> void:
 
 func test_153_computed_self_dep_recovery_after_catching_cycle_error() -> void:
 	# S(a) -> C(c), and c reads itself while a = 0.
-	# Upstream's getter falls back to -1 if that read throws. In alien-signals
+	# Upstream's getter falls back to -1 if that read throws. In the reference
 	# it does not throw but returns the cached value, and neither does it here.
 	# After setting a = 1, c must recover and return a's value.
 	var a: ReactiveRef = X.ref(0)

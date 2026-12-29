@@ -1,0 +1,126 @@
+/* Two colours, ink and acid, and a third that pops: coral marks what has just
+   changed, where you are, and what to press. Nothing else. */
+:root {
+  --x-ink: #10231f;
+  --x-acid: #d7f04a;
+  --x-signal: #ff6a4d;
+
+  --vp-font-family-base: 'Familjen Grotesk Variable', system-ui, sans-serif;
+  --vp-font-family-mono: 'Martian Mono Variable', ui-monospace, monospace;
+  --x-font-display: 'Bagel Fat One', 'Familjen Grotesk Variable', system-ui, sans-serif;
+
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f2f5ea;
+  --vp-c-bg-soft: #f2f5ea;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-text-1: #10231f;
+  --vp-c-text-2: #47584f;
+  --vp-c-text-3: #7d8b82;
+  --vp-c-divider: #dbe2d0;
+  --vp-c-gutter: #dbe2d0;
+  --vp-c-border: #c5cfb8;
+  --vp-c-brand-1: #10231f;
+  --vp-c-brand-2: #10231f;
+  --vp-c-brand-3: #10231f;
+  --vp-c-brand-soft: rgba(215, 240, 74, 0.42);
+  --vp-c-tip-1: var(--vp-c-brand-1);
+  --vp-c-tip-soft: rgba(215, 240, 74, 0.3);
+  --vp-c-warning-1: #a33a20;
+  --vp-c-warning-soft: rgba(255, 106, 77, 0.14);
+
+  --vp-button-brand-bg: #10231f;
+  --vp-button-brand-text: #d7f04a;
+  --vp-button-brand-hover-bg: #23403a;
+  --vp-button-brand-hover-text: #d7f04a;
+  --vp-button-brand-active-bg: #23403a;
+  --vp-code-color: #10231f;
+  --vp-code-bg: #e9eedb;
+  --vp-code-block-bg: #10231f;
+  --vp-code-block-color: #eef4e2;
+  --vp-code-lang-color: #8fa598;
+  --vp-code-block-divider-color: #27433c;
+  --vp-code-copy-code-bg: #1d3832;
+  --vp-code-copy-code-border-color: #3a5850;
+  --vp-code-copy-code-hover-bg: #27433c;
+  --vp-code-copy-code-hover-border-color: #3a5850;
+  --vp-code-copy-code-active-text: #d7f04a;
+  --vp-nav-logo-height: 26px;
+}
+
+.dark {
+  --vp-c-bg: #10231f;
+  --vp-c-bg-alt: #0c1b18;
+  --vp-c-bg-soft: #18302b;
+  --vp-c-bg-elv: #18302b;
+  --vp-c-text-1: #eef4e2;
+  --vp-c-text-2: #b3c2b3;
+  --vp-c-text-3: #7e9286;
+  --vp-c-divider: #27433c;
+  --vp-c-gutter: #0c1b18;
+  --vp-c-border: #3a5850;
+  --vp-c-brand-1: #d7f04a;
+  --vp-c-brand-2: #e6f88a;
+  --vp-c-brand-3: #d7f04a;
+  --vp-c-brand-soft: rgba(215, 240, 74, 0.16);
+  --vp-c-tip-soft: rgba(215, 240, 74, 0.1);
+  --vp-c-warning-1: #ff9a84;
+  --vp-c-warning-soft: rgba(255, 106, 77, 0.16);
+  --vp-button-brand-bg: #d7f04a;
+  --vp-button-brand-text: #10231f;
+  --vp-button-brand-hover-bg: #e6f88a;
+  --vp-button-brand-hover-text: #10231f;
+  --vp-button-brand-active-bg: #e6f88a;
+  --vp-code-color: #eef4e2;
+  --vp-code-bg: #1d3832;
+  --vp-code-block-bg: #0a1714;
+}
+
+::selection { background: var(--x-acid); color: var(--x-ink); }
+
+body { font-size: 17px; letter-spacing: 0.002em; }
+code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
+.vp-doc h1, .vp-doc h2, .VPNavBarTitle .title { font-family: var(--x-font-display); font-weight: 400; letter-spacing: 0; }
+.vp-doc h1 { font-size: clamp(38px, 5.5vw, 54px); line-height: 1.02; margin-bottom: 10px; }
+.vp-doc h2 { font-size: 30px; line-height: 1.12; border-top: 0; margin-top: 48px; padding-top: 0; }
+.vp-doc h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.005em; }
+.vp-doc h2 code, .vp-doc h3 code { font-size: 0.82em; }
+.vp-doc p, .vp-doc li { line-height: 1.65; }
+.vp-doc [class*='language-'] code { font-size: 13.5px; line-height: 1.75; }
+.vp-doc :not(pre) > code { font-size: 0.84em; font-weight: 500; }
+.vp-doc h1 + p { font-size: 18px; line-height: 1.6; color: var(--vp-c-text-2); }
+.vp-doc table { display: table; width: 100%; font-size: 15px; }
+.vp-doc tr:nth-child(2n) { background: none; }
+.vp-doc th { background: none; text-align: left; color: var(--vp-c-text-2); font-weight: 600; }
+.vp-doc td, .vp-doc th { border-width: 0 0 1px; padding: 9px 14px 9px 0; vertical-align: top; }
+.vp-doc td code { overflow-wrap: anywhere; }
+.vp-doc a { font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.vp-doc a:hover { text-decoration-color: var(--x-signal); }
+.VPNavBarMenuLink.active > span { box-shadow: 0 3px var(--x-signal); }
+.outline-marker { background-color: var(--x-signal) !important; }
+.VPNavBarTitle .title { font-size: 25px; }
+.VPSidebarItem.level-0 > .item > .text { font-family: var(--x-font-display); font-weight: 400; font-size: 17px; }
+.vp-code-group .tabs { border-radius: 8px 8px 0 0; }
+.vp-doc div[class*='language-'] { border-radius: 16px; }
+@media (max-width: 639px) { .vp-doc div[class*='language-'] { border-radius: 0; } }
+
+/* The sidebar marks where you are the way the diagrams mark a node that runs. */
+.VPSidebarItem.level-1 .item { position: relative; }
+.VPSidebarItem.level-1.is-active > .item::before {
+  content: ''; position: absolute; left: -17px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
+  border-radius: 50%; background: var(--x-signal);
+}
+.VPSidebarItem.level-1.is-active > .item .link > .text { color: var(--vp-c-text-1); font-weight: 700; }
+.pager-link { border-radius: 16px !important; border-width: 2px !important; }
+.pager-link .title { font-family: var(--x-font-display); font-size: 18px !important; font-weight: 400 !important; }
+.custom-block { border-radius: 16px !important; }
+.VPDocAsideOutline .outline-title { font-weight: 700; }
+
+/* The home page's hero runs under the navigation bar. */
+.Layout:has(.home) .VPNavBar.VPNavBar.VPNavBar:not(.screen-open),
+.Layout:has(.home) .VPNavBar.VPNavBar.VPNavBar:not(.screen-open) .content-body { background: transparent; }
+.Layout:has(.home) .VPNavBar .divider { display: none; }
+@media (min-width: 960px) {
+  .Layout:has(.home) .VPNav { position: absolute; }
+}
+.Layout:has(.home) .VPLocalNav { display: none; }
+.Layout:has(.home) .VPFooter { border: 0; background: var(--vp-c-bg-alt); }

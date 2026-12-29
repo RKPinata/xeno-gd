@@ -55,6 +55,8 @@ npm run dev     # a local site that reloads as you type
 npm run build   # also fails on dead links
 ```
 
+The Example page shows a recording of the example game. Run `npm run demo` before the build to make it playable, which needs Godot 4.7 with its web export templates.
+
 GDScript examples must compile. If one takes a name for granted, declare it in a comment above, which readers do not see:
 
 ````md
