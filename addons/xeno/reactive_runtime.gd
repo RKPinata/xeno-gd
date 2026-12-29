@@ -6,8 +6,8 @@ extends ReactiveSystem
 ## Port of alien-signals 3.2.1 [code]src/index.ts[/code]. Upstream's
 ## [code]try/finally[/code] blocks become plain sequences because a GDScript
 ## error only aborts the function it happens in, which [method invoke] makes sure
-## is never one of these. See the README for the differences
-## that follow from that.
+## is never one of these. The differences that follow from
+## that are listed in docs/upstream.md in the repository.
 
 # Marks a node that has effects or scopes among its dependencies, so that leaf
 # effects can skip looking for children to stop.

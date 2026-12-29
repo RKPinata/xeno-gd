@@ -1,6 +1,6 @@
 # xeno-gd
 
-Fine-grained reactivity for Godot 4. Refs, computed values and effects in pure GDScript, ported from [alien-signals](https://github.com/stackblitz/alien-signals) with a Vue-inspired API. No autoload, no plugin to enable, no dependencies.
+Fine-grained reactivity for Godot 4. Refs, computed values and effects in pure GDScript, with an API that Vue users will recognise. No autoload, no plugin to enable, no dependencies.
 
 ```gdscript
 var health: ReactiveRef = Reactive.ref(100)
@@ -56,36 +56,23 @@ A computed needs no owner: it detaches when the last reference to it is dropped.
 
 ## API
 
-| alien-signals | Here |
+| | |
 | --- | --- |
-| `signal(v)`, `s()`, `s(v)` | `Reactive.ref(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
-| `computed(fn)`, `c()` | `Reactive.computed(fn)`, `.value` |
-| `effect(fn)`, returns dispose | `Reactive.effect(fn, owner)`, `.stop()`, `.active` |
-| `effectScope(fn)`, returns dispose | `Reactive.effect_scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
-| `trigger(s)`, `trigger(fn)` | `Reactive.trigger(ref_or_fn)` |
-| `startBatch`, `endBatch`, `getBatchDepth` | `start_batch`, `end_batch`, `get_batch_depth`, and `batch(fn)` |
-| `getActiveSub`, `setActiveSub` | `get_active_sub`, `set_active_sub`, and `untracked(fn)` |
-| `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_ref`, `is_computed`, `is_effect`, `is_effect_scope` |
-| `createReactiveSystem({...})` | extend `ReactiveSystem` |
-| none | `Reactive.watch(source, callback, immediate, owner)` |
+| `Reactive.ref(value)` | A value: `.value` |
+| `Reactive.computed(getter)` | A derived value: `.value`, read-only |
+| `Reactive.effect(fn, owner)` | Runs now and on change: `.stop()`, `.active` |
+| `Reactive.watch(source, callback, immediate, owner)` | Calls back with the new and old value |
+| `Reactive.effect_scope(fn, owner)` | Groups effects: `.run(fn)`, `.stop()`, `.active` |
+| `Reactive.trigger(source)` | Announces a change made in place |
+| `Reactive.batch(fn)`, `start_batch()`, `end_batch()`, `get_batch_depth()` | Group writes |
+| `Reactive.untracked(fn)`, `get_active_sub()`, `set_active_sub(sub)` | Control tracking |
+| `Reactive.is_ref(x)`, `is_computed(x)`, `is_effect(x)`, `is_effect_scope(x)` | Type checks |
 
-## Differences from upstream
+## Good to know
 
-The port follows alien-signals 3.2.1 plus the `trigger` fix that is on its main branch but not released yet. Behaviour matches except for the following.
-
-**Errors do not propagate**, because GDScript has no exceptions. A script error aborts only the callback it happens in, which then returns its type's default value. A callback that cannot be called at all (say, with the wrong number of parameters) reports an error and counts as returning null.
-
-- The other effects of the same flush still run; upstream abandons them.
-- A computed that fails takes that default as its value. Its readers are not aborted.
-- An effect whose cleanup fails keeps running; upstream's stays dead.
-
-**Equality is `is_same()`** instead of `===`. NaN equals itself (as in Vue), and `1` differs from `1.0`.
-
-**Stopping is safe at any moment.** In upstream, an effect that is stopped by its own run, or by a cleanup during teardown, can run once more, leave nested effects running, lose the cleanup it returned, corrupt the graph or throw a `TypeError`. Here it stops, along with everything its run created, and its cleanup runs.
-
-**One recompute more, rarely.** When a computed loses its last subscriber during its own evaluation, upstream forgets to detach it from what it reads. Here it is detached, so a computed it was reading may run once more on its next read. That only shows if the getter has side effects or uses its previous result.
-
-**Effects must have an owner.** Upstream allows effects without one, which JavaScript can garbage collect. Godot counts references, and an effect and what it reads refer to each other, so it would never be freed.
+- **Values are compared with `is_same()`.** Arrays and dictionaries count as changed only when replaced, NaN equals itself, and `1` differs from `1.0`.
+- **An error aborts only the callback it happens in**, which then returns its type's default value. Other effects still run. A computed that fails takes that default as its value.
+- **Effects may be stopped at any moment**, even by their own run. Everything the run created is stopped too, and its cleanup runs.
 
 ## Limits
 
@@ -107,17 +94,8 @@ godot --headless --path . --import
 godot --headless --path . -s res://addons/gut/gut_cmdln.gd -gexit
 ```
 
-`tests/` holds ports of alien-signals' own specs (`test_effect.gd`, `test_effect_scope.gd`, `test_trigger.gd`) and of its conformance suite (`conformance/`, 179 cases from `reactive-framework-test-suite` 0.0.2, numbered as upstream). The rest covers what is specific to this port.
-
-The fuzzer runs random programs on both this port and the original JavaScript library, and compares everything they do. It needs Node.js, npm and git, and downloads alien-signals from npm.
-
-```sh
-python3 tools/fuzz/fuzz.py                  # expect no differences
-python3 tools/fuzz/fuzz.py --help
-```
-
-It compares against alien-signals with the patches in `tools/fuzz/patches/` applied, which are the deliberate differences listed above in code. When porting a newer alien-signals, run the fuzzer first and then the tests: most bugs in this port were found that way, not by the ported tests.
+There is also a fuzzer, see [docs/upstream.md](docs/upstream.md).
 
 ## License
 
-MIT, like alien-signals. See `LICENSE`.
+MIT. Ported from [alien-signals](https://github.com/stackblitz/alien-signals) by Johnson Chu.
