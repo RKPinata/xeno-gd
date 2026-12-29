@@ -94,6 +94,45 @@ This does not loop, because neither side reports a change when it is given the v
 
 A slider rounds to its `step` and clamps to its range. When you later set `volume` to a value that the slider adjusts, the adjusted value is written back to the ref. Set `max_value` and `step` in the scene to suit the setting: a new `HSlider` goes from 0 to 100 in steps of 1, and would show 0.8 as 1.
 
+## Use refs for state and signals for events
+
+Health is state: at any moment it has a value. A hit is an event: it happens and is over. Keep state in refs, and announce events with Godot signals. xeno has no events of its own.
+
+```gdscript
+# player.gd
+extends Node
+
+signal hit(damage)
+
+var health := X.ref(100)
+
+func take_damage(damage: int):
+	health.value -= damage
+	hit.emit(damage)
+```
+
+The HUD follows the state with an effect and connects to the event:
+
+```gdscript
+# hud.gd
+extends CanvasLayer
+
+@export var player: Node
+
+func _ready():
+	X.effect(func(): $Health.value = player.health.value)
+	player.hit.connect(func(damage):
+		$Damage.text = "-%d" % damage
+		$HitSound.play())
+```
+
+Each would do the other's job badly:
+
+- **A ref misses events that look the same.** Setting a ref to the value it already has [is not a change](./refs.md#what-counts-as-a-change), so a `last_damage` ref would play no sound for the second of two hits of 10.
+- **A signal says nothing about the present.** A HUD that is added in the middle of a fight shows the right health at once, because its effect runs when it is created. With only a signal that reports each new health, it would be wrong until the next hit.
+
+If the event is a change of the state itself, you do not need a signal: a [watcher](./watchers.md) on `health` can play the sound and work out the damage from the new and the old value. Use a signal when the event can happen without a change, such as a hit that a shield absorbs, or when other code should [connect to it as usual](#emit-a-godot-signal-when-a-value-changes).
+
 ## Turn a Godot signal or property into a ref
 
 Reading an ordinary property such as `size` is not tracked. Copy it into a ref whenever its signal fires, and computeds and effects can follow it.
