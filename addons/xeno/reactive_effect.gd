@@ -1,8 +1,7 @@
 class_name ReactiveEffect
 extends ReactiveNode
-## A callback that re-runs when something it read changes (Vue's and
-## alien-signals' [code]effect()[/code]). Create one with
-## [method Reactive.effect] or [method Reactive.watch].
+## A callback that re-runs when something it read changes. Create one with
+## [method X.effect] or [method X.watch].
 ##
 ## An effect lives until it is stopped, whether or not this object is kept.
 
@@ -21,4 +20,4 @@ func _init(callback: Callable) -> void:
 ## Unsubscribes from everything, stops nested effects and runs the pending
 ## cleanup. Safe to call twice.
 func stop() -> void:
-	Reactive.runtime.stop_effect(self)
+	X.runtime.stop_effect(self)

@@ -1,3 +1,7 @@
 .godot/
 /tools/fuzz/.work/
 __pycache__/
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/public/demo/

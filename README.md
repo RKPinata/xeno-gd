@@ -1,101 +1,102 @@
-# xeno-gd
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner.svg" alt="xeno: fine-grained reactivity for Godot 4" width="100%">
+  </picture>
+</p>
 
-Fine-grained reactivity for Godot 4. Refs, computed values and effects in pure GDScript, with an API that Vue users will recognise. No autoload, no plugin to enable, no dependencies.
+<p align="center">
+  <a href="https://github.com/RKPinata/xeno-gd/actions/workflows/ci.yml"><img src="https://github.com/RKPinata/xeno-gd/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Godot-4.5%2B-10231f?logo=godotengine&logoColor=d7f04a" alt="Godot 4.5 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10231f" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://rkpinata.github.io/xeno-gd/">Website</a> ·
+  <a href="docs/guide/getting-started.md">Get started</a> ·
+  <a href="docs/guide/introduction.md">Guide</a> ·
+  <a href="docs/reference/api.md">API reference</a> ·
+  <a href="docs/guide/recipes.md">Recipes</a> ·
+  <a href="https://rkpinata.github.io/xeno-gd/examples.html">Play the example</a>
+</p>
+
+xeno keeps your scene in step with your game's state. You hold values in **refs**, derive others with **computed**, and describe what follows from them in **effects**. When a value changes, the effects that read it run again, and nothing else does.
 
 ```gdscript
-var health: ReactiveRef = Reactive.ref(100)
-var is_dead: ReactiveComputed = Reactive.computed(func() -> bool: return health.value <= 0)
+extends Node2D
 
-func _ready() -> void:
+var health := X.ref(100)
+var is_dead := X.computed(func(): return health.value <= 0)
+
+func _ready():
 	# Runs now, and again whenever something it read changes.
-	Reactive.effect(func() -> void: $Bar.value = health.value)
-	# Runs only on change. The callback itself is not tracked.
-	Reactive.watch(is_dead, func(dead: bool) -> void: $Corpse.visible = dead)
+	X.effect(func(): $Bar.value = health.value)
+	# Runs only when it changes, so $Corpse starts out hidden.
+	X.watch(is_dead, func(dead): $Corpse.visible = dead)
 
-func hit(damage: int) -> void:
+func hit(damage: int):
 	health.value -= damage
 ```
 
-- **Automatic tracking.** Dependencies are whatever the latest run read, so branches that were not taken cost nothing.
-- **Lazy computeds.** They run on the first read, then only when a dependency changed. If the result is the same, nothing downstream runs.
-- **Synchronous effects.** They run before the write returns. Use `Reactive.batch(fn)` to group writes.
-- **Cleanup.** An effect may return a `Callable`, which runs before its next run and when it stops.
-- **In-place changes** to an array, dictionary or object go unnoticed: replace the value, or call `Reactive.trigger(ref)`.
+It is pure GDScript, with an API that Vue users will recognise.
+
+<p align="center">
+  <a href="examples/"><img src=".github/assets/example.gif" alt="The example game: shooting X-shaped enemies on the left, while the reactive graph of the game lights up on the right" width="800"></a>
+</p>
+<p align="center"><em>The <a href="examples/">example game</a> draws its own reactive graph while you play.</em></p>
+
+## Features
+
+- **Automatic tracking.** An effect depends on whatever its latest run read. There is nothing to connect or disconnect.
+- **Lazy, cached computed values.** They run when read, and only if a dependency changed. If the result is the same, nothing downstream runs.
+- **Synchronous updates.** Effects have run by the time a write returns. Group writes with `X.batch()`.
+- **Cleanup with the scene tree.** Effects stop when the node that owns them is freed.
+- **Nothing to set up.** No autoload, no editor plugin, no dependencies.
 
 ## Install
 
-Copy `addons/xeno/` into your project's `addons/` folder. Its classes are then available everywhere: `Reactive` is the API, the others start with `Reactive` too.
+Copy [`addons/xeno`](addons/xeno) into your project's `addons/` folder. The class `X` is then available in every script.
 
-Needs Godot 4.5 or later.
+Requires Godot 4.5 or later.
 
-## Lifetime
-
-Every effect and scope has one owner that stops it. The first of these that applies:
-
-1. the `owner` node passed as the last argument
-2. the effect, scope or computed that is running when it is created
-3. the node its callback belongs to
-
-An effect with none of these is an error, because nothing would ever stop it. (It still runs.) To manage effects yourself, create them in a scope. Only scopes may go without an owner:
-
-```gdscript
-var scope: ReactiveEffectScope = Reactive.effect_scope()
-scope.run(func() -> void: Reactive.effect(func() -> void: print(count.value)))
-scope.stop()
-```
-
-Things to know:
-
-- **A lambda belongs to a node only if it uses `self` or a member.** `func(d: bool) -> void: print(d)` does not, so pass `self` as the owner.
-- **Adding a node to the tree inside an effect runs its `_ready` there**, so by rule 2 its effects belong to that effect and stop when it re-runs. Spawn nodes from `watch` or `untracked`, or have them pass `self` as the owner.
-- **Nothing counts as running inside `untracked`, a `watch` callback or a cleanup.** Effects created there need an owner by rule 1 or 3, or a scope.
-
-The owner's effects stop when it is deleted, in whichever way. Leaving the tree or being reparented does not stop them. This works through a hidden internal child node. The owner itself still works when its cleanups run, but children added after its first effect are already gone.
-
-A computed needs no owner: it detaches when the last reference to it is dropped. In a class that is itself reference counted (`RefCounted`, `Resource`), give a computed member a method rather than a lambda that uses `self`. Such a lambda keeps its object alive, which keeps the computed alive, so neither is ever freed.
-
-## API
+## The basics
 
 | | |
 | --- | --- |
-| `Reactive.ref(value)` | A value: `.value` |
-| `Reactive.computed(getter)` | A derived value: `.value`, read-only |
-| `Reactive.effect(fn, owner)` | Runs now and on change: `.stop()`, `.active` |
-| `Reactive.watch(source, callback, immediate, owner)` | Calls back with the new and old value |
-| `Reactive.effect_scope(fn, owner)` | Groups effects: `.run(fn)`, `.stop()`, `.active` |
-| `Reactive.trigger(source)` | Announces a change made in place |
-| `Reactive.batch(fn)`, `start_batch()`, `end_batch()`, `get_batch_depth()` | Group writes |
-| `Reactive.untracked(fn)`, `get_active_sub()`, `set_active_sub(sub)` | Control tracking |
-| `Reactive.is_ref(x)`, `is_computed(x)`, `is_effect(x)`, `is_effect_scope(x)` | Type checks |
+| [`X.ref(value)`](docs/guide/refs.md) | A value to read and write through `.value` |
+| [`X.computed(getter)`](docs/guide/computed.md) | A value derived from others, read-only |
+| [`X.effect(fn)`](docs/guide/effects.md) | Runs now, and again when something it read changes |
+| [`X.watch(source, callback)`](docs/guide/watchers.md) | Calls back with the new and the old value |
+| [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |
+| [`X.effect_scope()`](docs/guide/scopes.md) | Groups effects, to stop them together |
 
-## Good to know
+The [API reference](docs/reference/api.md) has the rest. It is also in the editor: press <kbd>F1</kbd> and search for `X`.
 
-- **Values are compared with `is_same()`.** Arrays and dictionaries count as changed only when replaced, NaN equals itself, and `1` differs from `1.0`.
-- **An error aborts only the callback it happens in**, which then returns its type's default value. Other effects still run. A computed that fails takes that default as its value.
-- **Effects may be stopped at any moment**, even by their own run. Everything the run created is stopped too, and its cleanup runs.
+Two things to know before you start:
 
-## Limits
+- **Effects need an owner**, which stops them when it is freed. An effect finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.effect(fn, self)`. See [Lifetime and owners](docs/guide/lifetime.md).
+- **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.trigger(ref)`. See [Refs](docs/guide/refs.md).
 
-- Main thread only.
-- Do not keep a computed that has been read in a `static var`: Godot then reports leaked objects when the game quits. Hold it on a node or autoload.
-- Callbacks must not `await`. Godot reports an error, and whatever happens after the `await` is neither tracked nor batched, nor can it return a cleanup.
-- Chains of computeds recurse on their first read, which fails at a little over 500 levels, and when they are dropped, which prints engine errors from about 340. Updates do not recurse.
+## When to use it
 
-## Performance
+xeno suits UI and game state: HUDs, menus, inventories, settings. It runs in GDScript on the main thread, so it is not meant for updating hundreds of entities every frame. [Performance](docs/guide/performance.md) has measurements, and [Errors and limits](docs/guide/errors-and-limits.md) lists what it cannot do.
 
-Recomputing one value costs about 6 µs and reading one about 0.5 µs on a cloud CPU. That suits UI and game state, not work on hundreds of entities every frame.
+## Documentation
 
-## Development
-
-The repository root is a Godot project that holds the addon, its tests and [GUT](https://github.com/bitwes/Gut). The tests need Godot 4.7, because this version of GUT does. Import the project once, then run them:
+The [website](https://rkpinata.github.io/xeno-gd/) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
 
 ```sh
-godot --headless --path . --import
-godot --headless --path . -s res://addons/gut/gut_cmdln.gd -gexit
+cd docs
+npm install
+npm run dev
 ```
 
-There is also a fuzzer, see [docs/upstream.md](docs/upstream.md).
+If you know Vue, start with [Coming from Vue](docs/guide/from-vue.md). To see how it works inside, read [How it works](docs/guide/how-it-works.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests and the fuzzer.
 
 ## License
 
-MIT. Ported from [alien-signals](https://github.com/stackblitz/alien-signals) by Johnson Chu.
+[MIT](LICENSE).

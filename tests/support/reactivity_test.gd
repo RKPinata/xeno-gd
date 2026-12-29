@@ -1,6 +1,6 @@
 class_name ReactivityTest
 extends GutTest
-## Base for the ported alien-signals tests.
+## Base for the tests that are ported from JavaScript, see tools/fuzz/README.md.
 ##
 ## Like upstream's conformance adapter, every test runs inside an effect scope
 ## that is stopped afterwards. Nothing a test creates may outlive that.
@@ -22,14 +22,14 @@ var _scope: ReactiveEffectScope
 
 func before_each() -> void:
 	raised.clear()
-	_scope = Reactive.effect_scope()
-	Reactive.set_active_sub(_scope)
+	_scope = X.effect_scope()
+	X.set_active_sub(_scope)
 
 
 func after_each() -> void:
-	assert_same(Reactive.get_active_sub(), _scope, "The active subscriber is restored")
-	assert_eq(Reactive.get_batch_depth(), 0, "Every batch is closed")
-	Reactive.set_active_sub(null)
+	assert_same(X.get_active_sub(), _scope, "The active subscriber is restored")
+	assert_eq(X.get_batch_depth(), 0, "Every batch is closed")
+	X.set_active_sub(null)
 	_scope.stop()
 	assert_null(_scope.deps, "The scope lets go of everything")
 	_scope = null

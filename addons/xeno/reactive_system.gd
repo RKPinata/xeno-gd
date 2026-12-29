@@ -3,11 +3,10 @@ class_name ReactiveSystem
 extends RefCounted
 ## The push-pull propagation algorithm, independent of what the nodes mean.
 ##
-## Port of alien-signals 3.2.1 [code]src/system.ts[/code]. Upstream passes three
-## callbacks to [code]createReactiveSystem()[/code]; here they are the abstract
-## methods [method _update], [method _notify] and [method _unwatched].
-## [ReactiveRuntime] is the implementation behind [Reactive]. Extend this class
-## only to build a different set of primitives on the same algorithm.
+## What the nodes mean is left to three abstract methods: [method _update],
+## [method _notify] and [method _unwatched]. [ReactiveRuntime] is the
+## implementation behind [X]. Extend this class only to build a different set of
+## primitives on the same algorithm.
 
 const MUTABLE: int = ReactiveNode.Flags.MUTABLE
 const WATCHING: int = ReactiveNode.Flags.WATCHING
@@ -151,7 +150,7 @@ func propagate(from: ReactiveLink, inner_write: bool) -> void:
 ## dependencies in order. Returns whether [param sub] really has to run.
 ##
 ## An update runs user code that may detach the very nodes being walked, hence
-## the null checks that upstream lacks (and crashes without).
+## the null checks.
 func check_dirty(from: ReactiveLink, sub: ReactiveNode) -> bool:
 	if from == null:
 		return false

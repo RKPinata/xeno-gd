@@ -2,9 +2,8 @@ class_name ReactiveNode
 extends RefCounted
 ## A vertex of the reactive graph: a ref, computed, effect or scope.
 ##
-## Port of alien-signals' [code]ReactiveNode[/code]. [member deps] and
-## [member subs] are the heads of two intrusive doubly linked lists of
-## [ReactiveLink]; the graph never allocates arrays or dictionaries.
+## [member deps] and [member subs] are the heads of two intrusive doubly linked
+## lists of [ReactiveLink]; the graph never allocates arrays or dictionaries.
 
 enum Flags {
 	NONE = 0,

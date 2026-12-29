@@ -2,15 +2,15 @@ extends ReactivityTest
 ## Port of reactive-framework-test-suite 0.0.2 src/behaviorDifferences.ts.
 ##
 ## Upstream's cases only describe a framework, as in "lazy" or "eager". Here they
-## assert what alien-signals 3.2.1 answers, quoted in each assertion's message.
+## assert what the reference implementation answers, quoted in each assertion's message.
 ## Where GDScript makes the answer differ, a comment says so.
 
 
 func test_17_computed_evaluation_timing() -> void:
 	# S(a) -> C(b)
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {calls = 0}
-	var b: ReactiveComputed = Reactive.computed(func() -> int:
+	var b: ReactiveComputed = X.computed(func() -> int:
 		n.calls += 1
 		return a.value)
 	var eager_calls: int = n.calls
@@ -21,11 +21,11 @@ func test_17_computed_evaluation_timing() -> void:
 func test_15_unread_computed_subscription() -> void:
 	# S(a) -> C(b)
 	# S(a) -> C(c)   (c is never read)
-	var a: ReactiveRef = Reactive.ref("a")
-	var b: ReactiveComputed = Reactive.computed(func() -> String: return a.value)
+	var a: ReactiveRef = X.ref("a")
+	var b: ReactiveComputed = X.computed(func() -> String: return a.value)
 
 	var n: Dictionary = {c_calls = 0}
-	var _c: ReactiveComputed = Reactive.computed(func() -> String:
+	var _c: ReactiveComputed = X.computed(func() -> String:
 		n.c_calls += 1
 		return a.value)
 	# c is never read
@@ -39,10 +39,10 @@ func test_15_unread_computed_subscription() -> void:
 func test_146_recompute_count_on_multiple_dep_changes() -> void:
 	# S(a) -> C(c)
 	# S(b) -> C(c)
-	var a: ReactiveRef = Reactive.ref(0)
-	var b: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
+	var b: ReactiveRef = X.ref(0)
 	var n: Dictionary = {c_calls = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> int:
+	var c: ReactiveComputed = X.computed(func() -> int:
 		n.c_calls += 1
 		return a.value + b.value)
 	c.value
@@ -56,9 +56,9 @@ func test_146_recompute_count_on_multiple_dep_changes() -> void:
 func test_29_nan_equality_semantics() -> void:
 	# S(a) -> C(c), writing NaN when a already holds NaN.
 	# Upstream answers "===". is_same() considers NaN equal to itself, like Vue.
-	var a: ReactiveRef = Reactive.ref(NAN)
+	var a: ReactiveRef = X.ref(NAN)
 	var n: Dictionary = {calls = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> float:
+	var c: ReactiveComputed = X.computed(func() -> float:
 		n.calls += 1
 		return a.value)
 	c.value
@@ -71,12 +71,12 @@ func test_29_nan_equality_semantics() -> void:
 func test_167_computed_nan_downstream_propagation() -> void:
 	# S(a) -> C(c) -> C(d), c returning NaN on consecutive evaluations.
 	# Upstream answers "===", see #29.
-	var a: ReactiveRef = Reactive.ref(1)
+	var a: ReactiveRef = X.ref(1)
 	var n: Dictionary = {value = 5.0, d_calls = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> float:
+	var c: ReactiveComputed = X.computed(func() -> float:
 		a.value
 		return n.value)
-	var d: ReactiveComputed = Reactive.computed(func() -> float:
+	var d: ReactiveComputed = X.computed(func() -> float:
 		n.d_calls += 1
 		return c.value)
 	d.value
@@ -94,9 +94,9 @@ func test_167_computed_nan_downstream_propagation() -> void:
 func test_30_same_reference_signal_write() -> void:
 	# S(a) -> C(c)
 	var obj: Dictionary = {x = 1}
-	var a: ReactiveRef = Reactive.ref(obj)
+	var a: ReactiveRef = X.ref(obj)
 	var n: Dictionary = {calls = 0}
-	var c: ReactiveComputed = Reactive.computed(func() -> Dictionary:
+	var c: ReactiveComputed = X.computed(func() -> Dictionary:
 		n.calls += 1
 		return a.value)
 	c.value
@@ -108,8 +108,8 @@ func test_30_same_reference_signal_write() -> void:
 
 func test_176_batch_return_value() -> void:
 	# Upstream answers "returns void", but only because its adapter wraps
-	# start_batch() and end_batch(). Reactive.batch() returns the value on purpose.
-	var result: Variant = Reactive.batch(func() -> int: return 42)
+	# start_batch() and end_batch(). X.batch() returns the value on purpose.
+	var result: Variant = X.batch(func() -> int: return 42)
 	assert_eq(result, 42, "returns value")
 
 
@@ -117,13 +117,13 @@ func test_173_mid_propagation_read_isolation() -> void:
 	# S(a) -> E(eff1)          eff1: if a, b.write(1)
 	# S(a) -> E(eff2)          eff2: if a, read b
 	# S(b) -> E(eff2)
-	var a: ReactiveRef = Reactive.ref(false)
-	var b: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(false)
+	var b: ReactiveRef = X.ref(0)
 	var n: Dictionary = {reader_saw = null}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			b.value = 1)
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			n.reader_saw = b.value)
 	a.value = true
@@ -134,10 +134,10 @@ func test_174_intra_run_read_after_write() -> void:
 	# S(a) -> E(eff)
 	# S(b)
 	# eff: b.write(1); then b.read()
-	var a: ReactiveRef = Reactive.ref(false)
-	var b: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(false)
+	var b: ReactiveRef = X.ref(0)
 	var n: Dictionary = {read_after_write = null}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			b.value = 1
 			n.read_after_write = b.value)
@@ -147,10 +147,10 @@ func test_174_intra_run_read_after_write() -> void:
 
 func test_88_effect_subscription_after_first_run_throw() -> void:
 	# S(a) -> E(eff)   (eff throws on first run)
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {runs = 0}
 	assert_raises(func() -> void:
-		Reactive.effect(func() -> void:
+		X.effect(func() -> void:
 			n.runs += 1
 			a.value
 			assert(raise("first run error"))), "first run error")
@@ -166,16 +166,16 @@ func test_106_effect_throw_isolation_in_flush() -> void:
 	#
 	# Upstream answers "halts flush": the exception unwinds the flush loop. A
 	# GDScript error stays inside its callback, so the other effects still run.
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {runs1 = 0, runs3 = 0}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs1 += 1)
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		if v == 1:
 			assert(raise("effect2 error")))
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs3 += 1)
 	n.runs1 = 0
@@ -187,9 +187,9 @@ func test_106_effect_throw_isolation_in_flush() -> void:
 
 func test_86_computed_error_caching() -> void:
 	# S(a) -> C(b)   (b throws when a == 0)
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {calls = 0}
-	var b: ReactiveComputed = Reactive.computed(func() -> int:
+	var b: ReactiveComputed = X.computed(func() -> int:
 		n.calls += 1
 		if a.value == 0:
 			assert(raise("cached error"))
@@ -207,9 +207,9 @@ func test_107_non_error_throw_caching() -> void:
 	#
 	# Same as #86 with another kind of failure. GDScript cannot throw values, so
 	# a runtime error stands in for the string, next to #86's failed assertion.
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {calls = 0, nothing = null}
-	var b: ReactiveComputed = Reactive.computed(func() -> int:
+	var b: ReactiveComputed = X.computed(func() -> int:
 		n.calls += 1
 		if a.value == 0:
 			raise("string error")
@@ -228,11 +228,11 @@ func test_107_non_error_throw_caching() -> void:
 func test_49_inner_write_re_run_through_computed_chain() -> void:
 	# S(s) -> C(c) -> E(eff)
 	# eff: if c > 0, s.write(0)   (self-correcting write)
-	var s: ReactiveRef = Reactive.ref(0)
-	var c: ReactiveComputed = Reactive.computed(func() -> int: return s.value)
+	var s: ReactiveRef = X.ref(0)
+	var c: ReactiveComputed = X.computed(func() -> int: return s.value)
 	var n: Dictionary = {runs = 0}
 
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		if n.runs > 20:
 			assert(raise("bail"))
@@ -258,9 +258,9 @@ func test_49_inner_write_re_run_through_computed_chain() -> void:
 func test_62_infinite_loop_in_effect() -> void:
 	# S(a) -> E(eff)
 	# eff: a.write(a.read() + 1)   (unconditional self-increment)
-	var a: ReactiveRef = Reactive.ref(0)
+	var a: ReactiveRef = X.ref(0)
 	var n: Dictionary = {iterations = 0}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		if n.iterations > 201:
 			assert(raise("bail"))
@@ -273,16 +273,16 @@ func test_175_effect_multi_signal_write_batching() -> void:
 	# eff1: b.write(a + 1); c.write(a + 2)
 	# S(b) -> C(d)
 	# S(c) -> C(d) -> E(eff2)
-	var a: ReactiveRef = Reactive.ref(0)
-	var b: ReactiveRef = Reactive.ref(0)
-	var c: ReactiveRef = Reactive.ref(0)
-	Reactive.effect(func() -> void:
+	var a: ReactiveRef = X.ref(0)
+	var b: ReactiveRef = X.ref(0)
+	var c: ReactiveRef = X.ref(0)
+	X.effect(func() -> void:
 		var v: int = a.value
 		b.value = v + 1
 		c.value = v + 2)
-	var d: ReactiveComputed = Reactive.computed(func() -> int: return b.value + c.value)
+	var d: ReactiveComputed = X.computed(func() -> int: return b.value + c.value)
 	var n: Dictionary = {runs = 0}
-	Reactive.effect(func() -> void:
+	X.effect(func() -> void:
 		d.value
 		n.runs += 1)
 	n.runs = 0

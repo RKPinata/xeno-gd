@@ -1,16 +1,16 @@
-class_name Reactive
+class_name X
 extends RefCounted
 ## Fine-grained reactive state: refs, lazy computed values and effects with
 ## automatic dependency tracking.
 ##
-## A GDScript port of alien-signals 3.2.1 with a Vue-inspired API.
+## The API follows Vue's.
 ## [codeblock]
-## var health: ReactiveRef = Reactive.ref(100)
-## var is_dead: ReactiveComputed = Reactive.computed(func() -> bool: return health.value <= 0)
+## var health := X.ref(100)
+## var is_dead := X.computed(func(): return health.value <= 0)
 ##
-## func _ready() -> void:
-##     Reactive.effect(func() -> void: $Bar.value = health.value)
-##     Reactive.watch(is_dead, func(dead: bool) -> void: $Corpse.visible = dead)
+## func _ready():
+##     X.effect(func(): $Bar.value = health.value)
+##     X.watch(is_dead, func(dead): $Corpse.visible = dead)
 ## [/codeblock]
 ## Effects run synchronously, as soon as the write (or the outermost batch) that
 ## caused them completes. Use from the main thread only.

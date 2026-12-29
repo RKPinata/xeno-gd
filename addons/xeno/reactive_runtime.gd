@@ -1,13 +1,11 @@
 class_name ReactiveRuntime
 extends ReactiveSystem
-## The state and scheduling behind [Reactive]: what is being tracked, how deep
-## the current batch is, and which effects are waiting to run.
+## The state and scheduling behind [X]: what is being tracked, how deep the
+## current batch is, and which effects are waiting to run.
 ##
-## Port of alien-signals 3.2.1 [code]src/index.ts[/code]. Upstream's
-## [code]try/finally[/code] blocks become plain sequences because a GDScript
-## error only aborts the function it happens in, which [method invoke] makes sure
-## is never one of these. The differences that follow from
-## that are listed in docs/upstream.md in the repository.
+## A GDScript error only aborts the function it happens in. Callbacks are called
+## through [method invoke], so that this is never one of the functions here, which
+## have state to restore.
 
 # Marks a node that has effects or scopes among its dependencies, so that leaf
 # effects can skip looking for children to stop.
@@ -84,7 +82,7 @@ func read_computed(node: ReactiveComputed.ComputedNode) -> Variant:
 
 
 ## Detaches a computed whose handle is gone, now or once it loses its last
-## subscriber. Upstream leaves this to the garbage collector.
+## subscriber.
 func release_computed(node: ReactiveComputed.ComputedNode) -> void:
 	node.released = true
 	if node.subs == null:
@@ -93,7 +91,7 @@ func release_computed(node: ReactiveComputed.ComputedNode) -> void:
 
 func trigger(read: Callable) -> void:
 	var sub: ReactiveNode = ReactiveNode.new()
-	# Not WATCHING, unlike upstream: notified effects created by read() would
+	# Not WATCHING: notified effects created by read() would
 	# queue it as their parent.
 	sub.flags = RECURSED_CHECK
 	var prev_sub: ReactiveNode = active_sub
@@ -379,4 +377,4 @@ class OwnerGuard extends Node:
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:
-			Reactive.runtime._release_owner(owner_id)
+			X.runtime._release_owner(owner_id)

@@ -6,16 +6,16 @@ For maintainers. `reactive_system.gd` is alien-signals' `system.ts` and `reactiv
 
 | alien-signals | xeno |
 | --- | --- |
-| `signal(v)`, `s()`, `s(v)` | `Reactive.ref(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
-| `computed(fn)`, `c()` | `Reactive.computed(fn)`, `.value` |
-| `effect(fn)`, returns dispose | `Reactive.effect(fn, owner)`, `.stop()`, `.active` |
-| `effectScope(fn)`, returns dispose | `Reactive.effect_scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
-| `trigger(s)`, `trigger(fn)` | `Reactive.trigger(ref_or_fn)` |
+| `signal(v)`, `s()`, `s(v)` | `X.ref(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
+| `computed(fn)`, `c()` | `X.computed(fn)`, `.value` |
+| `effect(fn)`, returns dispose | `X.effect(fn, owner)`, `.stop()`, `.active` |
+| `effectScope(fn)`, returns dispose | `X.effect_scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
+| `trigger(s)`, `trigger(fn)` | `X.trigger(ref_or_fn)` |
 | `startBatch`, `endBatch`, `getBatchDepth` | `start_batch`, `end_batch`, `get_batch_depth`, and `batch(fn)` |
 | `getActiveSub`, `setActiveSub` | `get_active_sub`, `set_active_sub`, and `untracked(fn)` |
 | `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_ref`, `is_computed`, `is_effect`, `is_effect_scope` |
 | `createReactiveSystem({...})` | extend `ReactiveSystem` |
-| none | `Reactive.watch(source, callback, immediate, owner)` |
+| none | `X.watch(source, callback, immediate, owner)` |
 
 ## Differences from upstream
 

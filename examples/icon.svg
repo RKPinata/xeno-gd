@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="xeno"><rect width="64" height="64" rx="15" fill="#d7f04a"/><g transform="translate(10.900 10.900) scale(.66)">
+  <path d="M14 14L50 50M50 14L14 50" stroke="#10231f" stroke-width="21" stroke-linecap="round"/>
+  <path fill="#d7f04a" d="M10.500 14C18 13.500 25 19 26 28C18 28.500 11 23 10.500 14Z"/><path fill="#d7f04a" transform="matrix(-1 0 0 1 64 0)" d="M10.500 14C18 13.500 25 19 26 28C18 28.500 11 23 10.500 14Z"/></g>
+</svg>

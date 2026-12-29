@@ -32,7 +32,7 @@ func _initialize() -> void:
 
 
 func _trace(program: Dictionary) -> Dictionary:
-	Reactive.runtime = ReactiveRuntime.new()
+	X.runtime = ReactiveRuntime.new()
 	var objects: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var problems: PackedStringArray = []
 	_program = program
@@ -40,7 +40,7 @@ func _trace(program: Dictionary) -> Dictionary:
 	_starved = false
 	_effects = 0
 	for i: int in int(program.refs):
-		_refs.push_back(Reactive.ref(0))
+		_refs.push_back(X.ref(0))
 	for i: int in (program.computeds as Array).size():
 		_computeds.push_back(_create_computed(program.computeds[i], i))
 
@@ -61,7 +61,7 @@ func _trace(program: Dictionary) -> Dictionary:
 			_fuel = 1_000_000
 			if _value_of(i) != _expected(i):
 				problems.push_back("computed %d is stale" % i)
-	if Reactive.get_active_sub() != null or Reactive.get_batch_depth() != 0:
+	if X.get_active_sub() != null or X.get_batch_depth() != 0:
 		problems.push_back("tracking or batching was not restored")
 
 	_fuel = 0
@@ -69,7 +69,7 @@ func _trace(program: Dictionary) -> Dictionary:
 		_handles.pop_back().stop()
 	_refs.clear()
 	_computeds.clear()
-	Reactive.runtime = ReactiveRuntime.new()
+	X.runtime = ReactiveRuntime.new()
 	var leaked: int = int(Performance.get_monitor(Performance.OBJECT_COUNT)) - objects
 	if leaked != 0:
 		problems.push_back("%d objects leaked" % leaked)
@@ -83,7 +83,7 @@ func _value_of(index: int) -> int:
 
 
 func _create_computed(definition: Dictionary, index: int) -> ReactiveComputed:
-	return Reactive.computed(func(previous: Variant) -> int:
+	return X.computed(func(previous: Variant) -> int:
 		var sum: Array[int] = [previous if definition.previous and previous != null else 0]
 		_log.push_back("<c%d" % index)
 		_run(definition.body, sum)
@@ -94,7 +94,7 @@ func _create_computed(definition: Dictionary, index: int) -> ReactiveComputed:
 func _create_effect(body: Array, cleanup: Variant) -> ReactiveEffect:
 	var id: int = _effects
 	_effects += 1
-	return Reactive.effect(func() -> Variant:
+	return X.effect(func() -> Variant:
 		var sum: Array[int] = [0]
 		_log.push_back("<e%d" % id)
 		_run(body, sum)
@@ -128,17 +128,17 @@ func _act(action: Array, sum: Array[int]) -> void:
 		"effect":
 			_handles.push_back(_create_effect(action[1], action[2]))
 		"scope":
-			_handles.push_back(Reactive.effect_scope(_run.bind(action[1], sum)))
+			_handles.push_back(X.effect_scope(_run.bind(action[1], sum)))
 		"batch":
-			Reactive.batch(_run.bind(action[1], sum))
+			X.batch(_run.bind(action[1], sum))
 		"untracked":
-			Reactive.untracked(_run.bind(action[1], sum))
+			X.untracked(_run.bind(action[1], sum))
 		"trigger":
-			Reactive.trigger(func() -> void:
+			X.trigger(func() -> void:
 				for index: float in action[1]:
 					_refs[int(index)].value)
 		"recurse":
-			var sub: ReactiveNode = Reactive.get_active_sub()
+			var sub: ReactiveNode = X.get_active_sub()
 			if sub != null:
 				sub.flags &= ~ReactiveNode.Flags.RECURSED_CHECK
 		"stop":

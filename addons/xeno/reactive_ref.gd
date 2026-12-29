@@ -1,15 +1,14 @@
 class_name ReactiveRef
 extends ReactiveNode
-## A reactive value (Vue's [code]ref()[/code], alien-signals'
-## [code]signal()[/code]). Create one with [method Reactive.ref].
+## A reactive value. Create one with [method X.ref].
 
 ## Reading tracks the value in the running effect or computed; writing a
 ## different value updates everything that depends on it.
 var value: Variant:
 	get:
-		return Reactive.runtime.read_ref(self)
+		return X.runtime.read_ref(self)
 	set(new_value):
-		Reactive.runtime.write_ref(self, new_value)
+		X.runtime.write_ref(self, new_value)
 
 var current_value: Variant
 var pending_value: Variant
