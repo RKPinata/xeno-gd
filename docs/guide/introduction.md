@@ -74,6 +74,8 @@ A label that shows the same health is one more script with its own `X.sync`. `pl
 
 **`X.sync`** keeps a node in sync with the state. It runs a function now, and again whenever something it read changes. See [Sync](./sync.md).
 
+**`X.sync_each`** does the same for a list. It keeps one node for each item. See [Lists](./lists.md).
+
 **`X.on_change`** does something when a value changes, such as playing a sound. It does nothing until then. See [On change](./on-change.md).
 
 What `X.sync` and `X.on_change` create is called a **listener**.

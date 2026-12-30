@@ -1,6 +1,6 @@
 ---
 name: xeno
-description: Installs and uses xeno, a GDScript library that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.sync, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs and uses xeno, a GDScript library that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.sync, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
@@ -97,6 +97,7 @@ func _ready():
 | hold a value that something else shows or follows | `X.state(value)`, and read and write `.value` |
 | work out a value from others | `X.derived(getter)`, read-only |
 | keep a node matching the state, from the start | `X.sync(fn)` |
+| show a list, with one node for each item | `X.sync_each(items, container, make_row)`, where `make_row(item)` returns a new node |
 | do something at the moment a value changes: a sound, a save, a spawn | `X.on_change(source, callback)`, which gets the new and the old value |
 | write several values, and update once | `X.batch(fn)` |
 | announce a change inside an array, dictionary or object | `X.mark_changed(state)` |
@@ -119,6 +120,7 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Each node listens for itself.** The bar reads the enemy's health. The enemy does not know the bar.
 - **A listener needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.sync(fn, self)`. If it changes a node created in the same function, pass that node.
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
+- **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.sync` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
 - **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
 - **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
@@ -132,6 +134,7 @@ Keep a plain setter where one node uses a value that rarely changes. Keep Godot 
 ## Read more
 
 - [Sync](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/sync.md), [On change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
+- [Lists](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lists.md), to sort and filter rows, and for what keeps a row
 - [Lifetime and owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This listener has no owner"
 - [Errors and limits](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/errors-and-limits.md), for every other message
 - [Recipes](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/recipes.md): shared state, lists, settings, signals, tweens and tests

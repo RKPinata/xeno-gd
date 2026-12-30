@@ -80,38 +80,68 @@ var loaded_health: int = data.health
 health.value = loaded_health
 ```
 
-## Build a list of rows from an array
+## Show the items of an inventory
 
-Build the rows once, and again when the array changes. What changes within a row, here the count, is a state of its own, so using an item updates one label and leaves the other rows alone.
+Give each item a row with [`X.sync_each`](./lists.md). An item holds its count in a state:
 
 ```gdscript
+# item.gd
+class_name Item
+extends RefCounted
+
+var title := ""
+var count := X.state(1)
+```
+
+The row shows one item and follows its count:
+
+<!-- given: class Item: var title := ""; var count := X.state(1) -->
+```gdscript
+# item_row.gd
+class_name ItemRow
+extends Button
+
+var item: Item
+
+func _ready():
+	X.sync(func(): text = "%s: %d" % [item.title, item.count.value])
+```
+
+The panel has two children: an empty `VBoxContainer` called `Rows`, and next to it a label called `Empty`.
+
+<!-- given: class Item: var title := ""; var count := X.state(1) -->
+<!-- given: class ItemRow extends Button: var item -->
+```gdscript
+# inventory_panel.gd
 extends VBoxContainer
 
 var items := X.state([])
 
 func _ready():
-	rebuild(items.value)
-	X.on_change(items, rebuild)
+	X.sync_each(items, $Rows, make_row, func(item): return item.title)
+	X.sync(func(): $Empty.visible = items.value.is_empty())
+
+func make_row(item):
+	var row := ItemRow.new()
+	row.item = item
+	row.pressed.connect(use_item.bind(item))
+	return row
 
 func add_item(title, count):
-	items.value = items.value + [{title = title, count = X.state(count)}]
+	var item := Item.new()
+	item.title = title
+	item.count.value = count
+	items.value += [item]
 
-func use_item(index):
-	items.value[index].count.value -= 1
-
-func rebuild(new_items):
-	for row in get_children():
-		remove_child(row)
-		row.queue_free()
-	for item in new_items:
-		var row := Label.new()
-		X.sync(func(): row.text = "%s: %d" % [item.title, item.count.value], row)
-		add_child(row)
+func use_item(item):
+	item.count.value -= 1
+	if item.count.value == 0:
+		items.value = items.value.filter(func(other): return other != item)
 ```
 
-The last argument of `X.sync` makes the row the owner, so the listener stops when the row is freed. The lambda uses only local variables, and without that argument the listener would have no owner.
+The rows are sorted by title. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again.
 
-Use `X.on_change` here, not `X.sync`. Rows that create listeners in their own `_ready` then own them. See [Nodes spawned inside listeners](./lifetime.md#nodes-spawned-inside-listeners).
+When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
 
 ## Bind a slider or checkbox to a setting
 

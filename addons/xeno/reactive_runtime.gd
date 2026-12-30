@@ -373,7 +373,9 @@ class OwnerGuard extends Node:
 
 	func attach() -> void:
 		if get_parent() == null:
-			(instance_from_id(owner_id) as Node).add_child(self, false, Node.INTERNAL_MODE_BACK)
+			# In front: with an internal child at the back, Godot goes through all the
+			# children again after each one that is added.
+			(instance_from_id(owner_id) as Node).add_child(self, false, Node.INTERNAL_MODE_FRONT)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:

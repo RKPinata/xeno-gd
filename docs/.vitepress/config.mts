@@ -62,6 +62,7 @@ export default defineConfig({
           { text: 'Derived values', link: '/guide/derived' },
           { text: 'Sync', link: '/guide/sync' },
           { text: 'On change', link: '/guide/on-change' },
+          { text: 'Lists', link: '/guide/lists' },
           { text: 'Lifetime and owners', link: '/guide/lifetime' },
         ],
       },

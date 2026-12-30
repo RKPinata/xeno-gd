@@ -43,7 +43,7 @@ GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse,
 | `godot.blood` | Calls into Godot |
 | `classes.blood` | The classes that scripts see |
 | `help.blood` | Their built-in help |
-| `addon/` | The GDScript on top: `X`, and which node owns which listener |
+| `addon/` | The GDScript on top: `X`, and which node owns which listener. `reactive_each.gd`, for `X.sync_each`, is shared: `build.sh` copies it from `addons/xeno` |
 | `fuzz/` | Runs random programs on both versions and compares everything that happens |
 | `checks/` | Tries to break it |
 | `examples/` | A tour of the API, and the example game's graph view for this version |

@@ -21,7 +21,10 @@ const parts = (text: string) => text.split('`')
 .buttons { display: flex; align-items: center; gap: 24px; margin-top: 16px; }
 .button { flex: none; min-width: 164px; height: 48px; padding: 0 24px; border-radius: 24px; background: var(--print); color: var(--ground); font: inherit; font-weight: 700; white-space: nowrap; }
 .button[aria-disabled='true'] { cursor: default; }
-.link { padding: 8px 0; margin: -8px 0; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
+.link { white-space: nowrap; padding: 8px 0; margin: -8px 0; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
 .link[aria-disabled='true'] { color: var(--quiet); text-decoration: none; cursor: default; }
-@media (max-width: 999px) { .sentence { height: 52px; text-wrap: balance; } }
+/* Below this width a sentence takes two lines, also beside the code. */
+@media (max-width: 1199px) { .sentence { height: 52px; text-wrap: balance; } }
+/* Three of them fit beside each other on the smallest phones. */
+@media (max-width: 389px) { .buttons { gap: 16px; } .button { min-width: 120px; } }
 </style>

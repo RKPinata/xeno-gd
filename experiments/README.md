@@ -1,6 +1,6 @@
 # Experiments
 
-Prototypes and what we learned from them. Nothing here is part of the addon, and Godot ignores this folder.
+Prototypes and what we learned from them. Nothing in this folder is part of the addon, and Godot ignores it.
 
 ```sh
 GODOT=/path/to/godot experiments/run.sh sync_each   # also: native, blood, crowd
@@ -12,59 +12,36 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 
 | Topic | Status |
 | --- | --- |
-| [`sync_each`](sync_each) | Designed and tested. Next: add it to the addon, with tests in `tests/`, a docs page and a new inventory recipe |
+| [`sync_each`](sync_each) | In the addon, see [Lists](../docs/guide/lists.md). The benchmark and the random checks are still here |
 | [Small native core in Rust](native) | A spike, 7 to 17 times faster than GDScript. Not safe to use, see below |
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
 | [All of xeno in Blood](../native) | Grew into xeno's native version |
 | [Huge crowds](crowd) | Shelved as a separate problem |
 
-## The problem
-
-xeno keeps one value on screen in sync, but has no good answer for a list. The recipe in the docs rebuilds every row when one item changes, which is slow and loses the keyboard selection. Solid's `<For>`, Vide's `values()`, Fusion's `ForValues` and React's keyed lists solve the same problem.
-
 ## `X.sync_each`
 
-`X.sync`, once for each item in a list:
+xeno kept one value on screen in sync, but had no good answer for a list. The recipe in the docs rebuilt every row when the list changed, which is slow and loses the keyboard selection. Solid's `<For>`, Vide's `values()`, Fusion's `ForValues` and React's keyed lists solve the same problem.
 
-```gdscript
-# panel.gd
-func _ready():
-	X.sync_each(game.towers, $Rows, func(tower):
-		var row := TowerRow.instantiate()
-		row.tower = tower
-		return row,
-		func(tower): return [-tower.level.value, tower.title]) # Optional: sort by.
-```
-
-**The rule to teach:** `sync_each` makes the rows, and each row looks after itself with `X.sync` in its own `_ready`.
+`X.sync_each` is now in the addon, and [Lists](../docs/guide/lists.md) explains how to use it. It is written on top of `X` alone, so both versions of xeno share one file.
 
 Decisions:
 
 - The function returns the row. xeno adds it, orders it and frees it. When users called `add_child` themselves, xeno could not keep the order right.
-- Returning `null` means no row for now. The row comes back in the right place.
 - If the function itself reads a state, that one row is built again. This is slower and loses the selection, but it is never wrong. Users should not have to know edge cases to get a correct list.
-- The source is a state, a derived value or a function, so filtering works.
-- Equal items, such as two strings, are matched first to first.
 - Sorting is an argument because a hand-written sort reads `.value` for every comparison. That took 32 ms for 500 rows. With a sort key, a change moves one row.
 - Each item has a scope next to the listener that follows the list, not inside it. Inside, it would stop each time the list changes.
+- There is no owner argument. A list stops with its container, or when an `X.sync` in the same place would, whichever comes first.
 
-Limits:
+What the prototype got wrong, found with tests that are now in [`tests/test_sync_each.gd`](../tests/test_sync_each.gd):
 
-- The rows need a container of their own.
-- A removed row is freed at once, so it cannot fade out yet.
-- Loading a whole list again builds every row again, because the items are new objects.
-- `append` goes unnoticed, as for any state. Use `+=`.
+- **Ownership.** Only the container stopped a list. In an `X.sync` that ran again, the old list went on next to the new one. A panel that filled a container elsewhere left its rows behind when it was freed.
+- **Order when a row's code writes state.** Making, sorting, adding and cleaning up a row all run code of the game, which can move, rebuild or remove other rows. The prototype remembered places across those calls, and rows ended up in the wrong order. Now nothing is remembered that they could change.
+- **Sort keys.** Rows with equal keys changed places when a key changed and changed back. In a key that is an array, whole numbers and floats were not sorted together. Names (`StringName`) came in an order of their own, and one `null` among numbers mixed up the rest.
+- **Dictionaries as items.** They were compared one by one. Putting 2,000 of them in a new order took 144 ms, and now takes 18 ms.
 
-A panel of 500 towers, in milliseconds:
+[Performance](../docs/guide/performance.md#lists) has the times for a panel of 500 towers. An upgrade costs gold, which every row reads. In GDScript, most of the time of an upgrade goes to one listener per row, at about 5 µs of xeno's own time each. Trimming the GDScript core gained 5 to 10%, so it was dropped.
 
-| | Vanilla GDScript | Rebuild, as in the docs | `sync_each` |
-| --- | --- | --- | --- |
-| Upgrade a tower | 4.4 | 96 | 8 |
-| Earn gold, which every row reads | 1.2 | 8.8 | 7.7 |
-| Build a tower | 3.3 | 93 | 0.7 |
-| Sell a tower | 0.03 | 93 | 0.4 |
-
-With 100 rows, everything but opening the panel takes less than 2 ms. What remains at 500 is one listener per row, at about 5 µs of xeno's own time each. Trimming the GDScript core gained 5 to 10%, so it was dropped.
+`run.sh` uses the version in `addons/xeno`. Put the native one there to measure it.
 
 ## Native core
 

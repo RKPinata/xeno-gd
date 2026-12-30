@@ -25,9 +25,10 @@ mkdir -p "$here/target/library"
 (cd "$here" && "$blood" build xeno_core --release --lto full --emit cdylib -o "target/library/$library")
 cp "$here/target/library/$library" "$out/"
 cp "$here"/addon/* "$out/"
-cp "$here/../addons/xeno/LICENSE" "$out/"
+# Written on top of X alone, so both versions share it.
+cp "$here"/../addons/xeno/{LICENSE,reactive_each.gd} "$out/"
 # The same ids as in the GDScript version, so that switching changes nothing in a project.
-cp "$here"/../addons/xeno/{x,reactive_runtime}.gd.uid "$out/"
+cp "$here"/../addons/xeno/{x,reactive_runtime,reactive_each}.gd.uid "$out/"
 # Parts of Blood's own library end up in ours.
 licenses="$(dirname "$blood")"
 [ -f "$licenses/LICENSE" ] || licenses="$(dirname "$licenses")"  # On Windows, blood.exe is in bin/.

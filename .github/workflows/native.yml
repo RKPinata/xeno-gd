@@ -5,7 +5,7 @@ on:
     branches: ["**"]
     # A tag always runs, whatever it changed.
     tags: ["v*"]
-    paths: [native/**, tests/**, .github/workflows/native.yml, .github/actions/**]
+    paths: [native/**, tests/**, addons/xeno/reactive_each.gd, .github/workflows/native.yml, .github/actions/**]
   workflow_dispatch:
 
 permissions:

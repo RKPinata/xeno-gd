@@ -12,6 +12,7 @@ xeno has ideas in common with Vue's reactivity functions, but uses names of its 
 | `computed({ get, set })` | none, use [a property](#derived-values-are-read-only) |
 | `watchEffect(fn)` | `X.sync(fn, owner)` |
 | `watch(source, cb, options)` | `X.on_change(source, cb, owner)` |
+| `v-for` | `X.sync_each(source, container, build)`, [without a `:key`](#lists-have-no-key) |
 | `onWatcherCleanup(fn)` | return a `Callable` from the callback |
 | the stop handle | `.stop()` on the returned listener |
 | `effectScope()` | `X.scope(fn, owner)`, with `.run(fn)` and `.stop()` |
@@ -21,7 +22,7 @@ xeno has ideas in common with Vue's reactivity functions, but uses names of its 
 
 `X.batch` and `X.untracked` have no counterpart in Vue's documented API. See [Batching and tracking](./batching.md).
 
-Templates, components, props, `provide` and `inject` have no counterpart either. Your scene takes the place of the template, and listeners write to its nodes.
+The rest of the template, components, props, `provide` and `inject` have no counterpart either. Your scene takes the place of the template, and listeners write to its nodes.
 
 ## No deep reactivity
 
@@ -113,6 +114,14 @@ An array of sources is not accepted. Return the array from a getter, which gives
 ```gdscript
 X.on_change(func(): return [health.value, shield.value], func(now): print(now), self)
 ```
+
+## Lists have no `:key`
+
+[`X.sync_each`](./lists.md) does the job of `v-for`: it keeps one node for each item, and a node stays with its item when the list changes.
+
+- Items are matched with `is_same()`, not by a key. If you load a list again as new objects, all rows are built again, where Vue would find the old ones by their `id`.
+- The function that makes a row takes the place of the component's template, but it is not reactive in parts. What changes in the row goes in an `X.sync` in the row itself. If the function reads a state, a change builds the whole row again.
+- To sort, pass a function that returns the sort key. You do not need a sorted copy of the list.
 
 ## Derived values are read-only
 
