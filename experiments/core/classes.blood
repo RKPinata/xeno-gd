@@ -1,12 +1,13 @@
 /// The classes that scripts see, and what their methods do.
 ///
-/// ReactiveNode                 flags, deps, subs, id
+/// ReactiveNode                 flags, deps, subs, id. Scripts make these for a ReactiveSystem
 ///   ReactiveState              value, pending_value
 ///   ReactiveListener           active, stop()
 ///   ReactiveScope              active, stop(), run(fn)
 ///   ReactiveDerivedNode        what `get_active()` returns inside a getter
 /// ReactiveDerived              value, node, id
 /// ReactiveCore                 static functions; x.gd is the friendly side of these
+/// ReactiveSystem               link(), unlink(), propagate() and so on, for scripts to extend: see system.blood
 namespace xeno_core
 
 priv extern service Ours {
@@ -20,8 +21,10 @@ priv extern service Ours {
     @c_symbol("xeno_set_state_ptr") fn set_state_ptr() -> std.ffi.CFn<u64>
     @c_symbol("xeno_get_derived") fn get_derived() -> std.ffi.CFn<u64>
     @c_symbol("xeno_get_derived_ptr") fn get_derived_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_new_node") fn new_node() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_new_system") fn new_system() -> std.ffi.CFn<u64>
     @c_symbol("xeno_free_object") fn free_object() -> std.ffi.CFn<u64>
-    @c_symbol("xeno_free_derived_node") fn free_derived_node() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_free_cell") fn free_cell() -> std.ffi.CFn<u64>
     @c_symbol("xeno_state_text") fn state_text() -> std.ffi.CFn<u64>
     @c_symbol("xeno_derived_text") fn derived_text() -> std.ffi.CFn<u64>
 }
@@ -34,7 +37,7 @@ const SLOT: u64 = 0xffff_ffff
 priv fn Graph.id(g: Graph, n: u64) -> u64 { if n == 0 { 0 } else { (g.nodes[n].gen.to_u64() << 32) | n } }
 
 /// 0 if the node is gone.
-priv fn Graph.find(g: Graph, id: u64) -> u64 {
+pub fn Graph.find(g: Graph, id: u64) -> u64 {
     let n = id & SLOT
     if n == 0 || n >= g.nodes.len() || g.nodes[n].gen.to_u64() != id >> 32 { return 0 }
     n
@@ -60,7 +63,7 @@ priv fn new_object(at: u64, class: u64, cell: u64) -> Word needs { std.Unsafe, G
 }
 
 /// A Variant that holds the object of `n`, which is made if there is none. It is ours to free or give away.
-priv fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
+pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     if n == 0 { return NIL }
     let at = g.api
     let held = NIL
@@ -164,16 +167,20 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 
 @derive(Copy, Eq)
 @repr(u64)
-priv enum Op {
+pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
     State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
     GetActive, SetActive, MarkChanged,
+    LinkNode, LinkNext, LinkVersion,
+    Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 24] = [
+priv const OPS: [Op; 32] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
     .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
     .GetActive, .SetActive, .MarkChanged,
+    .LinkNode, .LinkNext, .LinkVersion,
+    .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
 
 priv fn number(op: Op) -> u64 {
@@ -189,7 +196,9 @@ const T_INT: u32 = 2
 priv fn arguments_of(op: Op) -> i64 {
     match op {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
-        .Sync => 2,
+        .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
+        .Sync | .Unlink | .Propagate | .CheckDirty => 2,
+        .Link => 3,
         _ => 0,
     }
 }
@@ -234,6 +243,7 @@ pub fn method(info: u64, me: u64, args: u64, count: i64, result: u64, error: u64
                 put_var(result, with_callback(mut g, op, me, fun, args))
                 close(move g)
             },
+            .Link | .Unlink | .Propagate | .CheckDirty | .ShallowPropagate => put_var(result, system_method(at, op, me, args)),
             _ => {
                 let .Some(g) = open(at) else { return }
                 put_var(result, plain_method(mut g, op, me, args))
@@ -349,9 +359,14 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .BatchDepth => int(g.batch.to_u64()),
         .RunDepth => int(g.run_depth),
+        .LinkNode => int(g.id(g.links[int_arg(args, 0)].dep)),
+        .LinkNext => link_or_null(g.links[int_arg(args, 0)].next_dep),
+        .LinkVersion => int(g.links[int_arg(args, 0)].version),
         .GetActive => g.object_of(g.active),
         .SetActive => {
             let next = g.find(int_arg(args, 0))
+            // Would link our nodes to those of a system.
+            if g.nodes[next].kind == .Made { next = 0 }
             let before = g.object_of(g.active)
             let was = g.enter(next)
             if was != 0 { g.unpin(was) }
@@ -362,6 +377,31 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
 }
 
 // ---- the life of an object
+
+/// `ReactiveNode.new()`
+@export("xeno_new_node")
+pub fn new_node(at: u64, notify: u8) -> u64 {
+    provide { std.Unsafe } { provide { Gd } {
+        let .Some(g) = open(at) else { return 0 }
+        let n = g.add_node(.Made, 0)
+        let made = new_object(at, api(at).n_node, g.cell_of(n)).w
+        g.nodes[n].obj = made
+        close(move g)
+        made
+    } }
+}
+
+/// `new()` of a script that extends ReactiveSystem. Its cell holds an instance id, not a node's.
+@export("xeno_new_system")
+pub fn new_system(at: u64, notify: u8) -> u64 {
+    provide { std.Unsafe } { provide { Gd } {
+        let cell = Gd.alloc(api(at).alloc, 16)
+        let made = new_object(at, api(at).n_system, cell).w
+        put(cell, at)
+        put(cell + 8, Gd.instance_id(api(at).instance_id, made))
+        made
+    } }
+}
 
 @export("xeno_free_object")
 pub fn free_object(at: u64, me: u64) {
@@ -374,8 +414,9 @@ pub fn free_object(at: u64, me: u64) {
     } }
 }
 
-@export("xeno_free_derived_node")
-pub fn free_derived_node(at: u64, me: u64) {
+/// For objects that have a cell of their own.
+@export("xeno_free_cell")
+pub fn free_cell(at: u64, me: u64) {
     provide { std.Unsafe } { provide { Gd } { Gd.free(api(at).free, me) } }
 }
 
@@ -433,6 +474,7 @@ const ANY: u32 = 131078  // 6, and "null here means any type"
 const F_NORMAL: u32 = 1
 const F_VARARG: u32 = 16
 const F_STATIC: u32 = 32
+const F_VIRTUAL: u32 = 136  // 8, and "has to be overridden"
 
 /// GDExtensionPropertyInfo
 priv fn info_of(s: Setup, kind: u32, label: u64) -> u64 needs { std.Unsafe, Gd } {
@@ -484,17 +526,41 @@ priv fn op_info(s: Setup, op: Op) -> u64 needs { std.Unsafe, Gd } {
     userdata
 }
 
+/// GDExtensionClassVirtualMethodInfo: a method that scripts override, with a node as its argument.
+priv fn add_virtual(s: Setup, class: u64, label: u64, returns: u32) needs { std.Unsafe, Gd } {
+    let info = block(s.find, 88)
+    put(info, label)
+    put32(info + 8, F_NORMAL | F_VIRTUAL)
+    put32(info + 16, returns)
+    put(info + 24, s.no_name)
+    put(info + 32, s.no_name)
+    put(info + 48, s.no_text)
+    put32(info + 56, USUAL)
+    put32(info + 68, 1)
+    let node = info_of(s, T_OBJECT, name(s.find, c"node"))
+    put(node + 16, api(s.at).n_node)
+    put(info + 72, node)
+    put(info + 80, block(s.find, 8))
+    Gd.three(Gd.find(s.find, c"classdb_register_extension_class_virtual_method"), s.lib, class, info)
+}
+
 priv fn add_property(s: Setup, class: u64, label: std.ffi.CStr, kind: u32, getter: u64, setter: u64) needs { std.Unsafe, Gd } {
     let info = info_of(s, kind, name(s.find, label))
     Gd.five(Gd.find(s.find, c"classdb_register_extension_class_property"), s.lib, class, info, setter, getter)
 }
 
-/// GDExtensionClassCreationInfo4. Abstract: only `ReactiveCore` makes these.
+/// Abstract: only `ReactiveCore` makes these.
 priv fn add_class(s: Setup, label: u64, parent: u64, free: u64, text: u64) needs { std.Unsafe, Gd } {
+    add_class_with(s, label, parent, free, text, 0)
+}
+
+/// GDExtensionClassCreationInfo4. `create` is for `new()`.
+priv fn add_class_with(s: Setup, label: u64, parent: u64, free: u64, text: u64, create: u64) needs { std.Unsafe, Gd } {
     let info = block(s.find, 160)
-    put8(info + 1, 1)
+    put8(info + 1, if create == 0 { 1 } else { 0 })
     put8(info + 2, 1)
     put(info + 80, text)
+    put(info + 104, create)
     put(info + 112, free)
     put(info + 152, s.at)
     Gd.four(Gd.find(s.find, c"classdb_register_extension_class4"), s.lib, label, parent, info)
@@ -512,7 +578,7 @@ pub fn start(at: u64, level: u32) {
         let none = s.no_name
         let free = Ours.free_object().raw()
 
-        add_class(s, a.n_node, a.n_ref_counted, free, 0)
+        add_class_with(s, a.n_node, a.n_ref_counted, free, 0, Ours.new_node().raw())
         let flags = add_op(s, a.n_node, c"get_flags", .Flags, F_NORMAL)
         let set_flags = add_setter(s, a.n_node, c"set_flags", .SetFlags)
         add_property(s, a.n_node, c"flags", T_INT, flags, set_flags)
@@ -546,7 +612,8 @@ pub fn start(at: u64, level: u32) {
         let _ = add_op(s, a.n_scope, c"stop", .Stop, F_NORMAL)
         let _ = add_op(s, a.n_scope, c"run", .Run, F_NORMAL)
 
-        add_class(s, a.n_derived_node, a.n_node, Ours.free_derived_node().raw(), 0)
+        add_class(s, a.n_derived_node, a.n_node, Ours.free_cell().raw(), 0)
+        add_property(s, a.n_derived_node, c"pending_value", T_NIL, add_op(s, a.n_derived_node, c"get_pending_value", .Pending, F_NORMAL), none)
 
         add_class(s, a.n_derived, a.n_ref_counted, free, Ours.derived_text().raw())
         add_method(s, a.n_derived, get_value, at, Ours.get_derived().raw(), Ours.get_derived_ptr().raw(), F_NORMAL, 0)
@@ -567,9 +634,29 @@ pub fn start(at: u64, level: u32) {
         let _ = add_op(s, core, c"end_batch", .EndBatch, F_STATIC)
         let _ = add_op(s, core, c"get_batch_depth", .BatchDepth, F_STATIC)
         let _ = add_op(s, core, c"get_run_depth", .RunDepth, F_STATIC)
+        let _ = add_op(s, core, c"link_node", .LinkNode, F_STATIC)
+        let _ = add_op(s, core, c"link_next", .LinkNext, F_STATIC)
+        let _ = add_op(s, core, c"link_version", .LinkVersion, F_STATIC)
         let _ = add_op(s, core, c"get_active", .GetActive, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
+
+        let system = a.n_system
+        add_class_with(s, system, a.n_ref_counted, Ours.free_cell().raw(), 0, Ours.new_system().raw())
+        let _ = add_op(s, system, c"link", .Link, F_NORMAL)
+        let _ = add_op(s, system, c"unlink", .Unlink, F_NORMAL)
+        let _ = add_op(s, system, c"propagate", .Propagate, F_NORMAL)
+        let _ = add_op(s, system, c"check_dirty", .CheckDirty, F_NORMAL)
+        let _ = add_op(s, system, c"shallow_propagate", .ShallowPropagate, F_NORMAL)
+        add_virtual(s, system, a.n_update, T_BOOL)
+        add_virtual(s, system, a.n_notify, T_NIL)
+        add_virtual(s, system, a.n_unwatched, T_NIL)
+        Gd.constant(constant, a.lib, system, none, name(find, c"MUTABLE"), 1, 0)
+        Gd.constant(constant, a.lib, system, none, name(find, c"WATCHING"), 2, 0)
+        Gd.constant(constant, a.lib, system, none, name(find, c"RECURSED_CHECK"), 4, 0)
+        Gd.constant(constant, a.lib, system, none, name(find, c"RECURSED"), 8, 0)
+        Gd.constant(constant, a.lib, system, none, name(find, c"DIRTY"), 16, 0)
+        Gd.constant(constant, a.lib, system, none, name(find, c"PENDING"), 32, 0)
     } }
 }
 
@@ -579,7 +666,7 @@ pub fn finish(at: u64, level: u32) {
     provide { std.Unsafe } { provide { Gd } {
         let a = api(at)
         let drop_class = Gd.find(a.find, c"classdb_unregister_extension_class")
-        for class in [a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_state, a.n_node] {
+        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_state, a.n_node] {
             Gd.two(drop_class, a.lib, class)
         }
     } }
@@ -614,6 +701,7 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             ref_set: Gd.find(find, c"ref_set_object"),
             make_object: Gd.find(find, c"classdb_construct_object2"),
             set_instance: Gd.find(find, c"object_set_instance"),
+            instance_id: Gd.find(find, c"object_get_instance_id"),
             class_name: Gd.find(find, c"object_get_class_name"),
             free_name: Gd.tool(destructor, 21),
             free_text: Gd.tool(destructor, 4),
@@ -633,6 +721,11 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             n_listener: name(find, c"ReactiveListener"),
             n_scope: name(find, c"ReactiveScope"),
             n_core: name(find, c"ReactiveCore"),
+            n_system: name(find, c"ReactiveSystem"),
+            n_get_id: name(find, c"get_id"),
+            n_update: name(find, c"_update"),
+            n_notify: name(find, c"_notify"),
+            n_unwatched: name(find, c"_unwatched"),
         })
         // The graph has to know where it lives.
         let home = api(at).home

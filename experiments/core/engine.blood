@@ -143,6 +143,7 @@ priv fn Graph.update(mut g: Graph, n: u64) -> bool needs { std.Unsafe, Gd } {
     match g.nodes[n].kind {
         .State => g.update_state(n),
         .Derived => g.update_derived(n),
+        .Made => g.ask_system(n),
         _ => {
             g.nodes[n].flags = MUTABLE
             true
@@ -195,7 +196,11 @@ priv fn Graph.update_derived(mut g: Graph, n: u64) -> bool needs { std.Unsafe, G
 
 /// Walks upstream from a pending `sub`, updating stale dependencies in order. Returns whether
 /// `sub` really has to run.
-pub fn Graph.check_dirty(mut g: Graph, from: u64, subscriber: u64) -> bool needs { std.Unsafe, Gd } {
+pub fn Graph.check_dirty(mut g: Graph, from: u64, subscriber: u64) -> bool needs { std.Unsafe, Gd } { g.pull(from, subscriber, false) }
+
+/// `made`: see `push` in graph.blood.
+@inline(always)
+pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool needs { std.Unsafe, Gd } {
     if from == 0 { return false }
     let sub = subscriber
     let current = from
@@ -210,7 +215,7 @@ pub fn Graph.check_dirty(mut g: Graph, from: u64, subscriber: u64) -> bool needs
         } else if flags & (MUTABLE | DIRTY) == MUTABLE | DIRTY {
             let subs = g.nodes[dep].subs
             if g.update(dep) {
-                if subs != 0 && g.links[subs].next_sub != 0 { g.shallow_propagate(subs) }
+                if subs != 0 && g.links[subs].next_sub != 0 { g.shallow_push(subs, made) }
                 dirty = true
             }
         } else if flags & (MUTABLE | PENDING) == MUTABLE | PENDING && g.nodes[dep].deps != 0 {
@@ -233,7 +238,7 @@ pub fn Graph.check_dirty(mut g: Graph, from: u64, subscriber: u64) -> bool needs
             if dirty {
                 let subs = g.nodes[sub].subs
                 if g.update(sub) {
-                    if subs != 0 && g.links[subs].next_sub != 0 { g.shallow_propagate(subs) }
+                    if subs != 0 && g.links[subs].next_sub != 0 { g.shallow_push(subs, made) }
                     sub = g.links[current].sub
                     continue
                 }
@@ -347,6 +352,7 @@ priv fn Graph.unwatched(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
         },
         .Listener => g.stop_listener(n),
         .Scope => g.stop_scope(n),
+        .Made => g.leave_system(n),
         _ => (),
     }
 }

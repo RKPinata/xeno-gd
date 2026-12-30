@@ -1,4 +1,5 @@
-/// The reactive graph and the parts of alien-signals' algorithm that never run user code.
+/// The reactive graph and the parts of alien-signals' algorithm that never run user code, except
+/// for the nodes of a `ReactiveSystem`: see system.blood.
 ///
 /// Nodes and links live in two lists and point at each other by index. Index 0 means none.
 /// `reactive_system.gd` is the same algorithm in GDScript; keep the two alike.
@@ -36,7 +37,11 @@ pub const PENDING: u32 = 32
 pub const HAS_CHILD: u32 = 64
 
 @derive(Copy, Eq)
-pub enum Kind { Free, State, Derived, Listener, Scope, Reader }
+pub enum Kind {
+    Free, State, Derived, Listener, Scope, Reader,
+    /// Made by a script, for a `ReactiveSystem`.
+    Made,
+}
 
 pub struct Node {
     kind: Kind,
@@ -58,10 +63,11 @@ pub struct Node {
     subs_tail: u64,
     /// The Godot object that stands for this node, if there is one. It is not kept alive.
     obj: u64,
-    /// State: the latest value. Derived: the cached one.
+    /// State: the latest value. Derived: the cached one. Made: the instance id of its system.
     value: Var,
     /// State: the value before the first write that nobody has looked at yet. Only while DIRTY.
     /// Derived: the object behind its `node` property, which lives as long as the node.
+    /// Made: its own object, which is kept alive while the node has links.
     other: Var,
     /// Derived: the getter. Listener: the callback.
     fun: Fun,
@@ -89,6 +95,8 @@ pub struct Bins {
     vars: Vec<Var>,
     /// Let go of when nothing runs, because one of them may be what is running.
     funs: Vec<Fun>,
+    /// Objects of `Made` nodes. Let go of when nothing runs: a traversal may still ask about them.
+    objects: Vec<Var>,
     /// Out of the graph, but a traversal may still be looking at them. Reused when nothing runs.
     nodes: Vec<u64>,
     links: Vec<u64>,
@@ -139,7 +147,7 @@ pub fn Graph.new(home: u64, api: u64) -> Graph {
     let links: Vec<Link> = []
     links.push(NO_LINK)
     let bins: Vec<Bins> = []
-    bins.push(Bins { vars: [], funs: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [] })
+    bins.push(Bins { vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [] })
     Graph {
         home, api, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
         run_depth: 0, calls: 0, messy: false,
@@ -309,7 +317,12 @@ pub fn Graph.cut(mut g: Graph, l: u64, sub: u64) -> bool {
 
 /// Marks everything downstream of `from` as pending and queues the listeners it reaches. Nothing
 /// is evaluated.
-pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) {
+pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) needs { std.Unsafe, Gd } { g.push(from, inner_write, false) }
+
+/// `made` says whose nodes these are. It is a constant for every caller, which makes this two
+/// functions, and the one for our own nodes never has to ask.
+@inline(always)
+pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs { std.Unsafe, Gd } {
     let current = from
     let next = g.links[current].next_sub
     let base = g.stack.len()
@@ -330,7 +343,7 @@ pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) {
             flags = 0
         }
 
-        if flags & WATCHING != 0 { g.notify(sub) }
+        if flags & WATCHING != 0 { if made { g.tell_system(sub) } else { g.notify(sub) } }
 
         if flags & MUTABLE != 0 {
             let sub_subs = g.nodes[sub].subs
@@ -352,14 +365,17 @@ pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) {
 }
 
 /// Turns the pending direct subscribers of a changed node into dirty ones.
-pub fn Graph.shallow_propagate(mut g: Graph, from: u64) {
+pub fn Graph.shallow_propagate(mut g: Graph, from: u64) needs { std.Unsafe, Gd } { g.shallow_push(from, false) }
+
+@inline(always)
+pub fn Graph.shallow_push(mut g: Graph, from: u64, made: bool) needs { std.Unsafe, Gd } {
     let current = from
     while current != 0 {
         let sub = g.links[current].sub
         let flags = g.nodes[sub].flags
         if flags & (PENDING | DIRTY) == PENDING {
             g.nodes[sub].flags = flags | DIRTY
-            if flags & (WATCHING | RECURSED_CHECK) == WATCHING { g.notify(sub) }
+            if flags & (WATCHING | RECURSED_CHECK) == WATCHING { if made { g.tell_system(sub) } else { g.notify(sub) } }
         }
         current = g.links[current].next_sub
     }

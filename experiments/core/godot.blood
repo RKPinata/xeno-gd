@@ -20,6 +20,7 @@ pub extern service Gd {
     @indirect fn object_to_own(fp: u64, mut to: Var, object: Word)
     @indirect fn make_object(fp: u64, name: u64) -> u64
     @indirect fn set_instance(fp: u64, object: u64, name: u64, instance: u64)
+    @indirect fn instance_id(fp: u64, object: u64) -> u64
     @indirect fn class_name(fp: u64, object: u64, lib: u64, mut to: Word) -> u8
     @indirect fn free_word(fp: u64, mut w: Word)
     @indirect fn add_text(fp: u64, to: u64, text: Word)
@@ -72,6 +73,7 @@ pub struct Api {
     ref_set: u64,
     make_object: u64,
     set_instance: u64,
+    instance_id: u64,
     class_name: u64,
     free_name: u64,
     free_text: u64,
@@ -92,6 +94,11 @@ pub struct Api {
     n_listener: u64,
     n_scope: u64,
     n_core: u64,
+    n_system: u64,
+    n_get_id: u64,
+    n_update: u64,
+    n_notify: u64,
+    n_unwatched: u64,
 }
 
 pub const T_OBJECT: u32 = 24
@@ -257,6 +264,8 @@ priv fn close_messy(move graph: Graph) needs { std.Unsafe, Gd } {
     let funs: Vec<Fun> = []
     if idle {
         funs = std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, [])
+        for v in g.bins[0].objects { vars.push(v) }
+        g.bins[0].objects.clear()
         g.recycle()
         g.messy = false
     }
