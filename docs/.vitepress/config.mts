@@ -23,6 +23,8 @@ export default defineConfig({
   base,
   srcExclude: ['README.md'],
   lastUpdated: false,
+  // theme/preload.ts does this instead, for every page.
+  router: { prefetchLinks: false },
   head: [
     // Inline, so that they do not depend on the page's own path. The PNG is for
     // browsers that do not take an SVG.
