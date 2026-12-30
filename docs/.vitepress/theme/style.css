@@ -5,9 +5,9 @@
   --x-acid: #d7f04a;
   --x-signal: #ff6a4d;
 
-  --vp-font-family-base: 'Familjen Grotesk Variable', system-ui, sans-serif;
-  --vp-font-family-mono: 'Martian Mono Variable', ui-monospace, monospace;
-  --x-font-display: 'Bagel Fat One', 'Familjen Grotesk Variable', system-ui, sans-serif;
+  --vp-font-family-base: 'Onest Variable', 'Onest as Arial', 'Onest as Roboto', system-ui, sans-serif;
+  --vp-font-family-mono: 'Martian Mono Variable', 'Martian as Mono', ui-monospace, monospace;
+  --x-font-display: 'Bagel Fat One', 'Bagel as Arial', 'Bagel as Roboto', system-ui, sans-serif;
 
   --vp-c-bg: #ffffff;
   --vp-c-bg-alt: #f2f5ea;
@@ -93,6 +93,8 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .vp-doc th { background: none; text-align: left; color: var(--vp-c-text-2); font-weight: 600; }
 .vp-doc td, .vp-doc th { border-width: 0 0 1px; padding: 9px 14px 9px 0; vertical-align: top; }
 .vp-doc td code { overflow-wrap: anywhere; }
+/* A table that is too wide for a phone scrolls, and the page does not. */
+@media (max-width: 639px) { .vp-doc table { display: block; overflow-x: auto; } }
 .vp-doc a { font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 .vp-doc a:hover { text-decoration-color: var(--x-signal); }
 .VPNavBarMenuLink.active > span { box-shadow: 0 3px var(--x-signal); }
@@ -120,6 +122,7 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .pager-link .title { font-family: var(--x-font-display); font-size: 18px !important; font-weight: 400 !important; }
 .custom-block { border-radius: 16px !important; }
 .VPDocAsideOutline .outline-title { font-weight: 700; }
+.VPDocAsideOutline .outline-link { font-size: 13px; }
 
 /* The home page's hero runs under the navigation bar. */
 .Layout:has(.home) .VPNavBar.VPNavBar.VPNavBar:not(.screen-open),
