@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <a href="https://rkpinata.github.io/xeno-gd/">Website</a> ·
+  <a href="https://xeno-gd.vercel.app/">Website</a> ·
   <a href="docs/guide/getting-started.md">Get started</a> ·
   <a href="docs/guide/introduction.md">Guide</a> ·
   <a href="docs/reference/api.md">API reference</a> ·
   <a href="docs/guide/recipes.md">Recipes</a> ·
-  <a href="https://rkpinata.github.io/xeno-gd/examples.html">Play the example</a>
+  <a href="https://xeno-gd.vercel.app/examples.html">Play the example</a>
 </p>
 
 xeno keeps your scene in step with your game's state. You hold values in `X.state`, and the nodes that show them listen. When a value changes, what depends on it updates, and nothing else does.
@@ -95,7 +95,7 @@ xeno suits UI and game state: HUDs, menus, inventories, settings. It runs in GDS
 
 ## Documentation
 
-The [website](https://rkpinata.github.io/xeno-gd/) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
+The [website](https://xeno-gd.vercel.app/) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
 
 ```sh
 cd docs
