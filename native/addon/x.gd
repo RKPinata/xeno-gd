@@ -78,25 +78,10 @@ static func sync(fn: Callable, owner: Node = null) -> ReactiveListener:
 ## Vararg callables such as [code]some_signal.emit[/code] get no arguments; wrap
 ## them in a lambda.
 static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveListener:
-	if owner == null and ReactiveCore.get_active() == null:
-		owner = callback.get_object() as Node
 	var target: Variant = derived(source as Callable) if source is Callable else source
-	var argument_count: int = callback.get_argument_count()
-	# Lambdas capture by value, so what changes between runs lives in an array:
-	# the last value, and whether there is one.
-	var last: Array = [null, false]
-	return sync(func() -> Variant:
-		if not callback.is_valid():
-			(ReactiveCore.get_active() as ReactiveListener).stop()
-			return null
-		var args: Array = [_read(target), last[0]]
-		var is_change: bool = last[1]
-		last[0] = args[0]
-		last[1] = true
-		if not is_change:
-			return null
-		return untracked(callback.bindv(args.slice(0, argument_count)))
-	, owner)
+	assert(target is ReactiveState or target is ReactiveDerived,
+			"Expected a ReactiveState, a ReactiveDerived or a Callable.")
+	return ReactiveCore.on_change(callback, runtime.parent_of(owner, callback, true), target)
 
 
 ## Creates a scope that owns the listeners created while [param fn], or a later
