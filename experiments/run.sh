@@ -34,8 +34,11 @@ case "${1:-}" in
 		exit 1 ;;
 esac
 
+# Godot 4.7.2 aborts at the end of the first headless import of a new extension that registers a
+# class, in any language. The import itself is done by then.
 "$godot" --headless --path "$project" --import > /dev/null 2>&1 || true
 for script in $scripts; do
 	echo "== $script"
-	"$godot" --headless --path "$project" -s "res://$script.gd"
+	# A script error can keep a script from reaching quit().
+	timeout 120 "$godot" --headless --path "$project" -s "res://$script.gd"
 done

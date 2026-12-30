@@ -13,8 +13,9 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | Topic | Status |
 | --- | --- |
 | [`sync_each`](sync_each) | Designed and tested. Next: add it to the addon, with tests in `tests/`, a docs page and a new inventory recipe |
-| [Native core in Rust](native) | The spike was 7 to 17 times faster |
-| [Native core in Blood](blood) | Works, and is as fast as the Rust one. Next: port the real algorithm and run xeno's own tests on it |
+| [Small native core in Rust](native) | A spike, 7 to 17 times faster than GDScript. Not safe to use, see below |
+| [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
+| [All of xeno in Blood](core) | In progress. xeno's real algorithm, tested with xeno's own tests |
 | [Huge crowds](crowd) | Shelved as a separate problem |
 
 ## The problem
@@ -76,14 +77,17 @@ A small Rust core with `state`, `sync` and `batch`, behind the same kind of API.
 | 1,000 entities with a listener each, all change | 9 ms | 0.6 ms |
 | 10,000 entities, same | 108 ms | 7 ms |
 
-Both native cores differ from xeno in two ways. `same.gd` runs the same random programs on xeno and on a native core and compares every run of every listener:
+**The small cores behave differently from xeno**, which is why the real algorithm was ported. They are a simple list of subscribers:
 
+- Two listeners that write to states the other one reads loop forever. xeno stops after 3 runs. The same goes for a listener that creates one that writes to what it read.
+- A write inside a listener reaches other listeners only once that listener ends, so the code after it can read old values. xeno updates them at the point of the write.
 - A value that changes and changes back within a batch still runs its listeners. xeno checks first and skips them.
 - Listeners of the same state can run in another order after one of them reads its states in a new order.
+- A callback that cannot be called, such as one with too many parameters, fails without an error message.
 
-They are a simple list of subscribers, not a port of xeno's algorithm.
+`same.gd` compares every run of every listener with xeno on random programs, but only covers the third and fourth.
 
-Missing: `derived`, cleanup, owners, scopes and `sync_each`. It never frees states or listeners. It crashes when Godot quits unless `NX.reset()` runs first, which is also why the import step of `run.sh` may abort. Only Linux was built. Godot's official web templates do not load native extensions.
+Missing: `derived`, cleanup, owners, scopes and `sync_each`. It never frees states or listeners. The Rust core crashes when Godot quits while a listener with a lambda is alive, unless `NX.reset()` runs first. Only Linux was built. On the web, an extension needs its own WebAssembly build and the Extensions Support export option, which is off by default. Not tried.
 
 The idea is to keep two cores behind one API: GDScript as the one that works everywhere, native as an option. Both have to pass the same tests.
 
@@ -107,14 +111,14 @@ GODOT=/path/to/godot BLOOD=/path/to/blood experiments/run.sh blood
 | Library | | 3.4 MB | 0.2 MB |
 | Build again after a change | | 75 s | 2 s |
 
-Call it a tie. Blood wins on writes because its version compares numbers itself instead of asking Godot, which the Rust one could do too. Blood targets newer processors by default (AVX2).
+From 3 alternating rounds on a shared cloud machine, so differences of about 10% mean nothing. Call it a tie. Blood is probably faster at writes because its version compares numbers itself instead of asking Godot, which the Rust one could do too. Blood targets newer processors by default (AVX2).
 
 What we learned:
 
 - **No global variables.** The graph lives in a `std.hot` box, and Godot passes its handle back with every call. Borrowing it takes about 25 ns, which is why reads are slower. It moves its content out and back each time, so keep that small.
 - **A crash becomes an error code.** A failed check inside an exported function ends the call and returns zero. Godot does not notice, so a real version has to report `blood_last_trap_code()`.
-- The compiler's messages say what to write instead. Only one thing was "not yet": wrapping a borrow in a helper of our own.
-- Valgrind found no memory errors, also when quitting without `NX.reset()`, where the Rust core crashes.
+- The compiler's messages say what to write instead. A helper that takes a callback has to pass it straight on; calling it from a block of its own is not supported yet.
+- Valgrind found no memory errors in shortened scripts, also when quitting without `NX.reset()`. Set `BLOOD_RT_NOCACHE=1` for this, because Blood keeps a cache of freed memory that can hide them.
 
 Not tried: Windows, macOS, a release build of Godot, and what happens after a failed check. The language changes quickly, so pin the compiler version.
 

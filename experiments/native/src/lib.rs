@@ -99,7 +99,16 @@ struct NX {}
 #[godot_api]
 impl NX {
     /// Lets go of every listener while scripts still exist.
-    #[func] fn reset() { drop(RT.take()) }
+    #[func] fn reset() {
+        // Freed after the borrow: this can run user code. States stay usable.
+        let _gone: Vec<Callable> = RT.with_borrow_mut(|rt| {
+            for s in &mut rt.states { s.subs.clear() }
+            rt.listeners.iter_mut().map(|l| {
+                l.active = false; l.deps.clear(); l.cursor = 0;
+                std::mem::replace(&mut l.fun, Callable::invalid())
+            }).collect()
+        });
+    }
     #[func] fn state(value: Variant) -> Gd<NativeState> {
         let id = RT.with_borrow_mut(|rt| { rt.states.push(StateNode::default()); rt.states.len() - 1 });
         Gd::from_init_fn(|base| NativeState { value, id, base })
