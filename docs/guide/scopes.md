@@ -40,7 +40,7 @@ var listener: ReactiveListener = scope.run(func():
 
 A scope gets its owner by the same [three rules](./lifetime.md#the-three-owner-rules) as a listener. The scope in our first example has a function that uses `score` and `$Score`, so by rule 3 it also stops when the node is freed.
 
-The difference is that a scope may have no owner, which is not an error. It then lives until you call `stop()`, even if you no longer keep a reference to it.
+The difference is that a scope may have no owner, which is not an error. As long as something is in it, it then lives until you call `stop()`, even if you no longer keep a reference to it.
 
 This is what happens to an empty scope. It has no callback, so rule 3 finds no node, and `var scope := X.scope()` in a node's script is **not** stopped when the node is freed. Either call `scope.stop()` yourself, or pass the node as the owner:
 

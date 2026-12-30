@@ -106,19 +106,42 @@ pub fn Graph.mark_changed(mut g: Graph, read: Fun) needs { std.Unsafe, Gd } {
 // ---- listeners and scopes
 
 /// Makes `child` end when `parent` does.
-pub fn Graph.adopt(mut g: Graph, child: u64, parent: u64) {
+pub fn Graph.adopt(mut g: Graph, child: u64, parent: u64) needs { std.Unsafe, Gd } {
     if parent == 0 { return }
     g.link(child, parent, 0)
     g.it.nodes[parent].flags = g.it.nodes[parent].flags | HAS_CHILD
+    g.hold(child)
+    g.hold(parent)
+}
+
+/// Keeps the object of a listener or scope for as long as it has links or runs, as in GDScript.
+/// A script may connect `scope.stop` to a signal and forget the scope, and a Callable does not
+/// keep its object alive. Only while `n` is linked or pinned: the last of these lets it go.
+pub fn Graph.hold(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    if g.it.nodes[n].held { return }
+    match g.it.nodes[n].kind { .Listener | .Scope => (), _ => return }
+    // The reference that this makes is the one that `let_object_go` frees.
+    g.it.nodes[n].held = g.object_of(n).kind == T_OBJECT
+}
+
+/// See `let_go`.
+@inline(never)
+pub fn Graph.let_object_go(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    g.it.nodes[n].held = false
+    let object = g.object_of(n)
+    // The reference from `hold`, and the one just made.
+    g.trash(object)
+    g.trash(object)
 }
 
 pub fn Graph.stop_listener(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     if !g.it.nodes[n].active { return }
     g.pin(n)
     g.it.nodes[n].active = false
-    if g.it.nodes[n].runs == 0 { g.free_callback(n) }
     g.detach(n)
     g.run_cleanup(n)
+    // Not before the cleanup, which may belong to an object that only the callback holds.
+    if g.it.nodes[n].runs == 0 { g.free_callback(n) }
     g.unpin(n)
 }
 
@@ -145,6 +168,7 @@ pub fn Graph.stop_scope(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 pub fn Graph.run_in_scope(mut g: Graph, n: u64, f: Fun) -> Var needs { std.Unsafe, Gd } {
     let before = g.enter(n)
     g.pin(n)
+    g.hold(n)  // The callback can let go of the scope.
     let result = g.call(f, [])
     g.leave(before)
     if !g.it.nodes[n].active { g.dispose_deps(n) }
@@ -346,7 +370,7 @@ priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
         if g.it.nodes[n].active && !g.it.nodes[n].cleanup.is_empty() { g.run_cleanup(n) }
         if !g.it.nodes[n].active { return }
         g.it.nodes[n].deps_tail = 0
-        g.it.nodes[n].flags = WATCHING | RECURSED_CHECK
+        g.it.nodes[n].flags = RUNNING
         g.it.cycle += 1
         g.execute(n)
         g.purge_deps(n)
@@ -357,6 +381,7 @@ priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 
 pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.pin(n)
+    g.hold(n)
     let before = g.enter(n)
     g.it.run_depth += 1
     g.it.nodes[n].runs += 1
@@ -365,6 +390,7 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.it.run_depth -= 1
     g.leave(before)
     g.it.nodes[n].flags = g.it.nodes[n].flags & without(RECURSED_CHECK)
+    if g.it.bins[0].passed.len() > 0 { g.let_through() }
     if result.kind == T_CALLABLE {
         let old = g.it.nodes[n].cleanup
         let cleanup = NO_FUN

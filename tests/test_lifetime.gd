@@ -41,6 +41,17 @@ class CountingRuntime extends ReactiveRuntime:
 		unowned += 1
 
 
+## Something to undo, whose method does not keep it alive.
+class Buff extends RefCounted:
+	var log: Array[String]
+
+	func _init(to: Array[String]) -> void:
+		log = to
+
+	func undo() -> void:
+		log.push_back("undo")
+
+
 class Listener extends RefCounted:
 	var count: ReactiveState
 	var seen: Array[int]
@@ -48,6 +59,8 @@ class Listener extends RefCounted:
 	func observe() -> void:
 		seen.push_back(count.value)
 
+
+signal _pressed
 
 var _count: ReactiveState
 var _seen: Array[int]
@@ -271,6 +284,218 @@ func test_listener_stops_when_the_object_behind_its_callback_is_gone() -> void:
 	assert_eq(_seen, [0])
 	assert_false(sync.active)
 	assert_false(on_change.active)
+
+
+func test_cleanup_of_an_object_that_only_the_callback_holds() -> void:
+	for is_on_change: bool in [false, true]:
+		for how: String in ["stop", "scope", "owner"]:
+			var log: Array[String] = []
+			var node: Node = Node.new()
+			var scope: ReactiveScope = X.scope(Callable(), node)
+			var refs: Array[WeakRef] = _follow_with_a_buff(log, scope, is_on_change)
+			_count.value += 1
+			assert_eq(log, [])
+			match how:
+				"stop": refs[0].get_ref().stop()
+				"scope": scope.stop()
+				"owner": node.free()
+			assert_eq(log, ["undo"], how)
+			assert_null(refs[1].get_ref(), "The callback is let go of")
+			if how != "owner":
+				node.free()
+
+
+# In a function of its own, so that no local variable is left that holds the buff.
+func _follow_with_a_buff(
+	log: Array[String], scope: ReactiveScope, is_on_change: bool
+) -> Array[WeakRef]:
+	var buff: Buff = Buff.new(log)
+	X.set_active_sub(scope)
+	var run: Callable = func() -> Callable: return buff.undo
+	var listener: ReactiveListener = X.on_change(_count, run) if is_on_change else X.sync(run)
+	X.set_active_sub(_scope)
+	return [weakref(listener), weakref(buff)]
+
+
+# A Callable does not keep its object alive, so whatever links to it has to.
+func test_stop_works_when_nothing_else_holds_the_listener_or_scope() -> void:
+	var node: Node = Node.new()
+	var makers: Dictionary[String, Callable] = {
+		"listener": func() -> Callable: return X.sync(_observe, node).stop,
+		"on_change": func() -> Callable:
+			return X.on_change(_count, func(new: int) -> void: _seen.push_back(new), node).stop,
+		"scope": func() -> Callable: return X.scope(X.sync.bind(_observe), node).stop,
+		"scope without an owner": func() -> Callable:
+			var scope: ReactiveScope = X.scope()
+			scope.run(X.sync.bind(_observe))
+			return scope.stop,
+		"scope that was made active": func() -> Callable:
+			X.set_active_sub(X.scope())
+			X.sync(_observe)
+			return X.set_active_sub(null).stop,
+		"scope that was made active and let go of": func() -> Callable:
+			var scopes: Array[ReactiveScope] = [X.scope()]
+			var stop: Callable = scopes[0].stop
+			X.set_active_sub(scopes[0])
+			scopes.clear()
+			X.sync(_observe)
+			X.set_active_sub(null)
+			return stop,
+		"scope that is let go of while it runs": func() -> Callable:
+			var scopes: Array[ReactiveScope] = [X.scope()]
+			var stop: Callable = scopes[0].stop
+			scopes[0].run(func() -> void:
+				scopes.clear()
+				X.sync(_observe))
+			return stop,
+		"from within": func() -> Callable:
+			var stop: Array[Callable] = []
+			X.sync(func() -> void:
+				_observe()
+				if stop.is_empty():
+					stop.push_back(X.get_active_sub().stop), node)
+			return stop[0],
+	}
+	for kind: String in makers:
+		_at_root(func() -> void:
+			var stop: Callable = makers[kind].call()
+			var ref: WeakRef = weakref(stop.get_object())
+			_pressed.connect(stop)
+			_count.value += 1
+			assert_eq(_seen.back(), _count.value, kind)
+			_seen.clear()
+			_pressed.emit()
+			_count.value += 1
+			assert_eq(_seen, [], kind)
+			assert_null(_count.subs, kind)
+			assert_null(ref.get_ref(), "%s is let go of" % kind))
+	node.free()
+
+
+func _observe() -> void:
+	_seen.push_back(_count.value)
+
+
+func test_stop_works_for_a_scope_that_only_read_a_state() -> void:
+	_at_root(func() -> void:
+		var count: ReactiveState = _count
+		var make: Callable = func() -> Callable:
+			return X.scope(func() -> void: count.value).stop
+		var stop: Callable = make.call()
+		assert_true(stop.is_valid())
+		assert_not_null(count.subs)
+		stop.call()
+		assert_null(count.subs))
+
+
+func test_stop_works_for_an_unowned_listener_that_had_only_children() -> void:
+	var before: ReactiveRuntime = X.runtime
+	X.runtime = CountingRuntime.new()
+	var count: ReactiveState = _count
+	var seen: Array[int] = []
+	var make: Callable = func() -> Callable:
+		return X.sync(func() -> void:
+			if count.pending_value == 0:
+				X.scope(func() -> void: count.value)
+			else:
+				seen.push_back(count.value)).stop
+	var stop: Callable = make.call()
+	count.value = 1
+	assert_eq(seen, [1])
+	assert_true(stop.is_valid())
+	stop.call()
+	count.value = 2
+	assert_eq(seen, [1])
+	assert_null(count.subs)
+	X.runtime = before
+
+
+func test_cleanup_that_stops_a_scope_of_another_owner() -> void:
+	var node: Node = Node.new()
+	var listener: ReactiveListener = X.sync(func() -> Callable:
+		return X.scope(X.sync.bind(_observe), node).stop)
+	listener.stop()
+	_count.value = 1
+	assert_eq(_seen, [0])
+	node.free()
+
+
+func test_scope_that_has_nothing_left_is_let_go_of() -> void:
+	var refs: Array[WeakRef] = []
+	_at_root(func() -> void:
+		var scope: ReactiveScope = X.scope()
+		refs.push_back(weakref(scope))
+		var made: Array[ReactiveListener] = []
+		for i: int in 2:
+			scope.run(func() -> void: made.push_back(X.sync(_observe)))
+		for listener: ReactiveListener in made:
+			listener.stop())
+	assert_null(refs[0].get_ref())
+
+
+func test_stop_works_when_only_what_it_reads_holds_it() -> void:
+	var count: ReactiveState = _count
+	var read: Callable = func() -> void: count.value
+	var makers: Dictionary[String, Callable] = {
+		"listener": func() -> Callable: return X.sync(read).stop,
+		"on_change": func() -> Callable: return X.on_change(count, read).stop,
+		"scope": func() -> Callable: return X.scope(read).stop,
+		"scope that was made active": func() -> Callable:
+			X.set_active_sub(X.scope())
+			count.value
+			return X.set_active_sub(null).stop,
+	}
+	for kind: String in makers:
+		_at_root(func() -> void: _pressed.connect(makers[kind].call()))
+		assert_not_null(count.subs, kind)
+		_pressed.emit()
+		assert_null(count.subs, kind)
+	assert_push_error_count(2, "The listeners have no owner")
+
+
+func test_forgotten_listener_or_scope_works_on_after_it_has_lost_a_link() -> void:
+	var node: Node = Node.new()
+	var on: ReactiveState = X.state(true)
+	var extra: ReactiveState = X.state(0)
+	var makers: Dictionary[String, Callable] = {
+		"listener that reads less": func() -> Callable:
+			var stop: Callable = X.sync(func() -> void:
+				if on.value:
+					extra.value
+				_observe(), node).stop
+			on.value = false
+			return stop,
+		"scope that lost a listener": func() -> Callable:
+			var scope: ReactiveScope = X.scope()
+			scope.run(X.sync.bind(_observe))
+			scope.run(X.sync.bind(func() -> void: pass)).stop()
+			return scope.stop,
+	}
+	for kind: String in makers:
+		_at_root(func() -> void: _pressed.connect(makers[kind].call()))
+		_pressed.emit()
+		assert_null(_count.subs, kind)
+	node.free()
+
+
+func test_empty_scope_that_only_its_owner_holds_can_run() -> void:
+	var node: Node = Node.new()
+	_at_root(func() -> void:
+		_pressed.connect(X.scope(Callable(), node).run.bind(X.sync.bind(_observe)), CONNECT_ONE_SHOT)
+		_pressed.emit())
+	_count.value = 1
+	assert_eq(_seen, [0, 1])
+	node.free()
+	assert_null(_count.subs)
+
+
+func test_listener_that_its_first_run_stopped_is_let_go_of() -> void:
+	var refs: Array[WeakRef] = []
+	_at_root(func() -> void:
+		refs.push_back(weakref(X.sync(func() -> void:
+			_count.value
+			X.get_active_sub().stop()))))
+	assert_null(refs[0].get_ref())
 
 
 # --- stopping at awkward moments -------------------------------------------

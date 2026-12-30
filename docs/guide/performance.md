@@ -72,7 +72,7 @@ When a tower is added or upgraded, the version by hand puts all rows in order ag
 
 An upgrade costs gold, and every row reads the gold for its button. So an upgrade runs a listener in each of the 500 rows, which is most of its time with `X.sync_each`.
 
-However, opening the panel takes longer than by hand, and each row needs more memory. A row took 17 KB by hand, 21 KB with `X.sync_each` on the native core, and 34 KB in GDScript.
+However, opening the panel takes longer than by hand, and each row needs more memory. A row took 17 KB by hand, 22 KB with `X.sync_each` on the native core, and 34 KB in GDScript.
 
 This was measured with the same version and build of Godot, headless on a cloud machine. Drawing the rows and laying them out is not included. To measure it yourself, clone the repository and run this in its root folder. It takes about a minute, and also prints the times for 10 and 100 rows:
 

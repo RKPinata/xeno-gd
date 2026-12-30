@@ -192,3 +192,32 @@ func test_the_system_can_be_used_to_build_other_primitives() -> void:
 	system.unlink(watcher.deps, watcher)
 	system.unlink(derived.deps, derived)
 	assert_eq(system.unwatched, 2)
+
+
+## Writes to `source` whenever a node is notified.
+class WritingSystem extends CountingSystem:
+	var source: ReactiveNode
+
+	func _notify(node: ReactiveNode) -> void:
+		super(node)
+		if notified < 100:
+			propagate(source.subs, true)
+
+
+func test_a_system_that_writes_when_it_is_notified_comes_to_an_end() -> void:
+	var system: WritingSystem = WritingSystem.new()
+	var nodes: Array[ReactiveNode] = []
+	for i: int in 4:
+		nodes.push_back(ReactiveNode.new())
+		nodes[i].flags = ReactiveNode.Flags.MUTABLE
+	nodes[3].flags = ReactiveNode.Flags.WATCHING
+	system.source = nodes[0]
+	system.link(nodes[0], nodes[1], 1)
+	system.link(nodes[1], nodes[3], 1)
+	system.link(nodes[1], nodes[2], 1)
+	system.link(nodes[2], nodes[1], 1)  # In a circle.
+	system.propagate(nodes[0].subs, true)
+	assert_eq(system.notified, 2)
+	for node: ReactiveNode in nodes:
+		while node.deps != null:
+			system.unlink(node.deps, node)

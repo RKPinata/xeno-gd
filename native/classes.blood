@@ -512,6 +512,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
             if g.it.nodes[next].kind == .Made { next = 0 }
             let before = g.object_of(g.it.active)
             let was = g.enter(next)
+            g.hold(next)
             if was != 0 { g.unpin(was) }
             before
         },

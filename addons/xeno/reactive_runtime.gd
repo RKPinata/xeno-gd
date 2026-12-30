@@ -10,12 +10,13 @@ extends ReactiveSystem
 # Marks a node that has listeners or scopes among its dependencies, so that leaf
 # listeners can skip looking for children to stop.
 const HAS_CHILD_LISTENER: int = 64
+# The flags of a listener that is running.
+const RUNNING: int = WATCHING | RECURSED_CHECK
 
 var active_sub: ReactiveNode
 var batch_depth: int = 0
 
 var _cycle: int = 0
-var _run_depth: int = 0
 var _notify_index: int = 0
 var _queued_length: int = 0
 var _queued: Array[ReactiveNode] = []
@@ -124,9 +125,11 @@ func stop_listener(listener: ReactiveListener) -> void:
 	if not listener.active:
 		return
 	listener.active = false
-	listener.fn = Callable()  # It may capture the listener itself: a reference cycle.
 	_detach(listener)
 	_run_cleanup(listener)
+	# Not before the cleanup, which may belong to an object that only this holds. And
+	# not never: it may capture the listener itself, which is a reference cycle.
+	listener.fn = Callable()
 
 
 func start_scope(scope: ReactiveScope, fn: Callable, owner: Node) -> void:
@@ -210,7 +213,8 @@ func _update(node: ReactiveNode) -> bool:
 	return true
 
 
-# Queues a listener behind its not yet queued ancestors: outer before inner.
+# Queues a listener behind its not yet queued ancestors: outer before inner. Not one
+# that is running, or it would run again in the middle of its run.
 func _notify(node: ReactiveNode) -> void:
 	var first: int = _queued_length
 	var last: int = first
@@ -221,10 +225,11 @@ func _notify(node: ReactiveNode) -> void:
 			_queued.push_back(node)
 		last += 1
 		node.flags &= ~WATCHING
-		if node.subs == null:
-			break
-		node = node.subs.sub
-		if not (node.flags & WATCHING):
+		while node.subs != null:
+			node = node.subs.sub
+			if (node.flags & RUNNING) != RUNNING:
+				break
+		if (node.flags & RUNNING) != WATCHING:
 			break
 	_queued_length = last
 	last -= 1
@@ -298,7 +303,7 @@ func _run_if_dirty(listener: ReactiveListener) -> void:
 		if not listener.active:
 			return
 		listener.deps_tail = null
-		listener.flags = WATCHING | RECURSED_CHECK
+		listener.flags = RUNNING
 		_cycle += 1
 		_execute(listener)
 		_purge_deps(listener)
@@ -315,6 +320,8 @@ func _execute(listener: ReactiveListener) -> void:
 	_run_depth -= 1
 	active_sub = prev_sub
 	listener.flags &= ~RECURSED_CHECK
+	if not _passed.is_empty():
+		_let_through()
 	if result is Callable:
 		listener.cleanup = result
 	if not listener.active:

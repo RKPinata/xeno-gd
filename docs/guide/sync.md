@@ -175,6 +175,8 @@ X.sync(func():
 	return func(): unequip(equipped))
 ```
 
+A lambda also keeps the objects that it uses. A method such as `buff.undo` does not. If only a local variable of the function holds `buff`, and it is a `RefCounted` object, it is gone when the function ends, and `return buff.undo` does nothing. In that case, write `return func(): buff.undo()`. The tween above is fine, because Godot holds a tween while it runs, and so is a node, which stays until it is freed.
+
 ## Stop a Listener
 
 In most cases, you don't need to stop a listener yourself. It stops when its owner is freed, and the owner is usually the node whose script created it. [Lifetime and Owners](./lifetime.md) has the exact rules, including when you need to pass `self` as the last argument.

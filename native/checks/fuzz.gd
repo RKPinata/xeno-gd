@@ -49,7 +49,10 @@ func step() -> void:
 	steps -= 1
 	var it: Variant = some()
 	match rng.randi() % 30:
-		0, 1: keep(X.state(value()))
+		0, 1:
+			it = X.state()  # One that starts as text would keep that type.
+			it.value = value()
+			keep(it)
 		2, 3: keep(X.derived(plain))
 		4: keep(X.derived(act))
 		5, 6: X.scope(func(): keep(X.sync(plain)))
