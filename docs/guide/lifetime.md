@@ -69,6 +69,12 @@ func add_card(card: Control, cost: int):
 	X.sync(func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5, card)
 ```
 
+### Lists
+
+[`X.sync_each`](./lists.md) takes no owner. A list always belongs to its container, so the error below cannot happen. It also belongs to what rule 2 or 3 finds, with the function that makes the rows as the callback. It stops, and frees its rows, when the first of the two goes away.
+
+For example, a panel can fill a container elsewhere in the scene, with a method of its own that makes the rows. The rows go when the panel is freed, or when the container is.
+
 ## "This listener has no owner"
 
 If none of the rules applies, xeno reports an error:
@@ -124,6 +130,10 @@ There are two other ways:
 
 - In a listener, wrap the spawning code in [`X.untracked`](./batching.md#read-without-tracking).
 - In the spawned scene, pass `self` as the owner of its listeners. This makes the scene safe wherever it is spawned.
+
+The same happens to a [list](./lists.md). A panel that calls `X.sync_each` in `_ready` and is spawned inside an `X.sync` loses all its rows when that listener runs again. `X.sync_each` takes no owner, so to make such a panel safe wherever it is spawned, call it inside `X.untracked`.
+
+The rows that `X.sync_each` adds do not have this problem. The listeners in a row's `_ready` belong to the row. To spawn one node for each item of a list, use `X.sync_each` instead of `X.on_change`.
 
 ::: warning
 Rule 1 also wins inside a listener. An inner listener with an owner node does not stop when the outer listener runs again, so each run adds another one. Pass an owner there only if the code creates the listener once per node.

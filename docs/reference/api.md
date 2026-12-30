@@ -100,6 +100,38 @@ func _ready():
 
 Guide: [Listeners](../guide/sync.md), [Lifetime and owners](../guide/lifetime.md)
 
+### sync_each
+
+<!-- no-check: signature -->
+```gdscript
+static func sync_each(source: Variant, parent: Node, build: Callable, sort_key: Callable = Callable()) -> ReactiveScope
+```
+
+Keeps one node in `parent` for each item of a list, in the order of the list. It adds the node of a new item, and frees the node of an item that has left the list.
+
+- `source`: a `ReactiveState` or `ReactiveDerived` that holds an array, or a getter `Callable` that returns one. `null` counts as an empty list.
+- `parent`: the container for the nodes. It should hold nothing else.
+- `build`: receives an item and returns a new node for it, without adding it, or `null` for no node. If it reads a state, a change of that state builds this one node again.
+- `sort_key`: receives an item and returns what to sort its node by, lowest first: a number, a string, or an array of several. Equal keys keep the order of the list. A key that reads a state moves the node when that state changes.
+
+<!-- given: var towers := X.state([]) -->
+<!-- given: var row_scene: PackedScene -->
+```gdscript
+func _ready():
+	X.sync_each(towers, $Rows, make_row, func(tower): return -tower.level.value)
+
+func make_row(tower):
+	var row := row_scene.instantiate()
+	row.tower = tower
+	return row
+```
+
+Items are matched with `is_same()`. An item that stays keeps its node, also when it moves.
+
+It stops, and frees its nodes, when `parent` is freed, or when a [`sync`](#sync) that is called in the same place with `build` as its `fn` would stop, whichever comes first. To stop it yourself, call [`stop`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+
+Guide: [Lists](../guide/lists.md)
+
 ### on_change
 
 <!-- no-check: signature -->
@@ -355,7 +387,7 @@ Guide: [Listeners](../guide/sync.md)
 
 ## ReactiveScope
 
-Returned by [`X.scope`](#scope).
+Returned by [`X.scope`](#scope) and [`X.sync_each`](#sync-each).
 
 ### active {#scope-active}
 
@@ -383,12 +415,12 @@ On a stopped scope, `run` pushes a warning and returns `null` without calling `f
 func stop() -> void
 ```
 
-Stops every listener in this scope, newest first. Stopping is final, and you can call `stop` twice.
+Stops every listener in this scope, newest first. On the scope of a [`sync_each`](#sync-each), it also frees the nodes. Stopping is final, and you can call `stop` twice.
 
 Guide: [Scopes](../guide/scopes.md)
 
 ## Internal classes
 
-`ReactiveNode`, `ReactiveLink`, `ReactiveSystem` and `ReactiveRuntime` are internal. They have global class names, so they show up in autocompletion and in the editor help. The same goes for `X.runtime` and for any member of the classes above that this page does not list. Do not rely on them in a game.
+`ReactiveNode`, `ReactiveLink`, `ReactiveSystem`, `ReactiveRuntime` and `ReactiveEach` are internal. They have global class names, so they show up in autocompletion and in the editor help. The same goes for `X.runtime` and for any member of the classes above that this page does not list. Do not rely on them in a game.
 
 [How it works](../guide/how-it-works.md) explains what they do.

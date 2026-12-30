@@ -10,6 +10,7 @@ import Race from './Race.vue'
 import Rewrite from './Rewrite.vue'
 import Stage from './Stage.vue'
 import Stepper from './Stepper.vue'
+import Team from './Team.vue'
 import { onChange, useSteps } from './steps'
 
 // --- the press: one renderer for every picture on the page ---------------------
@@ -134,6 +135,15 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       <p class="small">On the native core, with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
 
+    <section class="paper row">
+      <div class="words">
+        <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
+        <p><code>X.sync_each</code> keeps one node for each item, sorted by the value you return. On the native core, removing one item from a list of 500 takes 0.3&nbsp;ms. Building the list again takes 56&nbsp;ms.</p>
+        <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
+      </div>
+      <Team />
+    </section>
+
     <section class="paper">
       <div class="words">
         <h2>Free the bar. Its&nbsp;sync&nbsp;stops.</h2>
@@ -192,6 +202,9 @@ p { text-wrap: pretty; }
   section > :deep(.script) { grid-area: 2 / 1 / 4 / 2; align-self: end; margin-top: 28px; }
   section > :deep(.picture) { grid-area: 1 / 2 / 3 / 3; }
   section > :deep(.controls) { grid-area: 3 / 2; margin-top: 28px; }
+  /* A list has the whole width for its row. */
+  .row > :deep(.script) { grid-area: 1 / 2; align-self: start; margin-top: 0; }
+  .row > :deep(.picture) { grid-area: 2 / 1 / 3 / 3; margin-top: 40px; }
 }
 dd { margin: 0; }
 dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; font-size: 24px; line-height: 32px; font-weight: 700; }

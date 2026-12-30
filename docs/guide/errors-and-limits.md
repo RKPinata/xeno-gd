@@ -11,18 +11,24 @@ Each message comes with a backtrace. The first line in it that is not in `addons
 | `This listener has no owner, so nothing stops it automatically. Pass a node as its owner, or create it in a scope.` | Nothing would ever stop the listener. It still runs. See [Lifetime and owners](./lifetime.md#this-listener-has-no-owner). |
 | `A derived value is read-only.` | You assigned to the `.value` of a derived value. The assignment is ignored. Write to the states it reads instead. |
 | `Cannot run in a stopped scope.` | A warning. `scope.run` did nothing, because [stopping is final](./scopes.md#stopping-is-final). |
-| `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.on_change` or `X.mark_changed`, for example `health.value` instead of `health`. Release builds skip the check, so changes go unnoticed. |
+| `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.on_change`, `X.sync_each` or `X.mark_changed`, for example `health.value` instead of `health`. Release builds skip the check, so changes go unnoticed and a list stays empty. |
+| `X.sync_each needs a node to put the rows in, and functions that it can call.` | The container is `null`, for example because of a wrong path, or a function does not exist. No rows are made. |
+| `The function given to X.sync_each has to return the row, not add it.` | The function called `add_child` and returned nothing. Leave out the `add_child` and return the node. |
+| `The function given to X.sync_each has to return a node, or null for no row.` | The function returned something else, for example the item. |
+| `X.sync_each cannot sort by <ReactiveState: 3>.` | The sort key is an object, here a state without `.value`. It can be a number, a string, or an [array of several](./lists.md#sort-the-rows). |
 
 ## Messages from Godot
 
-Godot reports a callback that it cannot call as an error in `invoke` in `reactive_runtime.gd`, or in `evaluate` in `reactive_derived.gd` for the getter of a derived value. The cause is the callback you passed.
+Godot reports a callback that it cannot call as an error in `invoke` in `reactive_runtime.gd`, in `evaluate` in `reactive_derived.gd` for the getter of a derived value, or in `reactive_each.gd` for a function given to `X.sync_each`. The cause is the callback you passed.
 
 | Message | Cause and fix |
 | --- | --- |
-| `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. A listener takes none. |
+| `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. A listener takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
 | `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 2 from Nil to int.` | A typed parameter received `null`. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
 | `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the listener belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
 | `Trying to call an async function without "await".` | The callback contains `await`. See [below](#callbacks-cannot-await). |
+| ``Parent node is busy setting up children, `add_child()` failed.`` | `X.sync_each` was called in `_ready` of a node inside the container. Call it from the container itself or from a [node above it](./lists.md#limits). |
+| `Trying to assign value of type 'Dictionary' to a variable of type 'Array'.` | In `reactive_each.gd`: the list given to `X.sync_each` is a dictionary. Pass a function that returns an array, such as `func(): return items.value.keys()`. |
 | `Stack overflow. Check for infinite recursion in your script.` | A [chain of derived values](#long-chains-of-derived-values) is too long. |
 
 ## Script errors in callbacks
@@ -33,6 +39,7 @@ GDScript has no exceptions. A script error aborts the function it happens in, an
 - **Other listeners** still run, and so does the code after the write that caused them.
 - **A derived value** takes the default value of the getter's return type: `0` for `-> int`, `null` if there is no return type. It keeps that value until something it read changes.
 - **A cleanup** that fails does not prevent the next run.
+- **A list** made with `X.sync_each` leaves out the row that failed. A sort key that fails counts as `null`, so its row comes first.
 - **A batch** ends and runs the waiting listeners. Writes after the failed line did not happen.
 
 ```gdscript

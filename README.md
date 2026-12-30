@@ -104,6 +104,7 @@ Reading a value is the connection. `X.sync` runs now, and again when something i
 | [`X.state(value)`](docs/guide/state.md) | A value to read and write through `.value` |
 | [`X.derived(getter)`](docs/guide/derived.md) | A value derived from others, read-only |
 | [`X.sync(fn)`](docs/guide/sync.md) | Keeps something in sync: runs now, and again when something it read changes |
+| [`X.sync_each(list, container, build)`](docs/guide/lists.md) | Keeps one node for each item of a list |
 | [`X.on_change(source, callback)`](docs/guide/on-change.md) | Does something when a value changes, with the new and the old value |
 | [`X.batch(fn)`](docs/guide/batching.md) | Holds listeners back until several writes are done |
 | [`X.scope()`](docs/guide/scopes.md) | Groups listeners, to stop them together |

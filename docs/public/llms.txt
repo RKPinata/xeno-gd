@@ -14,6 +14,7 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 - [Derived values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
 - [Sync](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/sync.md)
 - [On change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
+- [Lists](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lists.md): one node for each item of an array
 - [Lifetime and owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)
 
 ## More
