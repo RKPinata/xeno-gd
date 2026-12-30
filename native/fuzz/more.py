@@ -31,7 +31,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, "/home/user/xeno-gd/tools/fuzz")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "fuzz"))
 sys.dont_write_bytecode = True
 from generate import HANDLES, Generator, shrunk  # noqa: E402
 
@@ -119,7 +119,7 @@ def execute(project: str, batch: list[dict], name: str) -> list[dict]:
     source.write_text(json.dumps(batch))
     target.unlink(missing_ok=True)
     try:
-        done = subprocess.run([os.environ["GODOT_PATH"], "--headless", "--path", project, "-s", "res://tools/fuzz/more.gd",
+        done = subprocess.run([os.environ.get("GODOT_PATH", "godot"), "--headless", "--path", project, "-s", "res://tools/fuzz/more.gd",
                                "--", str(source), str(target)], capture_output=True, text=True, timeout=TIMEOUT,
                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30)))
         why = " ".join((done.stdout + done.stderr).split())[-300:]
