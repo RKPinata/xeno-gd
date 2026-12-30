@@ -6,6 +6,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `X.ref`, `X.computed`, `X.effect`, `X.watch`, `X.effect_scope`, `X.batch`, `X.untracked` and `X.trigger`.
-- Effects that stop when the node that owns them is freed.
+- `X.state`, `X.derived`, `X.sync`, `X.on_change`, `X.mark_changed`, `X.scope`, `X.batch` and `X.untracked`.
+- Listeners that stop when the node that owns them is freed.
 - Documentation, an example game and a benchmark.

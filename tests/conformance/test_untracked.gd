@@ -10,11 +10,11 @@ func test_75_untracked_read_in_effect_does_not_create_dependency() -> void:
 	# S(b) ~> E(eff)
 	#
 	# Changing b must not re-run the effect.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		a.value
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
@@ -34,10 +34,10 @@ func test_76_untracked_read_in_computed_does_not_create_dependency() -> void:
 	# S(b) ~> C(c)
 	#
 	# Changing b must not invalidate c.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveRef = X.ref(10)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveState = X.state(10)
 
-	var c: ReactiveComputed = X.computed(func() -> int:
+	var c: ReactiveDerived = X.derived(func() -> int:
 		return a.value + X.untracked(func() -> int: return b.value))
 
 	assert_eq(c.value, 10)
@@ -54,8 +54,8 @@ func test_76_untracked_read_in_computed_does_not_create_dependency() -> void:
 func test_117_untracked_read_of_stale_computed_returns_fresh_value() -> void:
 	# After a is written, reading b untracked must still return the up-to-date
 	# value (lazy re-evaluation) even though no dependency is created.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 
 	assert_eq(b.value, 0)
 
@@ -70,11 +70,11 @@ func test_118_untracked_transitively_doesnt_track_through_nested_deps() -> void:
 	#
 	# Even though b itself depends on a, the effect must not re-run when a
 	# changes: untracked blocks the entire transitive chain.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 
 	var n: Dictionary = {runs = 0}
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -93,11 +93,11 @@ func test_156_untracked_write_inside_effect_doesnt_throw() -> void:
 	# effect. Upstream catches a throw and then skips the checks on b. Here an
 	# error would abort the callback, so reaching its end is "did not throw",
 	# and the checks on b always run.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {threw = true}
 
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		a.value
 		X.untracked(func() -> void:
 			b.value = a.value * 10
@@ -115,11 +115,11 @@ func test_218_untracked_read_survives_across_batched_writes() -> void:
 	#
 	# Writes are delivered via batch. Untracked reads must still not create a
 	# dependency, so writing only b inside a batch must not trigger the effect.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		a.value
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
@@ -139,10 +139,10 @@ func test_219_batch_inside_untracked_still_coalesces_writes() -> void:
 	#
 	# A batch started inside untracked must still coalesce writes and deliver a
 	# single notification to a tracked effect outside of it.
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)

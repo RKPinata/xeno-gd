@@ -1,11 +1,11 @@
-class_name ReactiveEffect
+class_name ReactiveListener
 extends ReactiveNode
 ## A callback that re-runs when something it read changes. Create one with
-## [method X.effect] or [method X.watch].
+## [method X.sync] or [method X.on_change].
 ##
-## An effect lives until it is stopped, whether or not this object is kept.
+## A listener lives until it is stopped, whether or not this object is kept.
 
-## False once the effect has been stopped. Stopping is final.
+## False once the listener has been stopped. Stopping is final.
 var active: bool = true
 
 var fn: Callable
@@ -17,7 +17,7 @@ func _init(callback: Callable) -> void:
 	flags = Flags.WATCHING | Flags.RECURSED_CHECK
 
 
-## Unsubscribes from everything, stops nested effects and runs the pending
+## Unsubscribes from everything, stops nested listeners and runs the pending
 ## cleanup. Safe to call twice.
 func stop() -> void:
-	X.runtime.stop_effect(self)
+	X.runtime.stop_listener(self)

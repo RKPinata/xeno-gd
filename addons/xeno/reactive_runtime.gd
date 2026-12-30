@@ -1,15 +1,15 @@
 class_name ReactiveRuntime
 extends ReactiveSystem
 ## The state and scheduling behind [X]: what is being tracked, how deep the
-## current batch is, and which effects are waiting to run.
+## current batch is, and which listeners are waiting to run.
 ##
 ## A GDScript error only aborts the function it happens in. Callbacks are called
 ## through [method invoke], so that this is never one of the functions here, which
 ## have state to restore.
 
-# Marks a node that has effects or scopes among its dependencies, so that leaf
-# effects can skip looking for children to stop.
-const HAS_CHILD_EFFECT: int = 64
+# Marks a node that has listeners or scopes among its dependencies, so that leaf
+# listeners can skip looking for children to stop.
+const HAS_CHILD_LISTENER: int = 64
 
 var active_sub: ReactiveNode
 var batch_depth: int = 0
@@ -20,7 +20,7 @@ var _notify_index: int = 0
 var _queued_length: int = 0
 var _queued: Array[ReactiveNode] = []
 # Instance id of an owner node -> the scope that is stopped along with it.
-var _owner_scopes: Dictionary[int, ReactiveEffectScope] = {}
+var _owner_scopes: Dictionary[int, ReactiveScope] = {}
 
 
 ## Calls user code. A callback that cannot be called (wrong arguments, a freed
@@ -40,32 +40,32 @@ func end_batch() -> void:
 		_flush()
 
 
-# --- refs and computeds ----------------------------------------------------
+# --- state and derived values ----------------------------------------------
 
 
-func read_ref(ref: ReactiveRef) -> Variant:
-	if ref.flags & DIRTY and _update_ref(ref) and ref.subs != null:
-		shallow_propagate(ref.subs)
+func read_state(state: ReactiveState) -> Variant:
+	if state.flags & DIRTY and _update_state(state) and state.subs != null:
+		shallow_propagate(state.subs)
 	if active_sub != null:
-		link(ref, active_sub, _cycle)
-	return ref.current_value
+		link(state, active_sub, _cycle)
+	return state.current_value
 
 
-func write_ref(ref: ReactiveRef, value: Variant) -> void:
-	if is_same(ref.pending_value, value):
+func write_state(state: ReactiveState, value: Variant) -> void:
+	if is_same(state.pending_value, value):
 		return
-	ref.pending_value = value
-	ref.flags = MUTABLE | DIRTY
-	if ref.subs != null:
-		propagate(ref.subs, _run_depth > 0)
+	state.pending_value = value
+	state.flags = MUTABLE | DIRTY
+	if state.subs != null:
+		propagate(state.subs, _run_depth > 0)
 		if batch_depth == 0:
 			_flush()
 
 
-func read_computed(node: ReactiveComputed.ComputedNode) -> Variant:
+func read_derived(node: ReactiveDerived.DerivedNode) -> Variant:
 	var flags: int = node.flags
 	if flags & DIRTY or (flags & PENDING and check_dirty(node.deps, node)):
-		if _update_computed(node) and node.subs != null:
+		if _update_derived(node) and node.subs != null:
 			shallow_propagate(node.subs)
 	elif flags & PENDING:
 		node.flags = flags & ~PENDING
@@ -81,17 +81,17 @@ func read_computed(node: ReactiveComputed.ComputedNode) -> Variant:
 	return node.value
 
 
-## Detaches a computed whose handle is gone, now or once it loses its last
+## Detaches a derived value whose handle is gone, now or once it loses its last
 ## subscriber.
-func release_computed(node: ReactiveComputed.ComputedNode) -> void:
+func release_derived(node: ReactiveDerived.DerivedNode) -> void:
 	node.released = true
 	if node.subs == null:
 		_unwatched(node)
 
 
-func trigger(read: Callable) -> void:
+func mark_changed(read: Callable) -> void:
 	var sub: ReactiveNode = ReactiveNode.new()
-	# Not WATCHING: notified effects created by read() would
+	# Not WATCHING: notified listeners created by read() would
 	# queue it as their parent.
 	sub.flags = RECURSED_CHECK
 	var prev_sub: ReactiveNode = active_sub
@@ -110,34 +110,34 @@ func trigger(read: Callable) -> void:
 	end_batch()
 
 
-# --- effects and scopes ----------------------------------------------------
+# --- listeners and scopes --------------------------------------------------
 
 
-func start_effect(effect: ReactiveEffect, owner: Node) -> void:
-	_adopt(effect, owner, effect.fn)
-	if effect.subs == null:
+func start_listener(listener: ReactiveListener, owner: Node) -> void:
+	_adopt(listener, owner, listener.fn)
+	if listener.subs == null:
 		_report_unowned()
-	_execute(effect)
+	_execute(listener)
 
 
-func stop_effect(effect: ReactiveEffect) -> void:
-	if not effect.active:
+func stop_listener(listener: ReactiveListener) -> void:
+	if not listener.active:
 		return
-	effect.active = false
-	effect.fn = Callable()  # It may capture the effect itself: a reference cycle.
-	_detach(effect)
-	_run_cleanup(effect)
+	listener.active = false
+	listener.fn = Callable()  # It may capture the listener itself: a reference cycle.
+	_detach(listener)
+	_run_cleanup(listener)
 
 
-func start_scope(scope: ReactiveEffectScope, fn: Callable, owner: Node) -> void:
+func start_scope(scope: ReactiveScope, fn: Callable, owner: Node) -> void:
 	_adopt(scope, owner, fn)
 	if fn.is_valid():
 		run_in_scope(scope, fn)
 
 
-func run_in_scope(scope: ReactiveEffectScope, fn: Callable) -> Variant:
+func run_in_scope(scope: ReactiveScope, fn: Callable) -> Variant:
 	if not scope.active:
-		push_warning("Cannot run in a stopped effect scope.")
+		push_warning("Cannot run in a stopped scope.")
 		return null
 	var prev_sub: ReactiveNode = active_sub
 	active_sub = scope
@@ -148,13 +148,13 @@ func run_in_scope(scope: ReactiveEffectScope, fn: Callable) -> Variant:
 	return result
 
 
-func stop_scope(scope: ReactiveEffectScope) -> void:
+func stop_scope(scope: ReactiveScope) -> void:
 	if scope.active:
 		scope.active = false
 		_detach(scope)
 
 
-# Gives a new effect or scope exactly one owner that will stop it: the node
+# Gives a new listener or scope exactly one owner that will stop it: the node
 # passed in, else whatever is running, else the node its callback belongs to.
 func _adopt(child: ReactiveNode, owner: Node, callback: Callable) -> void:
 	var parent: ReactiveNode = active_sub
@@ -164,20 +164,20 @@ func _adopt(child: ReactiveNode, owner: Node, callback: Callable) -> void:
 		parent = _scope_of(owner)
 	if parent != null:
 		link(child, parent, 0)
-		parent.flags |= HAS_CHILD_EFFECT
+		parent.flags |= HAS_CHILD_LISTENER
 
 
-# The effect still runs: a leak is better than a missing feature.
+# The listener still runs: a leak is better than a missing feature.
 func _report_unowned() -> void:
-	push_error("This effect has no owner, so nothing stops it automatically. "
-			+ "Pass a node as its owner, or create it in an effect scope.")
+	push_error("This listener has no owner, so nothing stops it automatically. "
+			+ "Pass a node as its owner, or create it in a scope.")
 
 
-func _scope_of(owner: Node) -> ReactiveEffectScope:
+func _scope_of(owner: Node) -> ReactiveScope:
 	var id: int = owner.get_instance_id()
-	var scope: ReactiveEffectScope = _owner_scopes.get(id)
+	var scope: ReactiveScope = _owner_scopes.get(id)
 	if scope == null:
-		scope = ReactiveEffectScope.new()
+		scope = ReactiveScope.new()
 		_owner_scopes[id] = scope
 		var guard: OwnerGuard = OwnerGuard.new()
 		guard.owner_id = id
@@ -192,7 +192,7 @@ func _scope_of(owner: Node) -> ReactiveEffectScope:
 
 
 func _release_owner(id: int) -> void:
-	var scope: ReactiveEffectScope = _owner_scopes.get(id)
+	var scope: ReactiveScope = _owner_scopes.get(id)
 	if scope != null:
 		_owner_scopes.erase(id)
 		stop_scope(scope)
@@ -202,15 +202,15 @@ func _release_owner(id: int) -> void:
 
 
 func _update(node: ReactiveNode) -> bool:
-	if node is ReactiveComputed.ComputedNode:
-		return _update_computed(node as ReactiveComputed.ComputedNode)
-	if node is ReactiveRef:
-		return _update_ref(node as ReactiveRef)
+	if node is ReactiveDerived.DerivedNode:
+		return _update_derived(node as ReactiveDerived.DerivedNode)
+	if node is ReactiveState:
+		return _update_state(node as ReactiveState)
 	node.flags = MUTABLE
 	return true
 
 
-# Queues an effect behind its not yet queued ancestors: outer before inner.
+# Queues a listener behind its not yet queued ancestors: outer before inner.
 func _notify(node: ReactiveNode) -> void:
 	var first: int = _queued_length
 	var last: int = first
@@ -237,29 +237,29 @@ func _notify(node: ReactiveNode) -> void:
 
 
 func _unwatched(node: ReactiveNode) -> void:
-	if node is ReactiveComputed.ComputedNode:
+	if node is ReactiveDerived.DerivedNode:
 		if node.deps_tail != null:
 			node.flags = MUTABLE | DIRTY
 			_dispose_deps(node)
 			node.flags = MUTABLE | DIRTY  # A cleanup may have read it meanwhile.
-	elif node is ReactiveEffect:
-		stop_effect(node as ReactiveEffect)
-	elif node is ReactiveEffectScope:
-		stop_scope(node as ReactiveEffectScope)
+	elif node is ReactiveListener:
+		stop_listener(node as ReactiveListener)
+	elif node is ReactiveScope:
+		stop_scope(node as ReactiveScope)
 
 
 # --- internals -------------------------------------------------------------
 
 
-func _update_ref(ref: ReactiveRef) -> bool:
-	ref.flags = MUTABLE
-	var changed: bool = not is_same(ref.current_value, ref.pending_value)
-	ref.current_value = ref.pending_value
+func _update_state(state: ReactiveState) -> bool:
+	state.flags = MUTABLE
+	var changed: bool = not is_same(state.current_value, state.pending_value)
+	state.current_value = state.pending_value
 	return changed
 
 
-func _update_computed(node: ReactiveComputed.ComputedNode) -> bool:
-	if node.flags & HAS_CHILD_EFFECT:
+func _update_derived(node: ReactiveDerived.DerivedNode) -> bool:
+	if node.flags & HAS_CHILD_LISTENER:
 		_stop_children(node)
 	node.deps_tail = null
 	node.flags = MUTABLE | RECURSED_CHECK
@@ -278,54 +278,54 @@ func _update_computed(node: ReactiveComputed.ComputedNode) -> bool:
 
 func _flush() -> void:
 	while _notify_index < _queued_length:
-		var effect: ReactiveEffect = _queued[_notify_index]
+		var listener: ReactiveListener = _queued[_notify_index]
 		_queued[_notify_index] = null
 		_notify_index += 1
-		_run_if_dirty(effect)
+		_run_if_dirty(listener)
 	_notify_index = 0
 	_queued_length = 0
 
 
-func _run_if_dirty(effect: ReactiveEffect) -> void:
-	var flags: int = effect.flags
-	if flags & DIRTY or (flags & PENDING and check_dirty(effect.deps, effect)):
-		if effect.active and not effect.fn.is_valid():
-			stop_effect(effect)  # The object behind the callback was freed.
-		if effect.active and flags & HAS_CHILD_EFFECT:
-			_stop_children(effect)
-		if effect.active:
-			_run_cleanup(effect)
-		if not effect.active:
+func _run_if_dirty(listener: ReactiveListener) -> void:
+	var flags: int = listener.flags
+	if flags & DIRTY or (flags & PENDING and check_dirty(listener.deps, listener)):
+		if listener.active and not listener.fn.is_valid():
+			stop_listener(listener)  # The object behind the callback was freed.
+		if listener.active and flags & HAS_CHILD_LISTENER:
+			_stop_children(listener)
+		if listener.active:
+			_run_cleanup(listener)
+		if not listener.active:
 			return
-		effect.deps_tail = null
-		effect.flags = WATCHING | RECURSED_CHECK
+		listener.deps_tail = null
+		listener.flags = WATCHING | RECURSED_CHECK
 		_cycle += 1
-		_execute(effect)
-		_purge_deps(effect)
-	elif effect.deps != null:
-		effect.flags = WATCHING | (flags & HAS_CHILD_EFFECT)
+		_execute(listener)
+		_purge_deps(listener)
+	elif listener.deps != null:
+		listener.flags = WATCHING | (flags & HAS_CHILD_LISTENER)
 
 
-func _execute(effect: ReactiveEffect) -> void:
+func _execute(listener: ReactiveListener) -> void:
 	var prev_sub: ReactiveNode = active_sub
-	active_sub = effect
+	active_sub = listener
 	_run_depth += 1
-	var fn: Callable = effect.fn  # Outlives a stop() from within.
+	var fn: Callable = listener.fn  # Outlives a stop() from within.
 	var result: Variant = invoke(fn)
 	_run_depth -= 1
 	active_sub = prev_sub
-	effect.flags &= ~RECURSED_CHECK
+	listener.flags &= ~RECURSED_CHECK
 	if result is Callable:
-		effect.cleanup = result
-	if not effect.active:
+		listener.cleanup = result
+	if not listener.active:
 		# Stopped by its own run: let go of what it has read and created since.
-		_dispose_deps(effect)
-		_run_cleanup(effect)
+		_dispose_deps(listener)
+		_run_cleanup(listener)
 
 
-func _run_cleanup(effect: ReactiveEffect) -> void:
-	var cleanup: Callable = effect.cleanup
-	effect.cleanup = Callable()
+func _run_cleanup(listener: ReactiveListener) -> void:
+	var cleanup: Callable = listener.cleanup
+	listener.cleanup = Callable()
 	if cleanup.is_valid():
 		var prev_sub: ReactiveNode = active_sub
 		active_sub = null
@@ -337,7 +337,7 @@ func _stop_children(parent: ReactiveNode) -> void:
 	var current: ReactiveLink = parent.deps_tail
 	while current != null:
 		var prev: ReactiveLink = current.prev_dep
-		if current.dep is ReactiveEffect or current.dep is ReactiveEffectScope:
+		if current.dep is ReactiveListener or current.dep is ReactiveScope:
 			unlink(current, parent)
 		current = prev
 
@@ -349,7 +349,7 @@ func _detach(node: ReactiveNode) -> void:
 		unlink(node.subs, node.subs.sub)
 
 
-# Newest first, so that nested effects are stopped in reverse creation order.
+# Newest first, so that nested listeners are stopped in reverse creation order.
 func _dispose_deps(sub: ReactiveNode) -> void:
 	var current: ReactiveLink = sub.deps_tail
 	while current != null:
@@ -367,7 +367,7 @@ func _purge_deps(sub: ReactiveNode) -> void:
 
 ## Hidden child of an owner node. Godot deletes children while their parent still
 ## works, whichever way the parent goes, but never on reparenting, which makes
-## this the one reliable moment to stop the owner's effects.
+## this the one reliable moment to stop the owner's listeners.
 class OwnerGuard extends Node:
 	var owner_id: int
 

@@ -6,16 +6,18 @@ For maintainers. `reactive_system.gd` is alien-signals' `system.ts` and `reactiv
 
 | alien-signals | xeno |
 | --- | --- |
-| `signal(v)`, `s()`, `s(v)` | `X.ref(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
-| `computed(fn)`, `c()` | `X.computed(fn)`, `.value` |
-| `effect(fn)`, returns dispose | `X.effect(fn, owner)`, `.stop()`, `.active` |
-| `effectScope(fn)`, returns dispose | `X.effect_scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
-| `trigger(s)`, `trigger(fn)` | `X.trigger(ref_or_fn)` |
+| `signal(v)`, `s()`, `s(v)` | `X.state(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
+| `computed(fn)`, `c()` | `X.derived(fn)`, `.value` |
+| `effect(fn)`, returns dispose | `X.sync(fn, owner)`, `.stop()`, `.active` |
+| `effectScope(fn)`, returns dispose | `X.scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
+| `trigger(s)`, `trigger(fn)` | `X.mark_changed(state_or_fn)` |
 | `startBatch`, `endBatch`, `getBatchDepth` | `start_batch`, `end_batch`, `get_batch_depth`, and `batch(fn)` |
 | `getActiveSub`, `setActiveSub` | `get_active_sub`, `set_active_sub`, and `untracked(fn)` |
-| `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_ref`, `is_computed`, `is_effect`, `is_effect_scope` |
+| `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_state`, `is_derived`, `is_listener`, `is_scope` |
 | `createReactiveSystem({...})` | extend `ReactiveSystem` |
-| none | `X.watch(source, callback, immediate, owner)` |
+| none | `X.on_change(source, callback, owner)` |
+
+Below, *effect* and *computed* are upstream's names for a listener and a derived value. So they are in the ported tests and in the fuzzer.
 
 ## Differences from upstream
 
@@ -27,7 +29,7 @@ The port follows alien-signals 3.2.1 plus the `trigger` fix that is on its main 
 - A computed that fails takes that default as its value. Its readers are not aborted.
 - An effect whose cleanup fails keeps running; upstream's stays dead.
 
-**Equality is `is_same()`** instead of `===`. NaN equals itself (as in Vue), and `1` differs from `1.0`.
+**Equality is `is_same()`** instead of `===`. NaN equals itself, and `1` differs from `1.0`.
 
 **Stopping is safe at any moment.** In upstream, an effect that is stopped by its own run, or by a cleanup during teardown, can run once more, leave nested effects running, lose the cleanup it returned, corrupt the graph or throw a `TypeError`. Here it stops, along with everything its run created, and its cleanup runs.
 
@@ -37,7 +39,7 @@ The port follows alien-signals 3.2.1 plus the `trigger` fix that is on its main 
 
 ## Tests
 
-`tests/` holds ports of alien-signals' own specs (`test_effect.gd`, `test_effect_scope.gd`, `test_trigger.gd`) and of its conformance suite (`conformance/`, 179 cases from `reactive-framework-test-suite` 0.0.2, numbered as upstream). The rest covers what is specific to this port.
+`tests/` holds ports of alien-signals' own specs (`test_sync.gd`, `test_scope.gd`, `test_mark_changed.gd`) and of its conformance suite (`conformance/`, 179 cases from `reactive-framework-test-suite` 0.0.2, numbered as upstream). The rest covers what is specific to this port.
 
 The fuzzer runs random programs on both this port and the original JavaScript library, and compares everything they do. It needs Node.js, npm and git, and downloads alien-signals from npm.
 

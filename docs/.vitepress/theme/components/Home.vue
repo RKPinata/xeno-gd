@@ -89,11 +89,11 @@ const at = (name: string) => ({ transform: places[name] ? `translate(${places[na
 const times = (count: number) => (count === 1 ? 'once' : `${count} times`)
 
 const facts = [
-  { title: 'Nothing to connect', text: 'An effect depends on whatever its latest run read. Branches that were not taken cost nothing.', link: '/guide/effects', more: 'Effects' },
-  { title: 'Synchronous', text: 'Effects have run by the time a write returns, so the next line already sees the result. Group writes with a batch.', link: '/guide/batching', more: 'Batching' },
+  { title: 'Nothing to connect', text: 'A listener depends on whatever its latest run read. Branches that were not taken cost nothing.', link: '/guide/sync', more: 'Sync' },
+  { title: 'Synchronous', text: 'Listeners have run by the time a write returns, so the next line already sees the result. Group writes with a batch.', link: '/guide/batching', more: 'Batching' },
   { title: 'Plain GDScript', text: 'No autoload, no plugin to enable, no dependencies. Copy one folder and the class X is there in every script.', link: '/guide/getting-started', more: 'Install' },
-  { title: 'Tested hard', text: '260 tests, and a fuzzer that compares xeno with a reference implementation on thousands of random programs.', link: 'https://github.com/RKPinata/xeno-gd/blob/main/CONTRIBUTING.md#run-the-checks', more: 'How to run the checks' },
-  { title: 'Familiar to Vue users', text: 'ref, computed, effect, watch: the same names and the same ideas. The differences fit on one page.', link: '/guide/from-vue', more: 'Coming from Vue' },
+  { title: 'Tested hard', text: '261 tests, and a fuzzer that compares xeno with a reference implementation on thousands of random programs.', link: 'https://github.com/RKPinata/xeno-gd/blob/main/CONTRIBUTING.md#run-the-checks', more: 'How to run the checks' },
+  { title: 'Reads like what it does', text: 'state, derived, sync, on_change. Read a line out loud, and you know what it does and when.', link: '/guide/introduction', more: 'Introduction' },
   { title: 'Know the limits', text: 'It runs on the main thread, in GDScript. It suits HUDs, menus and settings, not hundreds of entities every frame.', link: '/guide/performance', more: 'Performance' },
 ]
 </script>
@@ -116,7 +116,7 @@ const facts = [
       <section class="panel first">
         <div class="words">
           <h1>Reactivity for Godot&nbsp;4</h1>
-          <p>Change a value, and what depends on it follows. xeno brings refs, computed values and effects to GDScript, with an API that Vue users will recognise.</p>
+          <p>Change a value, and what depends on it follows. Keep nodes in sync with your game's state, without setters and signals in between. In plain GDScript.</p>
           <div class="links">
             <a class="button" :href="withBase('/guide/getting-started.html')">Get started</a>
             <a class="button line" :href="withBase('/guide/introduction.html')">Read the guide</a>
@@ -130,35 +130,35 @@ const facts = [
 
       <section class="panel">
         <div class="words">
-          <h2>A ref holds a value</h2>
+          <h2>State holds a value</h2>
           <p>The ball is <code>health</code>. Drag it, and every write sends word to what has read it, and to nothing else.</p>
-          <Gdscript :lines="[{ id: 'health', code: 'var health := X.ref(100)' }]" :lit="lit" />
-          <a :href="withBase('/guide/refs.html')">Refs</a>
+          <Gdscript :lines="[{ code: '# state.gd' }, { id: 'health', code: 'var health := X.state(100)' }]" :lit="lit" />
+          <a :href="withBase('/guide/state.html')">State</a>
         </div>
       </section>
 
       <section class="panel">
         <div class="words">
-          <h2>A computed answers a question</h2>
+          <h2>Derived values answer a question</h2>
           <p>Is it dead? The cube works it out again whenever <code>health</code> changes. As long as the answer stays the same, nothing after it runs. Drag the ball to the bottom to turn it over.</p>
-          <Gdscript :lines="[{ id: 'is_dead', code: 'var is_dead := X.computed(\n\tfunc(): return health.value <= 0)' }]" :lit="lit" />
-          <a :href="withBase('/guide/computed.html')">Computed values</a>
+          <Gdscript :lines="[{ code: '# state.gd' }, { id: 'is_dead', code: 'var is_dead := X.derived(\n\tfunc(): return health.value <= 0)' }]" :lit="lit" />
+          <a :href="withBase('/guide/derived.html')">Derived values</a>
         </div>
       </section>
 
       <section class="panel">
         <div class="words">
-          <h2>An effect does something about it</h2>
-          <p>Effects run again when something they read has changed. The bar follows every step of the ball. The enemy only cares about one answer, so it runs far less often.</p>
-          <Gdscript :lines="[{ id: 'bar', code: 'X.effect(func():\n\t$Bar.value = health.value)' }, { id: 'enemy', code: 'X.watch(is_dead, func(dead):\n\t$Enemy.fall(dead))' }]" :lit="lit" />
-          <a :href="withBase('/guide/effects.html')">Effects</a>
+          <h2>Listeners do something about it</h2>
+          <p>The bar stays in sync with <code>health</code>, at every step of the ball. The enemy waits for one answer to change, so it runs far less often.</p>
+          <Gdscript :lines="[{ code: '# health_bar.gd' }, { id: 'bar', code: 'X.sync(func():\n\tvalue = state.health.value)' }, { code: '# enemy.gd' }, { id: 'enemy', code: 'X.on_change(state.is_dead, func(dead):\n\tfall(dead))' }]" :lit="lit" />
+          <a :href="withBase('/guide/sync.html')">Sync</a>
         </div>
       </section>
 
       <section class="panel">
         <div class="words">
-          <h2>Free the node, and its effects stop</h2>
-          <p>Every effect has an owner. Free the enemy and its effect goes with it. Now nobody reads <code>is_dead</code>, so that is no longer computed either.</p>
+          <h2>Free the node, and it stops listening</h2>
+          <p>Every listener has an owner. Free the enemy and its listener goes with it. The state and the bar carry on. Now nobody reads <code>is_dead</code>, so that is no longer computed either.</p>
           <Gdscript :lines="[{ code: report.freed ? 'add_child(EnemyScene.instantiate())' : '$Enemy.queue_free()' }]" :lit="lit" />
           <div v-if="state === 'ready'" class="links"><button type="button" class="button" @click="report.freed ? machine?.add() : machine?.free()">{{ report.freed ? 'Add it back' : 'Free the enemy' }}</button></div>
           <a :href="withBase('/guide/lifetime.html')">Lifetime and owners</a>

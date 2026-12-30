@@ -2,8 +2,8 @@ extends SceneTree
 ## Measures what the basic operations cost.
 ##   godot --headless --path . -s res://tools/bench/bench.gd
 ##
-## Each number is the median of several rounds, minus an empty loop. The effects
-## and computeds only read one value each, so this is the cost of the graph.
+## Each number is the median of several rounds, minus an empty loop. The listeners
+## and derived values only read one value each, so this is the cost of the graph.
 
 const ROUNDS: int = 15
 const ROUND_USEC: float = 30_000.0
@@ -32,41 +32,41 @@ func _initialize() -> void:
 		for i: int in count:
 			var _value: int = plain.get_value())
 
-	var source: ReactiveRef = X.ref(-1)
-	var doubled: ReactiveComputed = X.computed(func() -> int: return source.value * 2)
-	_report("read a ref", func(count: int) -> void:
+	var source: ReactiveState = X.state(-1)
+	var doubled: ReactiveDerived = X.derived(func() -> int: return source.value * 2)
+	_report("read state", func(count: int) -> void:
 		for i: int in count:
 			var _value: int = source.value)
-	_report("read a clean computed", func(count: int) -> void:
+	_report("read a clean derived value", func(count: int) -> void:
 		for i: int in count:
 			var _value: int = doubled.value)
-	_report_writes("write, no subscribers", func(_ref: ReactiveRef) -> void: pass)
-	_report_writes("write, 1 effect", _add_effects.bind(1))
-	_report_writes("write, 1 computed, 1 effect", _add_chain.bind(1))
-	_report_writes("write, 100 effects", _add_effects.bind(100))
-	_report_writes("write, chain of 100 computeds, 1 effect", _add_chain.bind(100))
+	_report_writes("write, no listeners", func(_state: ReactiveState) -> void: pass)
+	_report_writes("write, 1 sync", _add_syncs.bind(1))
+	_report_writes("write, 1 derived value, 1 sync", _add_chain.bind(1))
+	_report_writes("write, 100 syncs", _add_syncs.bind(100))
+	_report_writes("write, chain of 100 derived values, 1 sync", _add_chain.bind(100))
 	quit()
 
 
-func _add_effects(ref: ReactiveRef, count: int) -> void:
+func _add_syncs(state: ReactiveState, count: int) -> void:
 	for i: int in count:
-		X.effect(func() -> void: var _value: int = ref.value)
+		X.sync(func() -> void: var _value: int = state.value)
 
 
-func _add_chain(ref: ReactiveRef, length: int) -> void:
-	var last: ReactiveComputed = X.computed(func() -> int: return ref.value + 1)
+func _add_chain(state: ReactiveState, length: int) -> void:
+	var last: ReactiveDerived = X.derived(func() -> int: return state.value + 1)
 	for i: int in length - 1:
-		var previous: ReactiveComputed = last
-		last = X.computed(func() -> int: return previous.value + 1)
-	X.effect(func() -> void: var _value: int = last.value)
+		var previous: ReactiveDerived = last
+		last = X.derived(func() -> int: return previous.value + 1)
+	X.sync(func() -> void: var _value: int = last.value)
 
 
 func _report_writes(title: String, subscribe: Callable) -> void:
-	var ref: ReactiveRef = X.ref(-1)
-	var scope: ReactiveEffectScope = X.effect_scope(subscribe.bind(ref))
+	var state: ReactiveState = X.state(-1)
+	var scope: ReactiveScope = X.scope(subscribe.bind(state))
 	_report(title, func(count: int) -> void:
 		for i: int in count:
-			ref.value = i)
+			state.value = i)
 	scope.stop()
 
 

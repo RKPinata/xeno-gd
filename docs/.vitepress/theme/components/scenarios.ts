@@ -1,4 +1,5 @@
-// What <ReactiveGraph> can show. Every scenario is a real graph: the `run`
+// What <ReactiveGraph> can show. The kinds are state, derived values and
+// listeners, under the names that the algorithm gives them. Every scenario is a real graph: the `run`
 // functions execute in model.ts, and edges are read back from it. Positions are
 // fractions of the drawing's width and height.
 
@@ -11,8 +12,6 @@ export interface GraphNode {
   at: [number, number]
   value?: any
   run?: (read: Read) => any
-  /** A watcher: runs its callback only once the value it follows has changed. */
-  watch?: string
 }
 
 export interface Action {
@@ -35,7 +34,7 @@ export const scenarios: Record<string, Scenario> = {
       { name: 'health', kind: 'ref', at: [0.13, 0.5], value: 100 },
       { name: 'is_dead', kind: 'computed', at: [0.5, 0.74], run: (read) => read('health') <= 0 },
       { name: '$Bar', kind: 'effect', at: [0.87, 0.24], run: (read) => read('health') },
-      { name: '$Corpse', kind: 'effect', at: [0.87, 0.74], watch: 'is_dead' },
+      { name: '$Corpse', kind: 'effect', at: [0.87, 0.74], run: (read) => read('is_dead') },
     ],
     actions: [
       { label: 'Take 30 damage', code: 'health.value -= 30', writes: (read) => [[['health', Math.max(0, read('health') - 30)]]] },
