@@ -3,7 +3,7 @@
 // them there. When they have arrived it stops drawing, until something changes.
 import { useData } from 'vitepress'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch, type ShallowRef } from 'vue'
-import { FALL, FRONT, project, TILT } from './outline'
+import { edgeOf, eyeOf, levelOf, LINE, OPEN, pathOf, SHUT, type Point } from './outline'
 import type { createPress, Pose } from './print'
 
 /** Where a creature belongs. What is left out stays at rest. */
@@ -41,11 +41,12 @@ const press = inject<ShallowRef<ReturnType<typeof createPress> | undefined>>('pr
 const box = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const size = ref<[number, number]>([840, 500])
+const measured = ref(false) // until then, nothing is where it belongs
 const printed = ref(false)
 const figures = computed(() => cast(...size.value))
 const NEWS = 0.9 // seconds that eyes stay lit, and as long as anything on the page stays coral
 
-interface Actor { pose: Pose; speed: { turn: number; fall: number; squash: number; here: number }; awake: number; fresh: number; seen: Figure }
+interface Actor { pose: Pose; speed: { turn: number; fall: number; squash: number; here: number; form: number }; awake: number; fresh: number; seen: Figure }
 let actors: Actor[] = []
 let still = false
 let visible = false
@@ -54,8 +55,8 @@ let last = 0
 const pointer = { x: 0, y: 0 }
 
 const enter = (figure: Figure): Actor => ({
-  pose: { x: figure.x, y: figure.y, size: figure.size, level: figure.level ?? 1, was: figure.was ?? figure.level ?? 1, turn: figure.turn ?? 0, nod: 0, fall: figure.down ? 1 : 0, eyes: figure.shut ? 0 : 1, alert: figure.lit ? 1 : 0, asked: figure.asked ? 1 : 0, pointed: 0, squash: 0, here: figure.gone ? 0 : 1 },
-  speed: { turn: 0, fall: 0, squash: 0, here: 0 },
+  pose: { x: figure.x, y: figure.y, size: figure.size, level: figure.level ?? 1, was: figure.was ?? figure.level ?? 1, turn: figure.turn ?? 0, nod: 0, fall: figure.down ? 1 : 0, eyes: figure.shut ? 0 : 1, alert: figure.lit ? 1 : 0, asked: figure.asked ? 1 : 0, pointed: 0, squash: 0, here: figure.gone ? 0 : 1, form: printed.value ? 1 : 0 },
+  speed: { turn: 0, fall: 0, squash: 0, here: 0, form: 0 },
   awake: 0,
   fresh: 0,
   seen: figure,
@@ -83,6 +84,7 @@ const step = (actor: Actor, figure: Figure, delta: number, isFirst: boolean) => 
     pointed: figure.pointed ? 1 : 0,
     squash: 0,
     here: figure.gone ? 0 : 1,
+    form: 1,
   }
   if (still) {
     // Nothing travels: a creature is where it was, and then where it belongs.
@@ -104,28 +106,33 @@ const step = (actor: Actor, figure: Figure, delta: number, isFirst: boolean) => 
   spring('fall', 90, 13)
   spring('squash', 320, 15)
   spring('here', 210, 20)
+  spring('form', 60, 15.5) // it starts slowly, so that the solid creature takes over unseen
   pose.here = Math.max(0, pose.here)
   pose.squash = Math.max(-0.12, pose.squash)
   // The ink that has just gone, or come, stays marked for a moment.
   if (figure.was !== undefined) pose.was += (figure.was - pose.was) * (1 - Math.exp(-22 * delta))
   else if (actor.fresh < 0.25) pose.was += (pose.level - pose.was) * (1 - Math.exp(-7 * delta))
-  const left = Math.max(...(['level', 'turn', 'nod', 'fall', 'eyes', 'alert', 'asked', 'pointed', 'squash', 'here'] as const).map((name) => Math.abs(to[name] - pose[name])), Math.abs((figure.was ?? pose.level) - pose.was), ...Object.values(speed).map((one) => Math.abs(one) / 10))
+  const left = Math.max(...(['level', 'turn', 'nod', 'fall', 'eyes', 'alert', 'asked', 'pointed', 'squash', 'here', 'form'] as const).map((name) => Math.abs(to[name] - pose[name])), Math.abs((figure.was ?? pose.level) - pose.was), ...Object.values(speed).map((one) => Math.abs(one) / 10))
   if (left > 0.002 || actor.awake > 0) return true
   Object.assign(pose, to, { was: figure.was ?? to.level })
   return false
 }
 
-// The flat drawing is the logo, laid into the same view as the solid one.
-const matrix = (figure: Figure) => {
-  const [turn, lean, unit] = [figure.turn ?? 0, TILT - (figure.down ? FALL : 0), figure.size / 57]
-  const [x, y] = project(figure, [0, 0])
-  return `matrix(${unit * Math.cos(turn)} ${-unit * Math.sin(turn) * Math.sin(lean)} 0 ${unit * Math.cos(lean)} ${x} ${y}) translate(-32 -32)`
-}
-/** The eyes are on the front of it, but it has no sides that would keep them inside if they went all the way. */
-const forward = ({ turn = 0, down }: Figure) => `translate(${(FRONT * Math.tan(turn)) / 2} ${(FRONT * Math.tan(TILT - (down ? FALL : 0))) / Math.cos(turn) / 3})`
-/** How far down the ink goes to, and how far down it went. */
-const surface = (level = 1) => (level >= 1 ? 0 : level <= 0 ? 64 : 60.5 - 57 * level)
-const LOGO = 'M14 14L50 50M50 14L14 50'
+// The flat drawing has the edge, the ink and the eyes of the solid one, so that
+// nothing moves when that takes its place.
+const between = (above: Point[], below: Point[]) => `${pathOf([...above, ...[...below].reverse()])}Z`
+const flat = computed(() => figures.value.map((figure) => {
+  const [full, level, empty] = [1, figure.level ?? 1, 0].map((one) => levelOf(figure, one))
+  return {
+    figure,
+    body: `${pathOf(edgeOf(figure))}Z`,
+    eyes: ([1, -1] as const).map((side) => `${pathOf(eyeOf(figure, side, figure.shut ? SHUT : OPEN))}Z`).join(''),
+    // It reaches under the ink a little, so that nothing shows between them.
+    bare: between(full, level.map(([x, y]) => [x, y + 1])),
+    fresh: figure.was === undefined ? undefined : between(levelOf(figure, figure.was), level),
+    ink: between(level, empty),
+  }
+}))
 
 const draw = () => {
   const style = getComputedStyle(box.value!)
@@ -169,7 +176,7 @@ const lookAway = () => { pointer.x = pointer.y = 0; wake() }
 let watchers: { disconnect: () => void }[] = []
 onMounted(() => {
   still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const measure = new ResizeObserver(() => { size.value = [box.value!.clientWidth, box.value!.clientHeight] })
+  const measure = new ResizeObserver(() => { size.value = [box.value!.clientWidth, box.value!.clientHeight]; measured.value = true })
   const watcher = new IntersectionObserver((entries) => {
     visible = entries.at(-1)!.isIntersecting
     if (visible) wake()
@@ -188,20 +195,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="box" class="specimen" role="group" :aria-label="label" @pointermove="look" @pointerleave="lookAway">
+  <div ref="box" class="specimen" :class="{ waiting: !measured }" role="group" :aria-label="label" @pointermove="look" @pointerleave="lookAway">
     <!-- The same creature without WebGL, and until it is there. -->
-    <svg v-if="!printed" aria-hidden="true" :width="size[0]" :height="size[1]">
-      <g v-for="(figure, i) in figures" v-show="!figure.gone" :key="i" :transform="matrix(figure)">
-        <clipPath :id="`${$.uid}-${i}`"><rect x="0" :y="surface(figure.level)" width="64" height="64" /></clipPath>
-        <clipPath :id="`${$.uid}-${i}-was`"><rect x="0" :y="surface(figure.was)" width="64" :height="Math.max(0, surface(figure.level) - surface(figure.was))" /></clipPath>
-        <path class="edge" :d="LOGO" />
-        <path class="bare" :d="LOGO" />
-        <path v-if="figure.was !== undefined" class="fresh" :clip-path="`url(#${$.uid}-${i}-was)`" :d="LOGO" />
-        <path class="ink" :clip-path="`url(#${$.uid}-${i})`" :d="LOGO" />
-        <g v-if="Math.abs(figure.turn ?? 0) < 1.5" class="eyes" :class="{ drawn: (figure.level ?? 1) < 0.7, lit: figure.lit, asked: figure.asked, pointed: figure.pointed }" :transform="forward(figure)">
-          <g v-for="side in [1, -1]" :key="side" :transform="side < 0 ? 'matrix(-1 0 0 1 64 0)' : undefined">
-            <path v-for="part in ['around', 'eye']" :key="part" :class="part" :d="figure.shut ? 'M10.5 14Q19 20 26 28Q17 22 10.5 14Z' : 'M10.5 14C18 13.5 25 19 26 28C18 28.5 11 23 10.5 14Z'" />
-          </g>
+    <svg v-if="measured && !printed" aria-hidden="true">
+      <g v-for="({ figure, body, eyes, ...parts }, i) in flat" v-show="!figure.gone" :key="i">
+        <template v-for="(part, name) in parts" :key="name"><clipPath v-if="part" :id="`${$.uid}-${i}-${name}`"><path :d="part" /></clipPath></template>
+        <path class="edge" :d="body" :stroke-width="2 * LINE" />
+        <!-- Only where there is no ink, or it would show as a hair around it. -->
+        <path class="bare" :clip-path="`url(#${$.uid}-${i}-bare)`" :d="body" />
+        <path v-if="parts.fresh" class="fresh" :clip-path="`url(#${$.uid}-${i}-fresh)`" :d="body" />
+        <path class="ink" :clip-path="`url(#${$.uid}-${i}-ink)`" :d="body" />
+        <g v-if="Math.abs(figure.turn ?? 0) < 1.5" class="eyes" :class="{ lit: figure.lit, asked: figure.asked, pointed: figure.pointed }">
+          <path class="around" :d="eyes" />
+          <!-- Cut out of the ink, and drawn with it where there is none left. -->
+          <path class="eye" :d="eyes" />
+          <path class="eye cut" :clip-path="`url(#${$.uid}-${i}-ink)`" :d="eyes" />
         </g>
       </g>
     </svg>
@@ -211,18 +219,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.specimen { position: relative; isolation: isolate; }
+.specimen { position: relative; isolation: isolate; transition: opacity 0.2s; }
+.waiting { opacity: 0; }
 canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-svg { overflow: visible; fill: none; stroke-linecap: round; }
-.edge { stroke: var(--print); stroke-width: 21.9; }
-.bare { stroke: var(--skin); stroke-width: 21; }
-.ink { stroke: var(--print); stroke-width: 21; }
-.fresh { stroke: var(--x-signal); stroke-width: 21; }
-.around { stroke: none; stroke-width: 1.7; }
+svg { fill: none; stroke-linejoin: round; }
+.edge { stroke: var(--print); }
+.bare { fill: var(--skin); }
+.ink { fill: var(--print); }
+.fresh { fill: var(--x-signal); }
+.around { stroke: none; stroke-width: 11; }
 .asked .around { stroke: var(--x-signal); }
 .pointed .around { stroke: var(--skin); }
-.eye { fill: var(--skin); stroke: var(--print); stroke-width: 0.9; }
-/* Where there is no ink left to cut them out of, they are drawn with it. */
-.drawn .eye { fill: var(--print); }
-.lit .eye { fill: var(--x-signal); stroke: var(--x-signal); }
+.eye { fill: var(--print); }
+.cut { fill: var(--skin); }
+.lit .eye { fill: var(--x-signal); }
+:is(.asked, .pointed) .cut { stroke: var(--print); stroke-width: 6; paint-order: stroke; }
 </style>
