@@ -66,7 +66,7 @@ X.sync(func(): $Bar.value = health.value)
 ```
 ````
 
-The logo, banner and icons are drawn by `docs/scripts/brand.mjs`. Change that and run `npm run brand`, rather than editing the SVG files.
+The logo, banner and icons are drawn by `docs/scripts/brand.mjs`. Change that and run `npm run brand`, rather than editing the images. `docs/brand/` holds every version as SVG and PNG, for use elsewhere.
 
 ## Pull requests
 

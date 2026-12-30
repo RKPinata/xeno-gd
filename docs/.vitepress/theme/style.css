@@ -44,7 +44,7 @@
   --vp-code-copy-code-hover-bg: #27433c;
   --vp-code-copy-code-hover-border-color: #3a5850;
   --vp-code-copy-code-active-text: #d7f04a;
-  --vp-nav-logo-height: 26px;
+  --vp-nav-logo-height: 30px;
 }
 
 .dark {
@@ -79,7 +79,7 @@
 
 body { font-size: 17px; letter-spacing: 0.002em; }
 code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
-.vp-doc h1, .vp-doc h2, .VPNavBarTitle .title { font-family: var(--x-font-display); font-weight: 400; letter-spacing: 0; }
+.vp-doc h1, .vp-doc h2 { font-family: var(--x-font-display); font-weight: 400; letter-spacing: 0; }
 .vp-doc h1 { font-size: clamp(38px, 5.5vw, 54px); line-height: 1.02; margin-bottom: 10px; }
 .vp-doc h2 { font-size: 30px; line-height: 1.12; border-top: 0; margin-top: 48px; padding-top: 0; }
 .vp-doc h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.005em; }
@@ -97,7 +97,6 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .vp-doc a:hover { text-decoration-color: var(--x-signal); }
 .VPNavBarMenuLink.active > span { box-shadow: 0 3px var(--x-signal); }
 .outline-marker { background-color: var(--x-signal) !important; }
-.VPNavBarTitle .title { font-size: 25px; }
 .VPSidebarItem.level-0 > .item > .text { font-family: var(--x-font-display); font-weight: 400; font-size: 17px; }
 .vp-code-group .tabs { border-radius: 8px 8px 0 0; }
 .vp-doc div[class*='language-'] { border-radius: 16px; }
