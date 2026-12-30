@@ -16,6 +16,10 @@ const base = process.argv.includes('build') ? '/__BASE__/' : '/'
 const inline = (type: string, path: string) =>
   `data:${type};base64,${readFileSync(local(path)).toString('base64')}`
 
+// Every page uses these three. Preloaded, they are nearly always there before the
+// first text is, and theme/fonts.css covers for them when they are not.
+const FONTS = [/onest-latin-wght-normal/, /bagel-fat-one-latin-400-normal/, /martian-mono-latin-wdth-normal/]
+
 export default defineConfig({
   title: 'xeno',
   description: 'Keeps Godot 4 nodes in sync with your game\'s state, so you don\'t need a setter and a signal for every value. You write GDScript, and the core is native.',
@@ -34,6 +38,11 @@ export default defineConfig({
     ['meta', { name: 'claude:search', content: 'Documentation for xeno, an addon that keeps Godot 4 nodes in sync with game state, written in GDScript on a native core. On the home page, hit an enemy and step through what the change does, in the code and in the picture. To install it, give a coding agent the line on the home page. Guides, recipes, an API reference, live diagrams and a small example game.' }],
     ['meta', { name: 'theme-color', content: '#d7f04a' }],
   ],
+  transformHead: ({ assets }) => FONTS.map((name) => {
+    const href = assets.find((file) => name.test(file) && file.endsWith('.woff2'))
+    if (!href) throw new Error(`There is no font ${name} to preload.`)
+    return ['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }]
+  }),
   markdown: {
     theme: xenoCode,
   },
