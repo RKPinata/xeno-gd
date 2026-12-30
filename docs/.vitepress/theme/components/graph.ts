@@ -17,8 +17,8 @@ export function createGraph(scenario: Scenario) {
   const read = (name: string) => model.read(vertices.get(name)!)
   const peek = (name: string) => vertices.get(name)!.value
 
-  for (const { name, kind, value, run, watch } of scenario.nodes) {
-    const body = () => (watch ? read(watch) : run!(read))
+  for (const { name, kind, value, run } of scenario.nodes) {
+    const body = () => run!(read)
     vertices.set(name, kind === 'ref' ? model.ref(name, value) : kind === 'computed' ? model.computed(name, body) : model.effect(name, body))
   }
 

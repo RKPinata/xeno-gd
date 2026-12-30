@@ -68,8 +68,8 @@ func link(dep: ReactiveNode, sub: ReactiveNode, version: int) -> void:
 
 
 ## Removes a link from both of its lists and returns the subscriber's next one.
-## Does nothing to a link that is already removed: stopping an effect runs user
-## code, which may stop the very effects that a caller is iterating over.
+## Does nothing to a link that is already removed: stopping a listener runs user
+## code, which may stop the very listeners that a caller is iterating over.
 func unlink(old_link: ReactiveLink, sub: ReactiveNode) -> ReactiveLink:
 	if old_link.version == ReactiveLink.REMOVED:
 		return old_link.next_dep
@@ -102,7 +102,7 @@ func unlink(old_link: ReactiveLink, sub: ReactiveNode) -> ReactiveLink:
 
 
 ## Push phase: marks everything downstream of [param from] as pending and
-## notifies the effects it reaches. Nothing is evaluated.
+## notifies the listeners it reaches. Nothing is evaluated.
 func propagate(from: ReactiveLink, inner_write: bool) -> void:
 	var current: ReactiveLink = from
 	var next: ReactiveLink = current.next_sub

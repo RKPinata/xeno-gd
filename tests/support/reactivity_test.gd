@@ -2,7 +2,7 @@ class_name ReactivityTest
 extends GutTest
 ## Base for the tests that are ported from JavaScript, see tools/fuzz/README.md.
 ##
-## Like upstream's conformance adapter, every test runs inside an effect scope
+## Like upstream's conformance adapter, every test runs inside a scope
 ## that is stopped afterwards. Nothing a test creates may outlive that.
 ##
 ## Porting conventions, because GDScript lambdas capture locals by value and the
@@ -17,12 +17,12 @@ extends GutTest
 ## returns its type's default value. The caller carries on.
 
 var raised: Array[String] = []
-var _scope: ReactiveEffectScope
+var _scope: ReactiveScope
 
 
 func before_each() -> void:
 	raised.clear()
-	_scope = X.effect_scope()
+	_scope = X.scope()
 	X.set_active_sub(_scope)
 
 

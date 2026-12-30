@@ -1,5 +1,5 @@
 extends Node2D
-## An enemy with state of its own. Its effects stop when it is freed, without any
+## An enemy with state of its own. Its listeners stop when it is freed, without any
 ## code for that here.
 
 signal died
@@ -11,8 +11,8 @@ const INK := Color("#10231f")
 const ACID := Color("#d7f04a")
 const CORAL := Color("#ff6a4d")
 
-var health := X.ref(MAX_HEALTH)
-var is_dead := X.computed(func(): return health.value <= 0)
+var health := X.state(MAX_HEALTH)
+var is_dead := X.derived(func(): return health.value <= 0)
 
 var velocity := Vector2.from_angle(randf() * TAU) * randf_range(50, 90)
 var bounds: Rect2
@@ -27,8 +27,8 @@ var _time := randf() * 5.0
 func setup(graph: GraphView) -> void:
 	graph.track("health", health, self)
 	graph.track("is_dead", is_dead, self)
-	graph.track("$Bar", X.effect(func(): $Bar.value = health.value), self)
-	graph.track("fall()", X.watch(is_dead, _fall), self)
+	graph.track("$Bar", X.sync(func(): $Bar.value = health.value), self)
+	graph.track("fall()", X.on_change(is_dead, _fall), self)
 
 
 func hit() -> void:

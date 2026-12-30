@@ -82,7 +82,7 @@ async function perform(index: number) {
   const getters = steps.filter((step) => step.type === 'run').length - effects
   message.value = steps.length <= 1
     ? 'Nothing depends on that value right now, so nothing ran.'
-    : `${effects} effect ${effects === 1 ? 'run' : 'runs'}, ${getters} ${getters === 1 ? 'recomputation' : 'recomputations'}.`
+    : `${effects} listener ${effects === 1 ? 'run' : 'runs'}, ${getters} ${getters === 1 ? 'recomputation' : 'recomputations'}.`
   for (const name in state) delete state[name]
   busy.value = false
 }
@@ -108,7 +108,7 @@ const idle = computed(() => scenario.nodes.map((node) => node.name).join(', '))
       <button v-for="(action, index) in scenario.actions" :key="action.label" type="button" :disabled="busy" @click="perform(index)">{{ action.label }}</button>
       <code v-if="code">{{ code }}</code>
     </div>
-    <p class="message" aria-live="polite">{{ message || 'Circles are refs, squares are computed values, hexagons are effects.' }}</p>
+    <p class="message" aria-live="polite">{{ message || 'Circles are state, squares are derived values, hexagons are listeners.' }}</p>
   </figure>
 </template>
 
