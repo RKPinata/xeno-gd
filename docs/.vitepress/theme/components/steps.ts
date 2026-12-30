@@ -83,10 +83,11 @@ export function useSteps(script: Script, next: (value: any) => any, isOver: (val
     clearTimeout(player)
     isPlaying.value = false
   }
+  // From hit to hit, until the enemy is down.
   const play = () => {
     isPlaying.value = true
     forward()
-    if (isDone.value) stop()
+    if (over.value) stop()
     else player = setTimeout(play, PAUSE)
   }
   onBeforeUnmount(() => { clearTimeout(timer); stop() })

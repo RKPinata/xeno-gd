@@ -1,17 +1,17 @@
-// Prints the creature: one ink on the page's own ground, and nothing in between.
+// Prints the creature: an ink and a ground, each with one deeper tone for its form.
 //
 // Light is drawn the way a woodcut does it, with lines that swell and shrink.
 // They sit still on the screen, one width apart everywhere, and bend where the
 // surface turns away from you. Body, shadow and outline all go through this one
-// rule, and what comes out is exactly the page's colours: no tone mapping, no
-// lights, no reflections.
+// rule. The tones under the lines come from the page as well: no tone mapping, no
+// reflections.
 //
 // One renderer draws for every canvas on the page, and only when a creature moves.
 
 import * as THREE from 'three'
 import { FALL, FLAT, LINE, REACH, SPAN, THICK, TILT } from './outline'
 
-export interface Inks { ink: string; ground: string; shade: string; signal: string; night: boolean }
+export interface Inks { ink: string; ground: string; shade: string; signal: string; deep: string; thin: string; night: boolean }
 
 /** How a creature looks right now. Every number may be on its way to somewhere. */
 export interface Pose {
@@ -74,6 +74,7 @@ const hatch = /* glsl */ `
 
 const body = /* glsl */ `
   uniform vec3 ink, ground, signal;
+  uniform vec3 deep, thin; // the tone inside the ink, and on the body where the ink has gone
   uniform float night, level, was, eyes, alert, asked, pointed, unit;
   uniform mat3 normalMatrix;
   varying vec3 at;
@@ -114,7 +115,9 @@ const body = /* glsl */ `
     float pale = mix(mix(0.42, -0.25, lit), mix(-0.2, 0.36, lit), night);
     pale -= (1.0 - night) * lit * (1.0 - smoothstep(0.0, 0.35, facing.z)); // or it leaves burrs on a bright edge
     float cover = mix(hatch(pale, rise), hatch(dark, rise), full);
-    vec3 color = mix(ground, ink, cover);
+    // Ink catches the light, and what glows falls into shade: whichever one the page is printed with.
+    float toned = mix(lit * lit, 1.0 - lit, night), bare = mix(1.0 - lit, lit, night);
+    vec3 color = mix(mix(ground, thin, bare * (1.0 - full)), mix(ink, deep, toned * full), cover);
     // What has just gone is red, with only enough ink on it to stay round.
     color = mix(color, mix(signal, ink, hatch(mix(0.3, -0.2, lit), rise)), fresh);
     // The eyes: cut out of the ink, or drawn with it where there is none left.
@@ -193,11 +196,11 @@ export function createPress() {
   // One creature, printed as often as there are poses.
   const shared = { scale: { value: 1 } }
   const color = () => ({ value: new THREE.Vector3() })
-  const [ink, ground, signal, shade] = [color(), color(), color(), color()]
+  const [ink, ground, signal, shade, deep, thin] = [color(), color(), color(), color(), color(), color()]
   const own = { night: { value: 0 }, level: { value: 0 }, was: { value: 0 }, eyes: { value: 0 }, alert: { value: 0 }, asked: { value: 0 }, pointed: { value: 0 }, unit: { value: 1 } }
-  const skin = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: body, uniforms: { ...shared, ...own, ink, ground, signal, line: { value: 0 } } })
+  const skin = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: body, uniforms: { ...shared, ...own, ink, ground, signal, deep, thin, line: { value: 0 } } })
   const outline = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.BackSide, uniforms: { ...shared, color: ink, cover: { value: 1 }, line: { value: LINE } } })
-  const cast = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, uniforms: { ...shared, color: shade, cover: { value: 0.5 }, line: { value: 0 } } })
+  const cast = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, uniforms: { ...shared, color: shade, cover: { value: 1 }, line: { value: 0 } } })
 
   const scene = new THREE.Scene()
   const root = new THREE.Group()
@@ -254,6 +257,8 @@ export function createPress() {
       set(ground, inks.ground)
       set(signal, inks.signal)
       set(shade, inks.shade)
+      set(deep, inks.deep)
+      set(thin, inks.thin)
       own.night.value = inks.night ? 1 : 0
       camera.right = w / scale
       camera.bottom = -h / scale

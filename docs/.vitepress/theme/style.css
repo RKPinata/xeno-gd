@@ -101,6 +101,13 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .vp-code-group .tabs { border-radius: 8px 8px 0 0; }
 .vp-doc div[class*='language-'] { border-radius: 16px; }
 @media (max-width: 639px) { .vp-doc div[class*='language-'] { border-radius: 0; } }
+/* A touch screen has no hover to show the copy button with. */
+@media (hover: none) {
+  .vp-doc [class*='language-'] > button.copy { opacity: 1; }
+  .vp-doc [class*='language-'] > span.lang { display: none; }
+}
+/* Plain text is there to be read and copied, so it wraps, clear of that button. */
+.vp-doc .language-text code { white-space: pre-wrap; width: auto; padding-right: 60px; }
 
 /* The sidebar marks where you are the way the diagrams mark a node that runs. */
 .VPSidebarItem.level-1 .item { position: relative; }
@@ -130,5 +137,6 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .dark .Layout:has(.home) .VPFooter { background: var(--x-ink); }
 .Layout:has(.home) .VPFooter { padding-inline: max(24px, calc((100vw - 1200px) / 2)); }
 .Layout:has(.home) .VPFooter .container { max-width: none; text-align: left; }
+@media (max-width: 607px) { .Layout:has(.home) :is(.VPNavBar .wrapper, .VPFooter) { padding-left: 20px; } }
 .Layout:has(.home) .VPFooter .message { color: inherit; }
 .Layout:has(.home) .VPNavBarSearch .DocSearch-Button { background: transparent; }

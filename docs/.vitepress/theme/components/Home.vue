@@ -115,10 +115,10 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       </div>
       <Gdscript v-model:pointed="pointed" class="script" :lines="script" :marks="steps.marks" />
       <Stage v-model:pointed="pointed" class="stage" :steps="steps" :label="`The enemy, with ${steps.values.health} health, and a health bar that shows ${steps.values.$Bar}`" @hit="steps.next" />
-      <Stepper class="steps" :steps="steps" trigger="Hit the enemy" again="New enemy" :sentence="sentence" />
+      <Stepper class="steps" :steps="steps" trigger="Hit it again" again="New enemy" :sentence="sentence" />
     </section>
 
-    <section>
+    <section class="paper">
       <div class="words">
         <h2>Eleven lines you no longer write</h2>
         <p>By hand, every value needs a setter, a signal and a connection. With xeno, the bar reads the value, and that line runs again when the value changes.</p>
@@ -129,12 +129,12 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="loud">
       <Race>
-        <p>xeno's core is native, 13 times faster than the same core written in GDScript. One update takes 0.5&nbsp;microseconds, close to the 0.3 of a setter and a signal wired by hand.</p>
+        <p>A HUD shows 100 values, and one of them changes. In plain Godot, the quick way is one signal that refreshes all of them. xeno updates the one label that reads the value, as fast as if you had wired it by&nbsp;hand.</p>
       </Race>
-      <p class="small">One update: you write a value, and xeno finds what reads it and runs it. Your own code comes on top. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
+      <p class="small">On the native core, with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
 
-    <section>
+    <section class="paper">
       <div class="words">
         <h2>Free the bar. Its&nbsp;sync&nbsp;stops.</h2>
         <p>An <code>X.sync</code> belongs to the node that made it, so it never writes to a bar that is gone. There is nothing to disconnect.</p>
@@ -143,7 +143,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       <Freed />
     </section>
 
-    <section>
+    <section class="paper">
       <div class="words">
         <h2>One script for every platform</h2>
         <p>Without a native core, xeno runs in GDScript. That is fast enough for interfaces and game state, and your code stays the same. Godot&nbsp;4.5 or later, MIT&nbsp;license.</p>
@@ -168,9 +168,14 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 </template>
 
 <style scoped>
-/* One ground, one ink. Coral is what just changed, and what to touch. */
-.home { --ground: var(--x-acid); --print: var(--x-ink); --shade: var(--x-ink); --quiet: #3f5232; --edge: max(24px, calc((100vw - 1200px) / 2)); color: var(--print); background: var(--ground); font-size: 17px; line-height: 26px; overflow: clip; margin-top: calc(var(--vp-nav-height) * -1); }
-.dark .home { --ground: var(--x-ink); --print: var(--x-acid); --shade: #07110f; --quiet: #a3b84a; }
+/* Three grounds: acid to open and close with, paper to read on, and ink for what is
+   loud. Coral is what just changed, and what to touch. Teal is the shade of both
+   greens: the form of a creature, and the values in the code. */
+.home { --ground: var(--x-acid); --print: var(--x-ink); --text: var(--x-ink); --skin: var(--x-acid); --deep: #23705c; --thin: #b7d133; --shade: #b1ca35; --quiet: #48592f; --word: var(--x-ink); --value: #0b5f4d; --edge: max(24px, calc((100vw - 1200px) / 2)); color: var(--text); background: var(--ground); font-size: 17px; line-height: 26px; overflow: clip; margin-top: calc(var(--vp-nav-height) * -1); }
+.paper { --ground: #f5f8ea; --shade: #dbe2c8; --quiet: #5b6b60; }
+.dark .home { --ground: var(--x-ink); --print: var(--x-acid); --text: #eef4e2; --skin: var(--ground); --deep: #8db13a; --thin: #24584b; --shade: #0a1815; --quiet: #93aa9d; --word: var(--x-acid); --value: #7fdcc0; }
+.dark .paper { --ground: #183029; --skin: #183029; --shade: #10231f; --quiet: #93aa9d; }
+section { color: var(--text); background: var(--ground); }
 section { display: grid; grid-template-columns: 520px minmax(0, 1fr); column-gap: 40px; padding: 88px var(--edge); }
 h2 { font-size: 32px; line-height: 36px; font-weight: 700; }
 p { text-wrap: pretty; }
@@ -192,8 +197,9 @@ dd { margin: 0; }
 dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; font-size: 24px; line-height: 32px; font-weight: 700; }
 dt { font: 800 14px/36px var(--vp-font-family-mono); font-stretch: 80%; }
 /* The one place that is loud again: the page, printed the other way around. */
-.loud { --ground: var(--x-ink); --print: var(--x-acid); --quiet: #a3b84a; display: block; padding-block: 64px 56px; color: var(--print); background: var(--ground); }
-.dark .loud { --ground: var(--x-acid); --print: var(--x-ink); --quiet: #3f5232; }
+.loud { --ground: var(--x-ink); --print: var(--x-acid); --text: #eef4e2; --quiet: #93aa9d; display: block; padding-block: 64px 56px; }
+.loud :deep(h2) { color: var(--print); }
+.dark .loud { --ground: var(--x-acid); --print: var(--x-ink); --text: var(--x-ink); --quiet: #48592f; }
 .small { margin-top: 20px; }
 .small a { white-space: nowrap; }
 .end { padding-bottom: 0; border-bottom: 2.5px solid var(--print); }
@@ -236,18 +242,29 @@ h1 { font: 400 66px/0.94 var(--x-font-display); }
 @media (max-width: 999px) {
   section { grid-template-columns: minmax(0, 1fr); padding-block: 56px; row-gap: 24px; }
   section > :deep(.picture) { order: 1; }
-  section > :deep(.script) { order: 2; }
-  section > :deep(.controls) { order: 3; }
+  /* What to press is right below the picture, and the code follows. */
+  section > :deep(.controls) { order: 2; }
+  section > :deep(.script) { order: 3; }
   .hero { grid-template: none / minmax(0, 1fr); gap: 20px; }
   .hero > * { grid-area: auto; }
   .stage { order: 1; height: clamp(200px, 100svh - 576px, 440px); }
-  .script { order: 2; }
-  .steps { order: 3; }
+  .steps { order: 2; }
+  .script { order: 3; }
+  .hero .words { display: contents; }
+  .hero .words p { margin-top: 0; }
+  .hero .install { order: 4; margin-top: 20px; }
   h1 { font-size: min(66px, 11vw); }
 }
 @media (max-width: 607px) {
-  .stage { height: clamp(200px, 100svh - 588px, 300px); }
-  section > :deep(.script .mark) { max-width: calc(100% - 23px); margin-right: 0; padding-left: 21px; text-indent: -16px; }
+  .home { --edge: 20px; }
+  h2 { font-size: 28px; line-height: 32px; text-wrap: balance; }
+  /* As large as it gets with the button and the code still in view. */
+  .stage { height: clamp(240px, 100svh - 396px, 300px); }
+  section > :deep(.script) { font-size: 12.5px; line-height: 19px; }
+  section > :deep(.script code) { min-height: 19px; tab-size: 24px; }
+  section > :deep(.script .dot) { top: 1.5px; }
+  /* The margin gives it slack: Safari rounds the tab up, and would put all of it on the next line. */
+  section > :deep(.script .mark) { max-width: calc(100% - 19px); margin-right: -12px; padding-left: 21px; text-indent: -16px; }
   .wide { display: none; }
   .end { row-gap: 40px; }
   .end .words { padding-bottom: 0; }

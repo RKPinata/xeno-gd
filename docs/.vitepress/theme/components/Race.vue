@@ -1,20 +1,21 @@
 <script setup lang="ts">
-// One frame of updates on both cores, side by side and 300 times slower. Every
-// update prints one mark, so what a core got done is what you can see of its strip.
+// One frame of changes to a HUD, with xeno and with one signal that refreshes all of
+// it, side by side and 300 times slower. Every change prints one mark, so what got
+// done is what you can see of its strip. The times are from tools/bench/hud.gd.
 import { useData } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Controls from './Controls.vue'
 import { engrave } from './engrave'
 import { FRONT, outlineOf, pathOf, project, type Place, type Point } from './outline'
 
-const FRAME = 30000 // updates that fit in 16.7 ms on the native core
-const TIMES = 13 // how much longer the same takes in GDScript
+const FRAME = 23500 // changes that fit in 16.7 ms with xeno, on the native core
+const TIMES = 25 // how much longer one takes when it refreshes all 100 labels
 const SECONDS = 5 // for one frame: 300 times as long as it is
 const { isDark } = useData()
 
 const lanes = [
-  { name: 'xeno, native', speed: 1, one: '0.5', hundred: '34' },
-  { name: 'xeno, in GDScript', speed: 1 / TIMES, one: '6.6', hundred: '390' },
+  { name: 'xeno', speed: 1, one: '0.7' },
+  { name: 'one signal, refresh all', speed: 1 / TIMES, one: '18' },
 ]
 const box = ref<HTMLElement>()
 const strips = ref<HTMLElement[]>([])
@@ -124,20 +125,20 @@ onBeforeUnmount(() => {
 
 const started = computed(() => isRunning.value || isDone.value)
 const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
-const each = computed(() => (marks.value === FRAME ? 'Each mark is one update.' : 'Each mark is ten updates.'))
-const sentence = computed(() => (isDone.value ? 'Native is done. GDScript needs twelve more frames for the same work.' : `${each.value} You watch one frame, 300 times slower than it is.`))
+const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
+const sentence = computed(() => (isDone.value ? 'xeno is done. Refreshing all of it needs 24 more frames.' : `${each.value} You watch one frame, 300 times slower than it is.`))
 </script>
 
 <template>
   <div ref="box" class="race">
-    <h2><b>30,000</b> <span>updates in one frame</span></h2>
+    <h2><b>25×</b> <span>faster than refreshing the HUD</span></h2>
     <div class="side">
       <div class="text"><slot /></div>
-      <Controls class="controls" label="Run one frame on both cores" :sentence="sentence" :actions="[{ label: isRunning ? 'Running' : isDone ? 'Run it again' : 'Run one frame', run, off: isRunning }]" />
+      <Controls class="controls" label="Run one frame both ways" :sentence="sentence" :actions="[{ label: isRunning ? 'Running' : isDone ? 'Run it again' : 'Run one frame', run, off: isRunning }]" />
     </div>
     <div v-for="(lane, i) in lanes" :key="lane.name" class="lane">
-      <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}</span> <span class="fact">{{ lane.one }} µs <span class="less">each</span><span class="more">an update, {{ lane.hundred }} µs with 100 listeners</span></span></p>
-      <div ref="strips" class="strip" role="img" :aria-label="isDone ? `${lane.name}: ${done(lane.speed)} updates in one frame` : `${lane.name}, before the frame`">
+      <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}</span> <span class="fact">{{ lane.one }} µs<span class="more"> a change</span></span></p>
+      <div ref="strips" class="strip" role="img" :aria-label="isDone ? `${lane.name}: ${done(lane.speed)} changes in one frame` : `${lane.name}, before the frame`">
         <svg aria-hidden="true" :style="{ clipPath: `inset(-2px -2px -2px ${time * lane.speed * 100}%)` }"><path :d="outlines[0]" /></svg>
         <svg aria-hidden="true" :style="{ clipPath: `inset(-2px ${100 - time * lane.speed * 100}% -2px -2px)` }"><path :d="outlines[1]" /></svg>
         <canvas ref="canvases" />
@@ -158,7 +159,6 @@ h2 span { display: block; margin-top: 32px; font-size: 32px; line-height: 36px; 
 .count { font-weight: 800; padding: 0 5px; }
 .count.news { background: var(--x-signal); color: var(--x-ink); }
 .fact { margin-left: auto; }
-.less { display: none; }
 .strip { position: relative; height: clamp(120px, (100vh - 540px) / 2, 210px); }
 canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 svg { fill: none; stroke: var(--print); stroke-width: 2.5; }
@@ -173,5 +173,5 @@ svg { fill: none; stroke: var(--print); stroke-width: 2.5; }
   .controls { order: 2; }
   .strip { height: clamp(110px, 18vw, 180px); }
 }
-@media (max-width: 607px) { h2 span { font-size: 26px; line-height: 30px; margin-top: 20px; } .more { display: none; } .less { display: inline; } .head { gap: 8px; } }
+@media (max-width: 607px) { h2 span { text-wrap: balance; font-size: 26px; line-height: 30px; margin-top: 20px; } .more { display: none; } .head { gap: 8px; } }
 </style>

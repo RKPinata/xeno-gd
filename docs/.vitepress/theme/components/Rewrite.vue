@@ -37,7 +37,7 @@ const LINES: Line[] = [
 const HIGH = 24
 const goes = (line: Line) => !line.stays && !line.xeno
 const paint = (code: string) => code.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-  .replace(/(#.*)|\b(var|func|signal|set)\b|\bX\b/g, (all, comment) => (comment ? `<i>${all}</i>` : `<b>${all}</b>`))
+  .replace(/(#.*)|\b(var|func|signal|set)\b|(\bX\b)|\b\d+(?:\.\d+)?\b/g, (all, comment, keyword, x) => (comment ? `<i>${all}</i>` : keyword ? `<b>${all}</b>` : x ? `<b class="x">${all}</b>` : `<u>${all}</u>`))
   .replaceAll('[', '<mark>').replaceAll(']', '</mark>')
 
 const box = ref<HTMLElement>()
@@ -117,11 +117,13 @@ p { position: absolute; left: 0; top: 0; transition: transform 0.45s cubic-bezie
 code { display: block; font: inherit; white-space: pre; }
 .narrow p:last-child { max-width: calc(100% - var(--in)); }
 .narrow p:last-child code { white-space: normal; padding-left: 16px; text-indent: -16px; }
-code :deep(b) { font-weight: 800; }
+code :deep(b) { font-weight: 800; color: var(--word); }
+code :deep(:is(u, .x)) { text-decoration: none; color: var(--value); }
 code :deep(i) { font-style: normal; color: var(--quiet); }
 code :deep(mark) { background: none; color: inherit; }
 .goes code { padding: 0 5px; margin: 0 -5px; transition: background 0.1s; }
 .code:not(.hand) .goes code { background: var(--x-signal); color: var(--x-ink); }
+.code:not(.hand) .goes code :deep(*) { color: inherit; }
 /* They fall, and bounce once. */
 .goes { z-index: 1; }
 .fallen .goes { transition: transform 0.75s linear(0, 0.04 12%, 0.17 25%, 0.39 38%, 0.69 50%, 1 61%, 0.955 70%, 0.94 77%, 0.96 85%, 1); }

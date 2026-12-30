@@ -1,35 +1,49 @@
 # Performance
 
-On the native core, a change that one listener follows takes about half a microsecond. The GDScript version takes 6.6. That suits interfaces and game state. A value that changes on every frame gains nothing from it.
+On the native core, a change costs about as much as a setter and a signal that you wire by hand. In pure GDScript it costs about 7 µs. Both suit interfaces and game state. A value that changes on every frame gains nothing from it.
+
+## Next to plain Godot
+
+A HUD shows 100 values, each in its own label, and one of them changes:
+
+| | 20 labels | 100 labels | 500 labels |
+| --- | --- | --- | --- |
+| xeno, native core | 0.7 µs | 0.7 µs | 0.8 µs |
+| A signal for each value, connected to its label | 0.7 µs | 0.7 µs | 0.8 µs |
+| One signal, which writes every label again | 4 µs | 18 µs | 87 µs |
+| xeno, pure GDScript | 7 µs | 7 µs | 8 µs |
+
+With one signal for everything, the time grows with the HUD, because every label is written again. With xeno, only the label that reads the value is. In pure GDScript that pays off in a large HUD, but not in one with 20 labels.
 
 ## Measurements
 
 | Operation | Native core | GDScript |
 | --- | --- | --- |
-| Read a state | 0.14 µs | 0.39 µs |
-| Read a derived value that is up to date | 0.13 µs | 0.34 µs |
-| Write to a state that nothing reads | 0.11 µs | 0.42 µs |
-| Write to a state read by 1 listener | 0.51 µs | 6.6 µs |
-| Write to a state read by 1 derived value, read by 1 listener | 0.83 µs | 11 µs |
-| Write to a state read by 100 listeners | 34 µs | 390 µs |
-| Write to a state at the start of a chain of 100 derived values, read by 1 listener | 38 µs | 360 µs |
+| Read a state | 0.05 µs | 0.39 µs |
+| Read a derived value that is up to date | 0.05 µs | 0.32 µs |
+| Write to a state that nothing reads | 0.04 µs | 0.41 µs |
+| Write to a state read by 1 listener | 0.25 µs | 6.5 µs |
+| Write to a state read by 1 derived value, read by 1 listener | 0.45 µs | 11 µs |
+| Write to a state read by 100 listeners | 20 µs | 420 µs |
+| Write to a state at the start of a chain of 100 derived values, read by 1 listener | 20 µs | 380 µs |
 
-By hand, a setter that emits a signal takes 0.3 µs with 1 function connected, and 13 µs with 100.
+By hand, a setter that emits a signal takes 0.35 µs with 1 function connected, and 12 µs with 100.
 
 These are medians, with the cost of the loop subtracted. They include running the listeners and getters, each of which reads one value and does next to nothing with it. Your own code comes on top. The reads were measured outside listeners and getters.
 
-The figures were measured with Godot 4.5 on a cloud machine with an Intel Xeon processor. Godot ran as an editor build, which is also what you use when you run a project from the editor. Exported builds were not measured.
+The figures were measured with Godot 4.7.2 on a cloud machine with an Intel Xeon processor at 2.30 GHz. Godot ran as an editor build, which is also what you use when you run a project from the editor. Exported builds were not measured.
 
 To measure on your own machine, clone the repository and run this in its root folder. It takes about ten seconds.
 
 ```sh
 godot --headless --path . --import
 godot --headless --path . -s res://tools/bench/bench.gd
+godot --headless --path . -s res://tools/bench/hud.gd
 ```
 
 ## What to expect in a frame
 
-At 60 frames per second a frame lasts 16.7 ms. On the native core, that is room for about 30,000 changes with one listener each, if the game did nothing else. A write that re-runs 100 small listeners takes 0.2% of the frame. In GDScript it takes 2%, which does not matter after a player action, but is a permanent cost on every frame.
+At 60 frames per second a frame lasts 16.7 ms. On the native core, a write that re-runs 100 small listeners takes 0.1% of it. In GDScript it takes 2.5%, which does not matter after a player action, but is a permanent cost on every frame.
 
 Between writes, listeners and derived values take no processing time. xeno does nothing per frame.
 

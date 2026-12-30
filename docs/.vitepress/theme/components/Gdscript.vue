@@ -14,9 +14,9 @@ export interface Line {
 defineProps<{ lines: Line[]; marks?: Record<string, Mark> }>()
 const pointed = defineModel<string>('pointed')
 
-const TOKENS = /(#.*)|\b(extends|var|func|return|not)\b|(\bX\b)/g
+const TOKENS = /(#.*)|\b(extends|var|func|return|not)\b|(\bX\b)|("[^"]*"|\b\d+\b)/g
 const paint = ({ code }: Line) => code.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-  .replace(TOKENS, (all, comment) => comment ? `<i>${all}</i>` : `<b>${all}</b>`)
+  .replace(TOKENS, (all, comment, keyword, x) => comment ? `<i>${all}</i>` : keyword ? `<b>${all}</b>` : x ? `<b class="x">${all}</b>` : `<u>${all}</u>`)
 </script>
 
 <template>
@@ -40,6 +40,8 @@ code { display: block; white-space: pre-wrap; tab-size: 28px; font: inherit; min
 .empty { height: 12px; }
 .empty code { min-height: 0; }
 .line .dot { position: absolute; left: 0; top: 4px; }
-code :deep(b) { font-weight: 800; }
+code :deep(b) { font-weight: 800; color: var(--word); }
+code :deep(:is(u, .x)) { text-decoration: none; color: var(--value); }
+code .now.changed :deep(*) { color: inherit; }
 code :deep(i) { font-style: normal; color: var(--quiet); }
 </style>
