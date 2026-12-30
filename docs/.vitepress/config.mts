@@ -31,7 +31,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: inline('image/png', '../public/icon-32.png') }],
     ['link', { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: inline('image/svg+xml', '../public/icon.svg') }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
-    ['meta', { name: 'claude:search', content: 'Documentation for xeno, a GDScript addon that keeps Godot 4 nodes in sync with game state. The home page is a 3D machine to play with: drag a ball to change a value and watch what depends on it follow. Guides, recipes, an API reference, live diagrams and a small example game.' }],
+    ['meta', { name: 'claude:search', content: 'Documentation for xeno, a GDScript addon that keeps Godot 4 nodes in sync with game state. The home page has pictures to play with: change the health of a creature and watch what depends on it follow. Guides, recipes, an API reference, live diagrams and a small example game.' }],
     ['meta', { name: 'theme-color', content: '#d7f04a' }],
   ],
   markdown: {

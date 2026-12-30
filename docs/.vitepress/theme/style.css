@@ -120,6 +120,13 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .Layout:has(.home) .VPNavBar .divider { display: none; }
 @media (min-width: 960px) {
   .Layout:has(.home) .VPNav { position: absolute; }
+  /* It starts and ends where the page does. */
+  .Layout:has(.home) .VPNavBar.VPNavBar > .wrapper { padding-inline: max(24px, calc((100vw - 1200px) / 2)); }
+  .Layout:has(.home) .VPNavBar.VPNavBar > .wrapper > .container { max-width: none; }
 }
 .Layout:has(.home) .VPLocalNav { display: none; }
-.Layout:has(.home) .VPFooter { border: 0; background: var(--vp-c-bg-alt); }
+/* The page is one sheet, from the navigation bar to the footer. */
+.Layout:has(.home) .VPFooter { border: 0; background: var(--x-acid); }
+.dark .Layout:has(.home) .VPFooter { background: var(--x-ink); }
+.Layout:has(.home) .VPFooter .message { color: inherit; }
+.Layout:has(.home) .VPNavBarSearch .DocSearch-Button { background: transparent; }
