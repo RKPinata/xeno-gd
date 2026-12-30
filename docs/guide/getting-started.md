@@ -6,14 +6,37 @@ This page installs xeno and builds a small health display with two buttons. It u
 
 xeno needs Godot 4.5 or later.
 
-1. Download or clone the [repository](https://github.com/RKPinata/xeno-gd).
-2. Copy its `addons/xeno/` folder into the `addons/` folder of your project. Create `addons/` if it does not exist.
+### With a coding agent
 
-There is nothing to enable in the project settings. The class `X` is now available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveListener`.
+Open your agent in the folder of your Godot project, and paste this:
+
+```text
+Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd, following its skills/xeno/SKILL.md.
+```
+
+It adds one folder, `addons/xeno/`, and checks that it works. You get the native version, or the GDScript one if your game also runs [where native does not](#two-versions). [The instructions it follows](https://github.com/RKPinata/xeno-gd/blob/main/skills/xeno/SKILL.md) also hold the rules for writing code with xeno, so you can ask for a first change right after: "Keep the health bar in sync with the player's health."
+
+### By hand
+
+1. Download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip).
+2. Unpack it in the folder of your project, so that you have `addons/xeno/`.
 
 ::: tip
 If a command-line or CI run reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once.
 :::
+
+Either way, there is nothing to enable in the project settings. The class `X` is now available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveListener`.
+
+### Two versions
+
+xeno comes with a native core or in pure GDScript. You write the same code for both.
+
+| | Native | GDScript |
+| --- | --- | --- |
+| Runs on | 64-bit Windows and Linux, macOS 15 or later on Apple silicon | Everything Godot runs on, including the web, phones and Macs with an Intel processor |
+| Download | [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) | [`xeno-gdscript.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-gdscript.zip) |
+
+To change from one to the other, close the project and replace the folder `addons/xeno/`. Do not keep both, because they define the same classes.
 
 ## Build the scene
 

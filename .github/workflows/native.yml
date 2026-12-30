@@ -2,6 +2,9 @@ name: Native
 
 on:
   push:
+    branches: ["**"]
+    # A tag always runs, whatever it changed.
+    tags: ["v*"]
     paths: [native/**, tests/**, .github/workflows/native.yml, .github/actions/**]
   workflow_dispatch:
 
@@ -80,3 +83,23 @@ jobs:
         with:
           name: xeno-native
           path: xeno-native
+
+  # A tag such as v0.1.0 puts both versions on a release. The names stay the same,
+  # so that releases/latest/download/xeno-native.zip always works.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: xeno-native
+          path: xeno-native
+      - run: (cd xeno-native && zip -r ../xeno-native.zip addons)
+      - run: zip -r xeno-gdscript.zip addons/xeno
+      - run: gh release create "$GITHUB_REF_NAME" xeno-native.zip xeno-gdscript.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

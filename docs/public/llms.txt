@@ -1,0 +1,26 @@
+# xeno
+
+> A GDScript library that keeps Godot 4 nodes in sync with a game's state. Put a value in `X.state`, read it in `X.sync`, and the node updates when the value changes. Needs Godot 4.5 or later. MIT license.
+
+## Install
+
+Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills/xeno/SKILL.md). It copies one folder, `addons/xeno`, into the project and checks that it works. The same file has the rules for writing code with xeno, so read it before you do.
+
+## Guide
+
+- [Introduction](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/introduction.md): what it replaces, and when not to use it
+- [Install and first scene](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
+- [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
+- [Derived values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
+- [Sync](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/sync.md)
+- [On change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
+- [Lifetime and owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)
+
+## More
+
+- [API reference](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/reference/api.md)
+- [Recipes](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/recipes.md)
+- [Scopes](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/scopes.md)
+- [Batching and tracking](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/batching.md)
+- [Errors and limits](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/errors-and-limits.md)
+- [Performance](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/performance.md)

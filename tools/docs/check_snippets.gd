@@ -1,5 +1,5 @@
 extends SceneTree
-## Compiles every GDScript example in the README and the docs.
+## Compiles every GDScript example in the README, the docs and the skill for agents.
 ##
 ##   godot --headless --path . -s res://tools/docs/check_snippets.gd
 ##
@@ -21,6 +21,7 @@ func _initialize() -> void:
 	ProjectSettings.settings_changed.emit()
 	var files: PackedStringArray = ["res://README.md"]
 	_find_markdown("res://docs", files)
+	_find_markdown("res://skills", files)
 	var checked: int = 0
 	var failed: int = 0
 	for file: String in files:
