@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Resvg } from '@resvg/resvg-js'
 import opentype from 'opentype.js'
 import wawoff2 from 'wawoff2'
 
@@ -14,6 +15,7 @@ const require = createRequire(import.meta.url)
 const DOCS = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PUBLIC = resolve(DOCS, 'public')
 const GITHUB = resolve(DOCS, '../.github/assets')
+const KIT = resolve(DOCS, 'brand')
 
 const INK = '#10231f'
 const ACID = '#d7f04a'
@@ -54,9 +56,16 @@ const write = (dir, name, content) => {
   writeFileSync(resolve(dir, name), content)
 }
 
+const png = (image, width) => new Resvg(image, { fitTo: { mode: 'width', value: width } }).render().asPng()
+
 write(PUBLIC, 'mark.svg', svg(64, 64, mark(INK, ACID)))
 write(PUBLIC, 'mark-dark.svg', svg(64, 64, mark(ACID, INK)))
-write(PUBLIC, 'icon.svg', svg(64, 64, `<rect width="64" height="64" rx="15" fill="${ACID}"/><g transform="translate(10.900 10.900) scale(.66)">${mark(INK, ACID)}</g>`))
+// The favicon: the mark on its own ground, so that it shows on any tab. Phones
+// round the corners of theirs.
+const icon = (radius, scale) => svg(64, 64, `<rect width="64" height="64" rx="${radius}" fill="${INK}"/><g transform="translate(${32 - 32 * scale} ${32 - 32 * scale}) scale(${scale})">${mark(ACID, INK)}</g>`)
+write(PUBLIC, 'icon.svg', icon(14, 0.8))
+write(PUBLIC, 'icon-32.png', png(icon(14, 0.8), 32))
+write(PUBLIC, 'apple-touch-icon.png', png(icon(0, 0.7), 180))
 write(PUBLIC, 'wordmark.svg', svg(184, 64, wordmark(INK, ACID, INK)))
 write(PUBLIC, 'wordmark-dark.svg', svg(184, 64, wordmark(ACID, INK, CREAM)))
 
@@ -115,3 +124,17 @@ const banner = (width, height, ink, ground, eyes, letters) => {
 write(GITHUB, 'banner.svg', banner(1280, 440, INK, ACID, ACID, INK))
 write(GITHUB, 'banner-dark.svg', banner(1280, 440, ACID, INK, INK, CREAM))
 write(GITHUB, 'social-preview.svg', banner(1280, 640, INK, ACID, ACID, INK))
+
+// --- the kit -----------------------------------------------------------------
+// Every logo in one folder, for use elsewhere, as SVG and as a large PNG.
+
+for (const [dir, name, width] of [
+  [PUBLIC, 'wordmark', 1840], [PUBLIC, 'wordmark-dark', 1840],
+  [PUBLIC, 'mark', 1024], [PUBLIC, 'mark-dark', 1024], [PUBLIC, 'icon', 1024],
+  [GITHUB, 'banner', 2560], [GITHUB, 'banner-dark', 2560],
+  [GITHUB, 'social-preview', 1280], // The size GitHub asks for.
+]) {
+  const image = readFileSync(resolve(dir, `${name}.svg`), 'utf8')
+  write(KIT, `${name}.svg`, image)
+  write(KIT, `${name}.png`, png(image, width))
+}
