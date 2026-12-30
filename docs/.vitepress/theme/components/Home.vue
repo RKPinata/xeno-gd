@@ -10,7 +10,6 @@ import Race from './Race.vue'
 import Rewrite from './Rewrite.vue'
 import Stage from './Stage.vue'
 import Stepper from './Stepper.vue'
-import Team from './Team.vue'
 import { onChange, useSteps } from './steps'
 
 // --- the press: one renderer for every picture on the page ---------------------
@@ -135,14 +134,6 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       <p class="small">One update: you write a value, and xeno finds what reads it and runs it. Your own code comes on top. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
 
-    <section class="row">
-      <div class="words">
-        <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p><code>X.sync_each</code> keeps one node for each item, sorted by the value you return. In a list of 500, removing one takes 0.4&nbsp;ms. Building the list again takes 93&nbsp;ms.</p>
-      </div>
-      <Team />
-    </section>
-
     <section>
       <div class="words">
         <h2>Free the bar. Its&nbsp;sync&nbsp;stops.</h2>
@@ -196,9 +187,6 @@ p { text-wrap: pretty; }
   section > :deep(.script) { grid-area: 2 / 1 / 4 / 2; align-self: end; margin-top: 28px; }
   section > :deep(.picture) { grid-area: 1 / 2 / 3 / 3; }
   section > :deep(.controls) { grid-area: 3 / 2; margin-top: 28px; }
-  /* A list has the whole width for its row. */
-  .row > :deep(.script) { grid-area: 1 / 2; align-self: start; margin-top: 0; }
-  .row > :deep(.picture) { grid-area: 2 / 1 / 3 / 3; margin-top: 40px; }
 }
 dd { margin: 0; }
 dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; font-size: 24px; line-height: 32px; font-weight: 700; }
@@ -260,9 +248,6 @@ h1 { font: 400 66px/0.94 var(--x-font-display); }
 @media (max-width: 607px) {
   .stage { height: clamp(200px, 100svh - 588px, 300px); }
   section > :deep(.script .mark) { max-width: calc(100% - 23px); margin-right: 0; padding-left: 21px; text-indent: -16px; }
-  /* This one just fits. */
-  .row > :deep(.script code) { white-space: pre; tab-size: 14px; }
-  .row > :deep(.script .mark) { max-width: none; padding-left: 5px; text-indent: 0; }
   .wide { display: none; }
   .end { row-gap: 40px; }
   .end .words { padding-bottom: 0; }
