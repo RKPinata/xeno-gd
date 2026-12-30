@@ -49,6 +49,7 @@ func _examples_in(file: String) -> Array[Dictionary]:
 	var skip: bool = false
 	var code: PackedStringArray = []
 	var start: int = 0
+	var margin: String = ""
 	var number: int = 0
 	for line: String in FileAccess.get_file_as_string(file).split("\n"):
 		number += 1
@@ -61,9 +62,11 @@ func _examples_in(file: String) -> Array[Dictionary]:
 				skip = false
 				given = []
 			else:
-				code.append(line)
+				code.append(line.trim_prefix(margin))
 		elif text.begins_with("```gdscript"):
 			start = number
+			# An example in a list is indented along with the list.
+			margin = line.left(line.find("`"))
 			code = []
 		elif text.begins_with("<!-- given:"):
 			given.append(text.trim_prefix("<!-- given:").trim_suffix("-->").strip_edges())

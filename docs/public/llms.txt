@@ -9,19 +9,19 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 ## Guide
 
 - [Introduction](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/introduction.md): what it replaces, and when not to use it
-- [Install and first scene](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
+- [Quick Start](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
 - [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
-- [Derived values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
+- [Derived Values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
 - [Sync](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/sync.md)
-- [On change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
+- [On Change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
 - [Lists](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lists.md): one node for each item of an array
-- [Lifetime and owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)
+- [Lifetime and Owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)
 
 ## More
 
-- [API reference](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/reference/api.md)
+- [API Reference](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/reference/api.md)
 - [Recipes](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/recipes.md)
 - [Scopes](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/scopes.md)
-- [Batching and tracking](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/batching.md)
-- [Errors and limits](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/errors-and-limits.md)
+- [Batching and Tracking](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/batching.md)
+- [Errors and Limits](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/errors-and-limits.md)
 - [Performance](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/performance.md)
