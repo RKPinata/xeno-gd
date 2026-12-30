@@ -40,6 +40,46 @@ When the HUD is freed, for example by a scene change, its listeners stop and the
 
 An autoload is a global name, so using one does not tie a lambda to a node. A listener that touches only `GameState` needs `self` as its [owner](./lifetime.md): `X.sync(func(): print(GameState.score.value), self)`.
 
+## Save and load
+
+Save the values, not the states. `store_var` keeps their types:
+
+```gdscript
+# game_state.gd
+extends Node
+
+const PATH := "user://save.dat"
+
+var health := X.state(100)
+var player_name := X.state("")
+
+func save_game():
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_var({"health": health.value, "name": player_name.value})
+
+func load_game():
+	if not FileAccess.file_exists(PATH):
+		return
+	var file := FileAccess.open(PATH, FileAccess.READ)
+	var data: Dictionary = file.get_var()
+	X.batch(func():
+		health.value = data.get("health", 100)
+		player_name.value = data.get("name", ""))
+```
+
+The batch updates the screen once, when everything is loaded. The second argument of `get` is for saves from before a value existed.
+
+To get a file that people can read, save `JSON.stringify(JSON.from_native(data))` and load it with `JSON.to_native(JSON.parse_string(text))`. Plain JSON has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. Vectors and colors come back as text.
+
+If a file can be edited by players or comes from a server, read each value into a typed variable first. Text where a number should be is then an error at that line:
+
+<!-- given: var health := X.state(100) -->
+<!-- given: var data := {"health": 90.0} -->
+```gdscript
+var loaded_health: int = data.health
+health.value = loaded_health
+```
+
 ## Show the items of an inventory
 
 Give each item a row with [`X.sync_each`](./lists.md). An item holds its count in a state:

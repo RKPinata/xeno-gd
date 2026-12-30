@@ -15,6 +15,7 @@ pub extern service Gd {
     @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
     @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
     @indirect fn fun_to_var(fp: u64, mut to: Var, from: Fun)
+    @indirect fn text_to_var(fp: u64, mut to: Var, text: Word)
     @indirect fn object_to_var(fp: u64, to: u64, object: Word)
     @indirect fn object_to_own(fp: u64, mut to: Var, object: Word)
     @indirect fn make_object(fp: u64, name: u64) -> u64
@@ -79,6 +80,7 @@ pub struct Api {
     var_to_fun: u64,
     fun_to_var: u64,
     object_to_var: u64,
+    text_to_var: u64,
     ref_set: u64,
     make_object: u64,
     set_instance: u64,
@@ -106,6 +108,11 @@ pub struct Api {
     n_ref_counted: u64,
     n_node: u64,
     n_state: u64,
+    n_any: u64,
+    n_bool: u64,
+    n_int: u64,
+    n_float: u64,
+    n_string: u64,
     n_derived: u64,
     n_derived_node: u64,
     n_listener: u64,

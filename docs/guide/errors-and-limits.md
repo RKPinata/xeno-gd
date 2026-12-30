@@ -24,6 +24,7 @@ Godot reports a callback that it cannot call as an error in `invoke` in `reactiv
 | Message | Cause and fix |
 | --- | --- |
 | `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. A listener takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
+| `Invalid assignment of property or key 'value' with value of type 'Nil' on a base object of type 'ReactiveInt'.` | The state started as a number and [keeps that type](./state.md#when-another-type-is-written). It ignores the write, and the function that made it stops. If the value can be missing, start with `X.state()`. |
 | `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 2 from Nil to int.` | A typed parameter received `null`. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
 | `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the listener belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
 | `Trying to call an async function without "await".` | The callback contains `await`. See [below](#callbacks-cannot-await). |

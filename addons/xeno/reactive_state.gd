@@ -1,23 +1,39 @@
 class_name ReactiveState
 extends ReactiveNode
 ## State that listeners can follow. Create one with [method X.state].
-
-## Reading tracks the value in the running listener or derived value;
-## writing a different value updates everything that depends on it.
-var value: Variant:
-	get:
-		return X.runtime.read_state(self)
-	set(new_value):
-		X.runtime.write_state(self, new_value)
+##
+## This is what all states have in common. The class that [method X.state] picks
+## adds [code]value[/code]: [ReactiveInt], [ReactiveFloat], [ReactiveBool] and
+## [ReactiveString] hold one type, [ReactiveAny] holds anything.
+##
+## For a type of your own, extend this class:
+## [codeblock]
+## class EnemyState extends ReactiveState:
+##     var value: Enemy:
+##         get: return read()
+##         set(new_value): write(new_value)
+##
+## var target := EnemyState.new()
+## [/codeblock]
 
 var current_value: Variant
 var pending_value: Variant
 
 
-func _init(initial_value: Variant = null) -> void:
+func _init() -> void:
 	flags = Flags.MUTABLE
-	current_value = initial_value
-	pending_value = initial_value
+
+
+## Returns the value and tracks it in the running listener or derived value. For
+## the getter of [code]value[/code] in a class of your own.
+func read() -> Variant:
+	return X.runtime.read_state(self)
+
+
+## Changes the value and updates everything that depends on it. For the setter of
+## [code]value[/code] in a class of your own.
+func write(value: Variant) -> void:
+	X.runtime.write_state(self, value)
 
 
 # Makes a forgotten .value easy to spot, and does not track the read.

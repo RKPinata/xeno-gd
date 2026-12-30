@@ -4,7 +4,7 @@ extends ReactivityTest
 
 class Tower:
 	var title: String
-	var level: ReactiveState = X.state(0)
+	var level: ReactiveState = X.state()  # Some tests sort by other things than numbers.
 	var hidden: ReactiveState = X.state(false)
 
 	func _init(tower_title: String, tower_level: Variant = 0) -> void:
