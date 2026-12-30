@@ -1,0 +1,82 @@
+name: Native
+
+on:
+  push:
+    paths: [native/**, tests/**, .github/workflows/native.yml, .github/actions/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu 22.04 has Clang 14, which is too old for Blood.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - uses: ./.github/actions/setup-blood
+      - name: Build
+        run: native/build.sh native/build
+      - name: xeno's tests on the native core
+        run: native/test.sh native/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-native-${{ matrix.os }}
+          path: native/build
+
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: xeno-native-ubuntu-24.04
+          path: xeno-native
+      - run: native/fuzz/projects.sh xeno-native "$RUNNER_TEMP/xeno"
+      - name: Random programs, against the GDScript version and alien-signals
+        run: python3 native/fuzz/compare.py "$RUNNER_TEMP/xeno/native" "$RUNNER_TEMP/xeno/gdscript"
+      - name: Random programs, with owners, errors and made values
+        run: python3 native/fuzz/more.py "$RUNNER_TEMP/xeno/native" "$RUNNER_TEMP/xeno/prompt"
+      - name: Misuse
+        run: native/checks/run.sh "$RUNNER_TEMP/xeno/native" typed values destructors identity threads late misuse
+
+  package:
+    needs: [build, compare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: xeno-native-*
+          merge-multiple: true
+          path: xeno-native
+      - run: find xeno-native -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-native
+          path: xeno-native

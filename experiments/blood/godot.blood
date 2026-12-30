@@ -1,0 +1,518 @@
+/// Everything Godot: calls through the function pointers it hands out, and the functions it calls.
+namespace xeno_native
+
+priv extern service Gd {
+    @indirect fn lookup(fp: u64, name: std.ffi.CStr) -> u64
+    @indirect fn new_name(fp: u64, to: u64, text: std.ffi.CStr, is_static: u8)
+    @indirect fn new_text(fp: u64, to: u64, text: std.ffi.CStr)
+    @indirect fn tool(fp: u64, kind: u32) -> u64
+    @indirect fn constructor(fp: u64, kind: u32, index: i32) -> u64
+    @indirect fn method(fp: u64, kind: u32, name: u64, hash: i64) -> u64
+    @indirect fn alloc(fp: u64, bytes: u64) -> u64
+    @indirect fn register(fp: u64, lib: u64, name: u64, a: u64, b: u64)
+    @indirect fn register_method(fp: u64, lib: u64, name: u64, info: u64)
+    @indirect fn register_property(fp: u64, lib: u64, name: u64, info: u64, setter: u64, getter: u64)
+    @indirect fn unregister(fp: u64, lib: u64, name: u64)
+    @indirect fn make_object(fp: u64, name: u64) -> u64
+    @indirect fn set_instance(fp: u64, object: u64, name: u64, instance: u64)
+    @indirect fn object_to_var(fp: u64, to: u64, object: Ref)
+    @indirect fn two(fp: u64, a: u64, b: u64)
+    @indirect fn copy_var(fp: u64, to: u64, from: Var)
+    @indirect fn own_var(fp: u64, mut to: Var, from: Var)
+    @indirect fn free_var(fp: u64, mut v: Var)
+    @indirect fn same_content(fp: u64, x: Var, y: Var) -> u8
+    @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
+    @indirect fn free_fun(fp: u64, mut f: Fun)
+    @indirect fn copy_fun(fp: u64, mut to: Fun, args: u64)
+    @indirect fn call_fun(fp: u64, f: Fun, args: u64, mut result: Var, count: i32)
+}
+
+/// Where an object is, for functions that want a pointer to that.
+@repr(C) @derive(Copy)
+priv struct Ref { object: u64 }
+
+priv extern service Ours {
+    @c_symbol("xeno_start") fn start() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_finish") fn finish() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_free_state") fn free_state() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_free_other") fn free_other() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_get_call") fn get_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_get_ptr") fn get_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_set_call") fn set_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_set_ptr") fn set_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_stop_call") fn stop_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_stop_ptr") fn stop_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_state_call") fn state_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_state_ptr") fn state_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_sync_call") fn sync_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_sync_ptr") fn sync_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_batch_call") fn batch_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_batch_ptr") fn batch_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_reset_call") fn reset_call() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_reset_ptr") fn reset_ptr() -> std.ffi.CFn<u64>
+}
+
+/// Godot's functions and our class names, looked up once.
+@derive(Copy)
+pub struct Api {
+    find: u64,
+    lib: u64,
+    copy_var: u64,
+    free_var: u64,
+    same_content: u64,
+    var_to_fun: u64,
+    free_fun: u64,
+    copy_fun: u64,
+    call_fun: u64,
+    make_object: u64,
+    set_instance: u64,
+    object_to_var: u64,
+    ref_set: u64,
+    // StringNames
+    ref_counted: u64,
+    state_name: u64,
+    listener_name: u64,
+    nx_name: u64,
+}
+
+const T_NIL: u32 = 0
+const T_OBJECT: u32 = 24
+const T_CALLABLE: u32 = 25
+const T_DICTIONARY: u32 = 27  // then arrays, up to the last type
+
+// ---- raw memory
+
+@inline
+priv fn put(at: u64, value: u64) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(at).write(value) }
+@inline
+priv fn put32(at: u64, value: u32) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u32>(at).write(value) }
+@inline
+priv fn put8(at: u64, value: u8) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u8>(at).write(value) }
+@inline
+priv fn put_var(at: u64, value: Var) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<Var>(at).write(value) }
+@inline
+priv fn word(at: u64) -> u64 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u64>(at).read() }
+@inline
+priv fn var_at(at: u64) -> Var needs { std.Unsafe } { std.ffi.Ptr.from_raw<Var>(at).read() }
+
+/// Zeroed memory that lives as long as the extension.
+priv fn block(find: u64, bytes: u64) -> u64 needs { std.Unsafe, Gd } {
+    let at = Gd.alloc(Gd.lookup(find, c"mem_alloc"), bytes)
+    for i in 0..bytes / 8 { put(at + i * 8, 0) }
+    at
+}
+
+priv fn name(find: u64, text: std.ffi.CStr) -> u64 needs { std.Unsafe, Gd } {
+    let at = block(find, 8)
+    Gd.new_name(Gd.lookup(find, c"string_name_new_with_latin1_chars"), at, text, 0)
+    at
+}
+
+// ---- values
+
+/// A copy that Blood owns. Plain values are only bits.
+@inline
+priv fn own(api: Api, v: Var) -> Var needs { Gd } {
+    if v.is_plain() { return v }
+    let copy = NIL
+    Gd.own_var(api.copy_var, mut copy, v)
+    copy
+}
+
+@inline
+priv fn release(api: Api, v: Var) needs { Gd } {
+    if v.is_plain() { return }
+    let gone = v
+    Gd.free_var(api.free_var, mut gone)
+}
+
+/// GDScript's `is_same()`: objects, dictionaries and arrays are the same only if they are one and the
+/// same. Their first word says which one they are.
+priv fn same(api: Api, x: Var, y: Var) -> bool needs { Gd } {
+    if x.kind != y.kind { return false }
+    if x.kind == T_OBJECT || x.kind >= T_DICTIONARY { return x.a == y.a }
+    Gd.same_content(api.same_content, x, y) != 0
+}
+
+// ---- running listeners
+
+// `std.hot` lends the graph and traps if it is already lent, so never call Godot from inside a borrow.
+
+/// Runs `l`, then `end`s it. The graph is not held while user code runs.
+priv fn run(h: u64, api: Api, l: u64) needs { Gd } {
+    let (fun, before) = std.hot.with_box_mut<Graph, (Fun, u64)>(h) { (mut g: Graph) -> (Fun, u64) =>
+        (g.listeners[l].fun, g.begin(l))
+    }
+    call(api, fun)
+    std.hot.with_box_mut<Graph, ()>(h) { (mut g: Graph) -> () => g.end(l, before) }
+}
+
+@inline
+priv fn call(api: Api, fun: Fun) needs { Gd } {
+    let result = NIL
+    Gd.call_fun(api.call_fun, fun, 0, mut result, 0)
+    release(api, result)
+}
+
+priv fn flush(h: u64, api: Api) needs { Gd } {
+    let go = std.hot.with_box_mut<Graph, bool>(h) { (mut g: Graph) -> bool =>
+        let ready = g.ready()
+        if ready { g.flushing = true }
+        ready
+    }
+    if !go { return }
+    let (l, fun, before) = std.hot.with_box_mut<Graph, (u64, Fun, u64)>(h) { (mut g: Graph) -> (u64, Fun, u64) => g.first() }
+    while l != NOBODY {
+        call(api, fun)
+        // One borrow ends this listener and starts the next.
+        let (next, next_fun, next_before) = std.hot.with_box_mut<Graph, (u64, Fun, u64)>(h) { (mut g: Graph) -> (u64, Fun, u64) =>
+            g.end(l, before)
+            g.first()
+        }
+        l = next
+        fun = next_fun
+        before = next_before
+    }
+}
+
+// ---- what the methods do
+
+@inline
+priv fn read(h: u64, id: u64) -> (Var, u64) {
+    std.hot.with_box_mut<Graph, (Var, u64)>(h) { (mut g: Graph) -> (Var, u64) =>
+        g.track(id)
+        (g.states[id].value, g.api.view().copy_var)
+    }
+}
+
+/// `to` is a Variant that holds null, so its bits can be written over.
+@inline
+priv fn get(h: u64, id: u64, to: u64) needs { std.Unsafe, Gd } {
+    let (v, copy_var) = read(h, id)
+    if v.is_plain() { put_var(to, v) } else { Gd.copy_var(copy_var, to, v) }
+}
+
+priv fn set(h: u64, id: u64, from: u64) needs { std.Unsafe, Gd } {
+    let v = var_at(from)
+    let (wrote, api) = std.hot.with_box_mut<Graph, (Wrote, Api)>(h) { (mut g: Graph) -> (Wrote, Api) =>
+        (g.write_plain(id, v), g.api.get())
+    }
+    match wrote {
+        .Same | .Quiet => (),
+        .Run => flush(h, api),
+        .Compare { old } => {
+            if same(api, old, v) { return }
+            let mine = own(api, v)
+            let now = std.hot.with_box_mut<Graph, bool>(h) { (mut g: Graph) -> bool =>
+                g.states[id].value = mine
+                g.changed(id)
+            }
+            release(api, old)
+            if now { flush(h, api) }
+        },
+    }
+}
+
+priv fn api_of(h: u64) -> Api {
+    std.hot.with_box<Graph, Api>(h) { (g: Graph) -> Api => g.api.get() }
+}
+
+priv fn object(api: Api, class: u64, id: u64) -> u64 needs { Gd } {
+    let made = Gd.make_object(api.make_object, api.ref_counted)
+    // The id is the instance pointer. Null means none, so count from 1.
+    Gd.set_instance(api.set_instance, made, class, id + 1)
+    made
+}
+
+priv fn new_state(h: u64, api: Api, from: u64) -> u64 needs { std.Unsafe, Gd } {
+    let mine = own(api, var_at(from))
+    let id = std.hot.with_box_mut<Graph, u64>(h) { (mut g: Graph) -> u64 => g.add_state(mine) }
+    object(api, api.state_name, id)
+}
+
+priv fn new_listener(h: u64, api: Api, fun: Fun) -> u64 needs { Gd } {
+    let id = std.hot.with_box_mut<Graph, u64>(h) { (mut g: Graph) -> u64 => g.add_listener(fun) }
+    run(h, api, id)
+    object(api, api.listener_name, id)
+}
+
+priv fn batch(h: u64, api: Api, fun: Fun) needs { Gd } {
+    std.hot.with_box_mut<Graph, ()>(h) { (mut g: Graph) -> () => g.batch += 1 }
+    call(api, fun)
+    std.hot.with_box_mut<Graph, ()>(h) { (mut g: Graph) -> () => g.batch -= 1 }
+    flush(h, api)
+}
+
+/// Lets go of every listener while scripts still exist. States keep their values.
+priv fn reset(h: u64) needs { Gd } {
+    let api = api_of(h)
+    let gone = std.hot.with_box_mut<Graph, Vec<Fun>>(h) { (mut g: Graph) -> Vec<Fun> =>
+        let funs: Vec<Fun> = []
+        for l in 0..g.listeners.len() {
+            g.stop(l)
+            if !g.listeners[l].fun.is_empty() { funs.push(g.listeners[l].fun) }
+            g.listeners[l].fun = Fun { a: 0, b: 0 }
+        }
+        funs
+    }
+    for f in gone {
+        let fun = f
+        Gd.free_fun(api.free_fun, mut fun)
+    }
+}
+
+// ---- called by Godot. `h` is the graph, `me` is an id + 1.
+
+/// Wrong number of arguments: say so and do nothing.
+@inline
+priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
+    if have == want { return true }
+    put32(error, if have > want { 3 } else { 4 })
+    put32(error + 8, want.to_u32())
+    false
+}
+
+@export("xeno_get_call")
+pub fn get_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } { if counted(count, 0, error) { get(h, me - 1, result) } } }
+}
+@export("xeno_get_ptr")
+pub fn get_ptr(h: u64, me: u64, args: u64, result: u64) { provide { std.Unsafe } { provide { Gd } { get(h, me - 1, result) } } }
+
+@export("xeno_set_call")
+pub fn set_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } { if counted(count, 1, error) { set(h, me - 1, word(args)) } } }
+}
+@export("xeno_set_ptr")
+pub fn set_ptr(h: u64, me: u64, args: u64, result: u64) { provide { std.Unsafe } { provide { Gd } { set(h, me - 1, word(args)) } } }
+
+@export("xeno_stop_call")
+pub fn stop_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } { if counted(count, 0, error) { stop(h, me - 1) } } }
+}
+@export("xeno_stop_ptr")
+pub fn stop_ptr(h: u64, me: u64, args: u64, result: u64) { stop(h, me - 1) }
+
+priv fn stop(h: u64, l: u64) {
+    std.hot.with_box_mut<Graph, ()>(h) { (mut g: Graph) -> () => g.stop(l) }
+}
+
+@export("xeno_state_call")
+pub fn state_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        if !counted(count, 1, error) { return }
+        let api = api_of(h)
+        Gd.object_to_var(api.object_to_var, result, Ref { object: new_state(h, api, word(args)) })
+    } }
+}
+@export("xeno_state_ptr")
+pub fn state_ptr(h: u64, me: u64, args: u64, result: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        let api = api_of(h)
+        Gd.two(api.ref_set, result, new_state(h, api, word(args)))
+    } }
+}
+
+/// The Callable in the first argument, as an owned copy. Its bits are zero if it isn't one.
+priv fn fun_arg(api: Api, args: u64, error: u64) -> Fun needs { std.Unsafe, Gd } {
+    let fun = Fun { a: 0, b: 0 }
+    let at = word(args)
+    if var_at(at).kind != T_CALLABLE {
+        put32(error, 2)
+        put32(error + 4, 0)
+        put32(error + 8, T_CALLABLE)
+        return fun
+    }
+    Gd.var_to_fun(api.var_to_fun, mut fun, at)
+    fun
+}
+
+@export("xeno_sync_call")
+pub fn sync_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        if !counted(count, 1, error) { return }
+        let api = api_of(h)
+        let fun = fun_arg(api, args, error)
+        if fun.is_empty() { return }
+        Gd.object_to_var(api.object_to_var, result, Ref { object: new_listener(h, api, fun) })
+    } }
+}
+@export("xeno_sync_ptr")
+pub fn sync_ptr(h: u64, me: u64, args: u64, result: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        let api = api_of(h)
+        let fun = Fun { a: 0, b: 0 }
+        // `args` is a list of pointers to Callables, which is what a copy constructor takes.
+        Gd.copy_fun(api.copy_fun, mut fun, args)
+        Gd.two(api.ref_set, result, new_listener(h, api, fun))
+    } }
+}
+
+@export("xeno_batch_call")
+pub fn batch_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        if !counted(count, 1, error) { return }
+        let api = api_of(h)
+        let fun = fun_arg(api, args, error)
+        if fun.is_empty() { return }
+        batch(h, api, fun)
+        Gd.free_fun(api.free_fun, mut fun)
+    } }
+}
+@export("xeno_batch_ptr")
+pub fn batch_ptr(h: u64, me: u64, args: u64, result: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        let api = api_of(h)
+        let fun = Fun { a: 0, b: 0 }
+        Gd.copy_fun(api.copy_fun, mut fun, args)
+        batch(h, api, fun)
+        Gd.free_fun(api.free_fun, mut fun)
+    } }
+}
+
+@export("xeno_reset_call")
+pub fn reset_call(h: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
+    provide { std.Unsafe } { provide { Gd } { if counted(count, 0, error) { reset(h) } } }
+}
+@export("xeno_reset_ptr")
+pub fn reset_ptr(h: u64, me: u64, args: u64, result: u64) { provide { std.Unsafe } { provide { Gd } { reset(h) } } }
+
+/// Godot freed a state object: let go of its value. The node stays (this is a spike).
+@export("xeno_free_state")
+pub fn free_state(h: u64, me: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        let (old, api) = std.hot.with_box_mut<Graph, (Var, Api)>(h) { (mut g: Graph) -> (Var, Api) =>
+            let old = g.states[me - 1].value
+            g.states[me - 1].value = NIL
+            (old, g.api.get())
+        }
+        release(api, old)
+    } }
+}
+@export("xeno_free_other")
+pub fn free_other(h: u64, me: u64) {}
+
+// ---- telling Godot about our classes. The numbers are field offsets in gdextension_interface.h.
+
+/// GDExtensionPropertyInfo
+priv fn put_info(at: u64, kind: u32, label: u64, class: u64, empty: u64, usage: u32) needs { std.Unsafe } {
+    put32(at, kind)
+    put(at + 8, label)
+    put(at + 16, class)
+    put(at + 32, empty)
+    put32(at + 40, usage)
+}
+
+priv struct Classes { find: u64, lib: u64, h: u64, empty_name: u64, empty_text: u64 }
+priv struct Method { call: u64, ptr: u64, is_static: bool, argument: u32, takes: u64, result: u32, class: u64, gives: bool }
+
+const USUAL: u32 = 6
+const ANY: u32 = 131078  // 6, and "null here means any type"
+
+priv fn usage_of(kind: u32) -> u32 { if kind == T_NIL { ANY } else { USUAL } }
+
+/// GDExtensionClassMethodInfo
+priv fn add_method(c: Classes, owner: u64, label: std.ffi.CStr, m: Method) needs { std.Unsafe, Gd } {
+    let info = block(c.find, 88)
+    put(info, name(c.find, label))
+    put(info + 8, c.h)
+    put(info + 16, m.call)
+    put(info + 24, m.ptr)
+    put32(info + 32, if m.is_static { 33 } else { 1 })
+    if m.gives {
+        let result = block(c.find, 48)
+        put_info(result, m.result, c.empty_name, m.class, c.empty_text, usage_of(m.result))
+        put8(info + 36, 1)
+        put(info + 40, result)
+    }
+    if m.takes == 1 {
+        let argument = block(c.find, 48)
+        put_info(argument, m.argument, name(c.find, c"value"), c.empty_name, c.empty_text, usage_of(m.argument))
+        put32(info + 52, 1)
+        put(info + 56, argument)
+        put(info + 64, block(c.find, 8))
+    }
+    Gd.register_method(Gd.lookup(c.find, c"classdb_register_extension_class_method"), c.lib, owner, info)
+}
+
+/// GDExtensionClassCreationInfo4. Abstract: only `NX` makes these.
+priv fn add_class(c: Classes, label: u64, parent: u64, free: u64) needs { std.Unsafe, Gd } {
+    let info = block(c.find, 160)
+    put8(info + 1, 1)
+    put8(info + 2, 1)
+    put(info + 112, free)
+    put(info + 152, c.h)
+    Gd.register(Gd.lookup(c.find, c"classdb_register_extension_class4"), c.lib, label, parent, info)
+}
+
+@export("xeno_start")
+pub fn start(h: u64, level: u32) {
+    if level != 2 { return }
+    provide { std.Unsafe } { provide { Gd, Ours } {
+        let api = api_of(h)
+        let find = api.find
+        let empty_text = block(find, 8)
+        Gd.new_text(Gd.lookup(find, c"string_new_with_latin1_chars"), empty_text, c"")
+        let c = Classes { find, lib: api.lib, h, empty_name: name(find, c""), empty_text }
+        let none = c.empty_name
+
+        add_class(c, api.state_name, api.ref_counted, Ours.free_state().raw())
+        add_method(c, api.state_name, c"get_value", Method { call: Ours.get_call().raw(), ptr: Ours.get_ptr().raw(), is_static: false, argument: 0, takes: 0, result: T_NIL, class: none, gives: true })
+        add_method(c, api.state_name, c"set_value", Method { call: Ours.set_call().raw(), ptr: Ours.set_ptr().raw(), is_static: false, argument: T_NIL, takes: 1, result: 0, class: none, gives: false })
+        let value = block(find, 48)
+        put_info(value, T_NIL, name(find, c"value"), none, empty_text, ANY)
+        Gd.register_property(Gd.lookup(find, c"classdb_register_extension_class_property"), api.lib, api.state_name, value, name(find, c"set_value"), name(find, c"get_value"))
+
+        add_class(c, api.listener_name, api.ref_counted, Ours.free_other().raw())
+        add_method(c, api.listener_name, c"stop", Method { call: Ours.stop_call().raw(), ptr: Ours.stop_ptr().raw(), is_static: false, argument: 0, takes: 0, result: 0, class: none, gives: false })
+
+        add_class(c, api.nx_name, api.ref_counted, Ours.free_other().raw())
+        add_method(c, api.nx_name, c"state", Method { call: Ours.state_call().raw(), ptr: Ours.state_ptr().raw(), is_static: true, argument: T_NIL, takes: 1, result: T_OBJECT, class: api.state_name, gives: true })
+        add_method(c, api.nx_name, c"sync", Method { call: Ours.sync_call().raw(), ptr: Ours.sync_ptr().raw(), is_static: true, argument: T_CALLABLE, takes: 1, result: T_OBJECT, class: api.listener_name, gives: true })
+        add_method(c, api.nx_name, c"batch", Method { call: Ours.batch_call().raw(), ptr: Ours.batch_ptr().raw(), is_static: true, argument: T_CALLABLE, takes: 1, result: 0, class: none, gives: false })
+        add_method(c, api.nx_name, c"reset", Method { call: Ours.reset_call().raw(), ptr: Ours.reset_ptr().raw(), is_static: true, argument: 0, takes: 0, result: 0, class: none, gives: false })
+    } }
+}
+
+@export("xeno_finish")
+pub fn finish(h: u64, level: u32) {
+    if level != 2 { return }
+    provide { std.Unsafe } { provide { Gd } {
+        let api = api_of(h)
+        let drop_class = Gd.lookup(api.find, c"classdb_unregister_extension_class")
+        Gd.unregister(drop_class, api.lib, api.nx_name)
+        Gd.unregister(drop_class, api.lib, api.listener_name)
+        Gd.unregister(drop_class, api.lib, api.state_name)
+    } }
+}
+
+/// Godot calls this once, when it loads the library.
+@export("xeno_init")
+pub fn init(find: u64, lib: u64, out: u64) -> u8 {
+    provide { std.Unsafe } { provide { Gd, Ours } {
+        let call_name = name(find, c"call")
+        let api = Api {
+            find, lib,
+            copy_var: Gd.lookup(find, c"variant_new_copy"),
+            free_var: Gd.lookup(find, c"variant_destroy"),
+            same_content: Gd.lookup(find, c"variant_hash_compare"),
+            var_to_fun: Gd.tool(Gd.lookup(find, c"get_variant_to_type_constructor"), T_CALLABLE),
+            free_fun: Gd.tool(Gd.lookup(find, c"variant_get_ptr_destructor"), T_CALLABLE),
+            copy_fun: Gd.constructor(Gd.lookup(find, c"variant_get_ptr_constructor"), T_CALLABLE, 1),
+            call_fun: Gd.method(Gd.lookup(find, c"variant_get_ptr_builtin_method"), T_CALLABLE, call_name, 3643564216),
+            make_object: Gd.lookup(find, c"classdb_construct_object2"),
+            set_instance: Gd.lookup(find, c"object_set_instance"),
+            object_to_var: Gd.tool(Gd.lookup(find, c"get_variant_from_type_constructor"), T_OBJECT),
+            ref_set: Gd.lookup(find, c"ref_set_object"),
+            ref_counted: name(find, c"RefCounted"),
+            state_name: name(find, c"NativeState"),
+            listener_name: name(find, c"NativeListener"),
+            nx_name: name(find, c"NX"),
+        }
+        put32(out, 2)
+        put(out + 8, std.hot.box_new<Graph>(Graph.new(api)))
+        put(out + 16, Ours.start().raw())
+        put(out + 24, Ours.finish().raw())
+        1
+    } }
+}

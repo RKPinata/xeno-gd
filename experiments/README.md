@@ -1,0 +1,132 @@
+# Experiments
+
+Prototypes and what we learned from them. Nothing here is part of the addon, and Godot ignores this folder.
+
+```sh
+GODOT=/path/to/godot experiments/run.sh sync_each   # also: native, blood, crowd
+```
+
+All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout.
+
+## Where things stand
+
+| Topic | Status |
+| --- | --- |
+| [`sync_each`](sync_each) | Designed and tested. Next: add it to the addon, with tests in `tests/`, a docs page and a new inventory recipe |
+| [Small native core in Rust](native) | A spike, 7 to 17 times faster than GDScript. Not safe to use, see below |
+| [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
+| [All of xeno in Blood](../native) | Grew into xeno's native version |
+| [Huge crowds](crowd) | Shelved as a separate problem |
+
+## The problem
+
+xeno keeps one value on screen in sync, but has no good answer for a list. The recipe in the docs rebuilds every row when one item changes, which is slow and loses the keyboard selection. Solid's `<For>`, Vide's `values()`, Fusion's `ForValues` and React's keyed lists solve the same problem.
+
+## `X.sync_each`
+
+`X.sync`, once for each item in a list:
+
+```gdscript
+# panel.gd
+func _ready():
+	X.sync_each(game.towers, $Rows, func(tower):
+		var row := TowerRow.instantiate()
+		row.tower = tower
+		return row,
+		func(tower): return [-tower.level.value, tower.title]) # Optional: sort by.
+```
+
+**The rule to teach:** `sync_each` makes the rows, and each row looks after itself with `X.sync` in its own `_ready`.
+
+Decisions:
+
+- The function returns the row. xeno adds it, orders it and frees it. When users called `add_child` themselves, xeno could not keep the order right.
+- Returning `null` means no row for now. The row comes back in the right place.
+- If the function itself reads a state, that one row is built again. This is slower and loses the selection, but it is never wrong. Users should not have to know edge cases to get a correct list.
+- The source is a state, a derived value or a function, so filtering works.
+- Equal items, such as two strings, are matched first to first.
+- Sorting is an argument because a hand-written sort reads `.value` for every comparison. That took 32 ms for 500 rows. With a sort key, a change moves one row.
+- Each item has a scope next to the listener that follows the list, not inside it. Inside, it would stop each time the list changes.
+
+Limits:
+
+- The rows need a container of their own.
+- A removed row is freed at once, so it cannot fade out yet.
+- Loading a whole list again builds every row again, because the items are new objects.
+- `append` goes unnoticed, as for any state. Use `+=`.
+
+A panel of 500 towers, in milliseconds:
+
+| | Vanilla GDScript | Rebuild, as in the docs | `sync_each` |
+| --- | --- | --- | --- |
+| Upgrade a tower | 4.4 | 96 | 8 |
+| Earn gold, which every row reads | 1.2 | 8.8 | 7.7 |
+| Build a tower | 3.3 | 93 | 0.7 |
+| Sell a tower | 0.03 | 93 | 0.4 |
+
+With 100 rows, everything but opening the panel takes less than 2 ms. What remains at 500 is one listener per row, at about 5 µs of xeno's own time each. Trimming the GDScript core gained 5 to 10%, so it was dropped.
+
+## Native core
+
+A small Rust core with `state`, `sync` and `batch`, behind the same kind of API. Callbacks stay GDScript.
+
+| | GDScript | Rust |
+| --- | --- | --- |
+| Update a row's text and button | 10.8 µs | 1.3 µs |
+| Read a state | 0.41 µs | 0.05 µs |
+| 1,000 entities with a listener each, all change | 9 ms | 0.6 ms |
+| 10,000 entities, same | 108 ms | 7 ms |
+
+**The small cores behave differently from xeno**, which is why the real algorithm was ported. They are a simple list of subscribers:
+
+- Two listeners that write to states the other one reads loop forever. xeno stops after 3 runs. The same goes for a listener that creates one that writes to what it read.
+- A write inside a listener reaches other listeners only once that listener ends, so the code after it can read old values. xeno updates them at the point of the write.
+- A value that changes and changes back within a batch still runs its listeners. xeno checks first and skips them.
+- Listeners of the same state can run in another order after one of them reads its states in a new order.
+- A callback that cannot be called, such as one with too many parameters, fails without an error message.
+
+`same.gd` compares every run of every listener with xeno on random programs, but only covers the third and fourth.
+
+Missing: `derived`, cleanup, owners, scopes and `sync_each`. It never frees states or listeners. The Rust core crashes when Godot quits while a listener with a lambda is alive, unless `NX.reset()` runs first. Only Linux was built. On the web, an extension needs its own WebAssembly build and the Extensions Support export option, which is off by default. Not tried.
+
+The idea is to keep two cores behind one API: GDScript as the one that works everywhere, native as an option. Both have to pass the same tests.
+
+## Blood
+
+[Blood](https://github.com/anomalyco/blood) is an early pre-alpha language that compiles to native code. The same small core, written in it, loads in Godot and passes the same checks. No C and no bindings: [`graph.blood`](blood/graph.blood) is the reactive part and [`godot.blood`](blood/godot.blood) talks to Godot.
+
+```sh
+# The compiler is a download from GitHub. It needs Clang 16 or newer.
+curl -fLO https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
+GODOT=/path/to/godot BLOOD=/path/to/blood experiments/run.sh blood
+```
+
+| | GDScript | Rust | Blood |
+| --- | --- | --- | --- |
+| Update a row's text and button | 11 µs | 1.4 µs | 1.5 µs |
+| Run one listener that does nothing | | 0.22 µs | 0.21 µs |
+| Read a state | 0.44 µs | 0.05 µs | 0.08 µs |
+| Write a number nobody reads | 0.49 µs | 0.32 µs | 0.08 µs |
+| 10,000 entities with a listener each, all change | 100 ms | 6 ms | 4.6 ms |
+| Library | | 3.4 MB | 0.2 MB |
+| Build again after a change | | 75 s | 2 s |
+
+From 3 alternating rounds on a shared cloud machine, so differences of about 10% mean nothing. Call it a tie. Blood is probably faster at writes because its version compares numbers itself instead of asking Godot, which the Rust one could do too. Blood targets newer processors by default (AVX2).
+
+What we learned:
+
+- **No global variables.** The graph lives in a `std.hot` box, and Godot passes its handle back with every call. Borrowing it takes about 25 ns, which is why reads are slower. It moves its content out and back each time, so keep that small.
+- **A crash becomes an error code.** A failed check inside an exported function ends the call and returns zero. Godot does not notice, so a real version has to report `blood_last_trap_code()`.
+- The compiler's messages say what to write instead. A helper that takes a callback has to pass it straight on; calling it from a block of its own is not supported yet.
+- Valgrind found no memory errors in shortened scripts, also when quitting without `NX.reset()`. Set `BLOOD_RT_NOCACHE=1` for this, because Blood keeps a cache of freed memory that can hide them.
+
+Not tried: Windows, macOS, a release build of Godot, and what happens after a failed check. The language changes quickly, so pin the compiler version.
+
+## Huge crowds
+
+10,000 zombies that move every frame do not belong in xeno. Simulated in plain arrays, with a `MultiMesh` and a few totals written to states once per frame, a frame took 2.2 ms, of which xeno took 0.04 ms. The crowd is a simulation, and xeno is the dashboard. The test had no collisions or pathfinding.
+
+## Tried and dropped
+
+- **A table of rows with change tracking** (`X.table`, inspired by Bevy and Flecs). 3 to 7 times faster than a listener each, but needed a class with setters and new timing rules. At 100 entities states are enough, and at 10,000 it is still too slow.
+- **A code generator** for those setters. It worked, but brought a build step, stale files and nowhere to put methods.

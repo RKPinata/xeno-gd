@@ -14,10 +14,22 @@ runs:
         VERSION: ${{ inputs.version }}
       run: |
         release="https://github.com/godotengine/godot-builds/releases/download/$VERSION-stable"
-        binary="Godot_v$VERSION-stable_linux.x86_64"
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) archive=linux.x86_64; binary="Godot_v$VERSION-stable_linux.x86_64" ;;
+          Linux-ARM64) archive=linux.arm64; binary="Godot_v$VERSION-stable_linux.arm64" ;;
+          macOS-*) archive=macos.universal; binary=Godot.app/Contents/MacOS/Godot ;;
+          Windows-X64) archive=win64.exe; binary="Godot_v$VERSION-stable_win64_console.exe" ;;
+        esac
         mkdir -p "$RUNNER_TEMP/godot"
         cd "$RUNNER_TEMP/godot"
-        curl -fsSL --retry 3 -O "$release/$binary.zip"
-        unzip -q "$binary.zip"
-        mv "$binary" godot
+        curl -fsSL --retry 3 -O "$release/Godot_v$VERSION-stable_$archive.zip"
+        # Windows runners have 7z but no unzip.
+        if [ "$RUNNER_OS" = Windows ]; then
+          7z x -y "Godot_v$VERSION-stable_$archive.zip" > /dev/null
+        else
+          unzip -q "Godot_v$VERSION-stable_$archive.zip"
+        fi
+        # Not moved: on macOS and Windows it needs the files next to it.
+        printf '#!/bin/sh\nexec "%s" "$@"\n' "$PWD/$binary" > godot
+        chmod +x godot
         echo "$PWD" >> "$GITHUB_PATH"

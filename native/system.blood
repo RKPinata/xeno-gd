@@ -1,0 +1,122 @@
+/// ReactiveSystem: the same algorithm for nodes that a script makes. What those mean is up to the
+/// script, which extends the class and overrides `_update`, `_notify` and `_unwatched`.
+///
+/// These nodes are only ever linked to nodes of the same system, so a traversal meets either its
+/// nodes or our own, never both.
+namespace xeno_core
+
+/// Works out what the arguments are, does the work and reports a mistake.
+pub fn system_method(at: u64, op: Op, me: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
+    // Asks Godot, so before we take the graph.
+    let dep = if op == .Link { id_arg(at, args, 0) } else { 0 }
+    let sub = if op == .Propagate || op == .ShallowPropagate { 0 } else { id_arg(at, args, 1) }
+    let .Some(g) = open(at) else { return NIL }
+    let system = word(me + 8)
+    let done = if op == .Link {
+        g.link_made(g.find(dep), g.find(sub), int_arg(args, 2), system)
+    } else {
+        g.from_link(op, int_arg(args, 0), g.find(sub), args, system)
+    }
+    close(move g)
+    let .Some(result) = done else {
+        complain(at, if op == .Link {
+            c"Can only link nodes made with ReactiveNode.new() that are not linked in another system."
+        } else {
+            c"This is not a link of this node in this system."
+        })
+        return NIL
+    }
+    result
+}
+
+/// The id of the node in argument `i`, 0 if it isn't one.
+priv fn id_arg(at: u64, args: u64, i: u64) -> u64 needs { std.Unsafe, Gd } {
+    let node = var_at(word(args + i * 8))
+    if node.kind != T_OBJECT { return 0 }
+    let id = NIL
+    let error = CallError { error: 0, argument: 0, expected: 0 }
+    Gd.call_var(api(at).call_var, mut node, api(at).n_get_id, 0, 0, mut id, mut error)
+    if id.kind == T_INT { return id.a }
+    Gd.free_var(api(at).free_var, mut id)
+    0
+}
+
+priv fn Graph.is_of(g: Graph, n: u64, system: u64) -> bool { g.nodes[n].kind == .Made && g.nodes[n].value.a == system }
+
+priv fn Graph.has_links(g: Graph, n: u64) -> bool { g.nodes[n].deps != 0 || g.nodes[n].subs != 0 }
+
+/// A node belongs to the system that links it, until it has no links left.
+priv fn Graph.join(mut g: Graph, n: u64, system: u64) -> bool {
+    if g.nodes[n].kind == .Made && !g.has_links(n) { g.nodes[n].value = int(system) }
+    g.is_of(n, system)
+}
+
+priv fn Graph.link_made(mut g: Graph, dep: u64, sub: u64, version: u64, system: u64) -> Option<Var> needs { std.Unsafe, Gd } {
+    if !g.join(dep, system) || !g.join(sub, system) { return .None }
+    g.link(dep, sub, version)
+    // Links keep their nodes alive.
+    for n in [dep, sub] {
+        if g.nodes[n].other.kind == 0 { g.nodes[n].other = g.object_of(n) }
+    }
+    .Some(NIL)
+}
+
+/// Everything that starts at link `l`. `None` if that is not a link of `sub` or not of this system.
+priv fn Graph.from_link(mut g: Graph, op: Op, l: u64, sub: u64, args: u64, system: u64) -> Option<Var> needs { std.Unsafe, Gd } {
+    let takes_sub = op == .Unlink || op == .CheckDirty
+    // null: an empty list.
+    if l == 0 { return .Some(if op == .CheckDirty { truth(false) } else { NIL }) }
+    if l >= g.links.len() { return .None }
+    let owner = g.links[l].sub
+    if !g.is_of(owner, system) || (takes_sub && owner != sub) { return .None }
+    match op {
+        .Unlink => {
+            let dep = g.links[l].dep
+            let next = g.unlink(l, sub)
+            g.release_made(dep)
+            g.release_made(sub)
+            return .Some(link_or_null(next))
+        },
+        .CheckDirty => { return .Some(truth(g.pull(l, sub, true))) },
+        .Propagate => g.push(l, var_at(word(args + 8)).a & 1 == 1, true),
+        _ => g.shallow_push(l, true),
+    }
+    .Some(NIL)
+}
+
+priv fn Graph.release_made(mut g: Graph, n: u64) {
+    if g.nodes[n].kind != .Made || g.nodes[n].other.kind == 0 || g.has_links(n) { return }
+    g.bins[0].objects.push(g.nodes[n].other)
+    g.nodes[n].other = NIL
+    g.messy = true
+}
+
+// ---- what the script decides. The graph is handed back, as with every callback.
+
+/// Re-evaluates `n`. Returns whether it changed.
+pub fn Graph.ask_system(mut g: Graph, n: u64) -> bool needs { std.Unsafe, Gd } {
+    let changed = g.call_system(n, api(g.api).n_update)
+    g.trash(changed)
+    changed.kind == T_BOOL && changed.a & 1 == 1
+}
+
+/// `n` is watching and may have to run.
+pub fn Graph.tell_system(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    let result = g.call_system(n, api(g.api).n_notify)
+    g.trash(result)
+}
+
+/// `n` has lost its last subscriber.
+pub fn Graph.leave_system(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    let result = g.call_system(n, api(g.api).n_unwatched)
+    g.trash(result)
+}
+
+@inline(never)
+priv fn Graph.call_system(mut g: Graph, n: u64, method: u64) -> Var needs { std.Unsafe, Gd } {
+    let node = g.object_of(n)
+    // A Callable is the name of a method and the id of an object. This one borrows the name.
+    let result = g.call(Fun { a: word(method), b: g.nodes[n].value.a }, [node], false)
+    g.trash(node)
+    result
+}

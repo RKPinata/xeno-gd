@@ -1,0 +1,523 @@
+/// The reactive graph and the parts of alien-signals' algorithm that never run user code, except
+/// for the nodes of a `ReactiveSystem`: see system.blood.
+///
+/// Nodes and links live in two lists and point at each other by index. Index 0 means none.
+/// `reactive_system.gd` is the same algorithm in GDScript; keep the two alike.
+namespace xeno_core
+
+// ---- what Godot passes around, as bits
+
+/// A Godot `Variant`: its type, then its value.
+@repr(C) @derive(Copy)
+pub struct Var { kind: u32, pad: u32, a: u64, b: u64 }
+
+/// A Godot `Callable`.
+@repr(C) @derive(Copy)
+pub struct Fun { a: u64, b: u64 }
+
+pub const NIL: Var = Var { kind: 0, pad: 0, a: 0, b: 0 }
+pub const NO_FUN: Fun = Fun { a: 0, b: 0 }
+
+/// null, bool, int and float. Their bits are the whole value, so there is nothing to free.
+@inline
+pub fn Var.is_plain(v: Var) -> bool { v.kind <= 3 }
+
+@inline
+pub fn Fun.is_empty(f: Fun) -> bool { f.a == 0 && f.b == 0 }
+
+// ---- nodes and links
+
+pub const MUTABLE: u32 = 1
+pub const WATCHING: u32 = 2
+pub const RECURSED_CHECK: u32 = 4
+pub const RECURSED: u32 = 8
+pub const DIRTY: u32 = 16
+pub const PENDING: u32 = 32
+/// Has listeners or scopes among its dependencies.
+pub const HAS_CHILD: u32 = 64
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Free, State, Derived, Listener, Scope, Reader,
+    /// Made by a script, for a `ReactiveSystem`.
+    Made,
+}
+
+pub struct Node {
+    kind: Kind,
+    flags: u32,
+    /// Counts the reuses of this slot, so that an old id is recognised.
+    gen: u32,
+    /// Running, queued or tracking reads right now. Keeps the node alive.
+    pins: u32,
+    /// Listeners: how many runs of `fun` are in progress. Keeps `fun` alive.
+    /// Derived: how many reads through its object are in progress. Keeps it attached.
+    runs: u32,
+    /// Listeners and scopes: not stopped yet.
+    active: bool,
+    /// `fun` takes exactly the arguments we pass, so calling it cannot fail.
+    fits: bool,
+    /// Derived: the getter wants its previous result.
+    previous: bool,
+    dead: bool,
+    deps: u64,
+    deps_tail: u64,
+    subs: u64,
+    subs_tail: u64,
+    /// The Godot object that stands for this node, if there is one. It is not kept alive.
+    obj: u64,
+    /// State: the latest value. Derived: the cached one. Made: the instance id of its system.
+    value: Var,
+    /// State: the value before the first write that nobody has looked at yet. Only while DIRTY.
+    /// Derived: the object behind its `node` property, which lives as long as the node.
+    /// Made: its own object, which is kept alive while the node has links.
+    other: Var,
+    /// Derived: the getter. Listener: the callback.
+    fun: Fun,
+    cleanup: Fun,
+}
+
+/// `sub` depends on `dep`. In two lists at once: the dependencies of `sub`, the subscribers of `dep`.
+@derive(Copy)
+pub struct Link {
+    version: u64,
+    dep: u64,
+    sub: u64,
+    prev_sub: u64,
+    next_sub: u64,
+    prev_dep: u64,
+    next_dep: u64,
+}
+
+/// The version of a link that is no longer part of the graph.
+pub const REMOVED: u64 = std.u64.MAX
+
+/// Things to deal with when it is safe. See `close`.
+pub struct Bins {
+    /// Let go of as soon as the graph is handed back: this can run destructors.
+    vars: Vec<Var>,
+    funs: Vec<Fun>,
+    /// Objects of `Made` nodes. Let go of when nothing runs: a traversal may still ask about them.
+    objects: Vec<Var>,
+    /// Out of the graph, but a traversal may still be looking at them. Reused when nothing runs.
+    nodes: Vec<u64>,
+    links: Vec<u64>,
+    free_nodes: Vec<u64>,
+    free_links: Vec<u64>,
+    /// Blocks of Godot's memory for passing arguments.
+    scratch: Vec<u64>,
+    /// Where the cells of the nodes' objects are, 64 to a block. See `cell_of` in classes.blood.
+    cells: Vec<u64>,
+    /// An outer `close` is letting go of things already. It will do ours too: things that hold each
+    /// other in a long chain would otherwise use up the machine's stack.
+    letting_go: bool,
+    /// How many `unwatched` are inside each other, and what has to wait because that got too deep.
+    depth: u64,
+    deeper: Vec<u64>,
+    /// The states whose text is being made. Their values can contain themselves.
+    printing: Vec<u64>,
+    /// The turns of threads that do not have the graph. The first is the main thread's place.
+    away: Vec<Turn>,
+}
+
+/// What a thread is in the middle of. Godot loads scenes on other threads, and their scripts may
+/// make and use states there, while the main thread is inside a callback. The thread that has the
+/// graph finds its own in the fields of the same names in `Graph` and `Bins`.
+pub struct Turn {
+    thread: u64,
+    stack: Vec<u64>,
+    queue: Vec<u64>,
+    head: u64,
+    active: u64,
+    batch: i64,
+    run_depth: u64,
+    messy: bool,
+    letting_go: bool,
+    depth: u64,
+    deeper: Vec<u64>,
+    vars: Vec<Var>,
+    funs: Vec<Fun>,
+}
+
+/// `std.hot` moves this in and out for every call, so it is kept small.
+pub struct Graph {
+    /// Where the graph is kept, and the table of Godot's functions.
+    home: u64,
+    api: u64,
+    /// Whose `Turn` is loaded, and whether that is another thread than the main one.
+    thread: u64,
+    guest: bool,
+    nodes: Vec<Node>,
+    links: Vec<Link>,
+    /// Suspended traversals. Each one pops exactly what it pushed.
+    stack: Vec<u64>,
+    queue: Vec<u64>,
+    /// How far the current flush got in `queue`.
+    head: u64,
+    active: u64,
+    cycle: u64,
+    batch: i64,
+    run_depth: u64,
+    /// How many callbacks are running.
+    calls: u64,
+    /// Something is in `bins`.
+    messy: bool,
+    /// One. A list, because an empty list costs nothing.
+    bins: Vec<Bins>,
+}
+
+priv fn blank_node() -> Node {
+    Node {
+        kind: .Free, flags: 0, gen: 0, pins: 0, runs: 0, active: false, fits: false, previous: false, dead: false,
+        deps: 0, deps_tail: 0, subs: 0, subs_tail: 0, obj: 0, value: NIL, other: NIL, fun: NO_FUN, cleanup: NO_FUN,
+    }
+}
+
+priv const NO_LINK: Link = Link { version: REMOVED, dep: 0, sub: 0, prev_sub: 0, next_sub: 0, prev_dep: 0, next_dep: 0 }
+
+priv fn blank_turn(thread: u64) -> Turn {
+    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], vars: [], funs: [] }
+}
+
+/// The thread that makes it is the main thread.
+pub fn Graph.new(home: u64, api: u64) -> Graph {
+    let thread = std.perf.thread_id()
+    let away: Vec<Turn> = []
+    away.push(blank_turn(thread))
+    let nodes: Vec<Node> = []
+    nodes.push(blank_node())
+    let links: Vec<Link> = []
+    links.push(NO_LINK)
+    let bins: Vec<Bins> = []
+    bins.push(Bins { vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], printing: [], away })
+    Graph {
+        home, api, thread, guest: false, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
+        run_depth: 0, calls: 0, messy: false,
+        bins,
+    }
+}
+
+/// What is left in our hands while the graph is handed back.
+@inline
+pub fn Graph.hollow() -> Graph {
+    Graph {
+        home: 0, api: 0, thread: 0, guest: false, nodes: [], links: [], stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
+        run_depth: 0, calls: 0, messy: false, bins: [],
+    }
+}
+
+// ---- threads
+
+/// Puts the turn of the last thread away and gets out the one of `thread`.
+@inline(never)
+pub fn Graph.change_thread(mut g: Graph, thread: u64) {
+    let old = Turn {
+        thread: g.thread, head: g.head, active: g.active, batch: g.batch, run_depth: g.run_depth, messy: g.messy,
+        letting_go: g.bins[0].letting_go, depth: g.bins[0].depth,
+        deeper: std.mem.replace<Vec<u64>>(mut g.bins[0].deeper, []),
+        stack: std.mem.replace<Vec<u64>>(mut g.stack, []),
+        queue: std.mem.replace<Vec<u64>>(mut g.queue, []),
+        vars: std.mem.replace<Vec<Var>>(mut g.bins[0].vars, []),
+        funs: std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, []),
+    }
+    let main = g.bins[0].away[0].thread
+    if !g.guest {
+        g.bins[0].away[0] = move old
+    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
+        g.bins[0].away.push(move old)
+    } else {
+        // The thread may never come back. The main one makes the slots available.
+        if old.messy { g.bins[0].away[0].messy = true }
+    }
+    let next = blank_turn(thread)
+    if thread == main {
+        next = std.mem.replace<Turn>(mut g.bins[0].away[0], move next)
+    } else {
+        for i in 1..g.bins[0].away.len() {
+            if g.bins[0].away[i].thread == thread {
+                next = g.bins[0].away.swap_remove(i) ?? blank_turn(thread)
+                break
+            }
+        }
+    }
+    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, vars, funs, .. } = move next
+    g.thread = thread
+    g.guest = thread != main
+    g.stack = move stack
+    g.queue = move queue
+    g.head = head
+    g.active = active
+    g.batch = batch
+    g.run_depth = run_depth
+    g.messy = messy
+    g.bins[0].letting_go = letting_go
+    g.bins[0].depth = depth
+    g.bins[0].deeper = move deeper
+    g.bins[0].vars = move vars
+    g.bins[0].funs = move funs
+}
+
+// ---- making and freeing
+
+pub fn Graph.add_node(mut g: Graph, kind: Kind, flags: u32) -> u64 {
+    let n = g.bins[0].free_nodes.pop() ?? 0
+    if n == 0 {
+        n = g.nodes.len()
+        g.nodes.push(blank_node())
+    }
+    g.nodes[n].kind = kind
+    g.nodes[n].flags = flags
+    g.nodes[n].active = true
+    n
+}
+
+pub fn Graph.trash(mut g: Graph, v: Var) {
+    if v.is_plain() { return }
+    g.bins[0].vars.push(v)
+    g.messy = true
+}
+
+pub fn Graph.trash_fun(mut g: Graph, f: Fun) {
+    if f.is_empty() { return }
+    g.bins[0].funs.push(f)
+    g.messy = true
+}
+
+@inline
+pub fn Graph.pin(mut g: Graph, n: u64) { g.nodes[n].pins += 1 }
+
+@inline
+pub fn Graph.unpin(mut g: Graph, n: u64) {
+    g.nodes[n].pins -= 1
+    g.let_go(n)
+}
+
+/// Frees `n` if nothing refers to it any more: no object, no links, and not in use right now.
+/// Its slot can still be looked at until nothing runs.
+@inline
+pub fn Graph.let_go(mut g: Graph, n: u64) {
+    if g.nodes[n].obj == 0 && g.nodes[n].subs == 0 && g.nodes[n].deps == 0 && g.nodes[n].pins == 0 && !g.nodes[n].dead {
+        bury(mut g, n)
+    }
+}
+
+@inline(never)
+priv fn bury(mut g: Graph, n: u64) {
+    g.nodes[n].dead = true
+    let (value, other, fun, cleanup) = (g.nodes[n].value, g.nodes[n].other, g.nodes[n].fun, g.nodes[n].cleanup)
+    g.nodes[n].value = NIL
+    g.nodes[n].other = NIL
+    g.nodes[n].fun = NO_FUN
+    g.nodes[n].cleanup = NO_FUN
+    g.trash(value)
+    g.trash(other)
+    g.trash_fun(fun)
+    g.trash_fun(cleanup)
+    g.bins[0].nodes.push(n)
+    g.messy = true
+}
+
+/// Makes the slots of dead nodes and removed links available. Only when nothing runs.
+pub fn Graph.recycle(mut g: Graph) {
+    while g.bins[0].nodes.len() > 0 {
+        let n = g.bins[0].nodes.pop() ?? 0
+        let gen = g.nodes[n].gen
+        g.nodes[n] = blank_node()
+        g.nodes[n].gen = if gen == std.u32.MAX { 0 } else { gen + 1 }
+        g.bins[0].free_nodes.push(n)
+    }
+    while g.bins[0].links.len() > 0 {
+        let l = g.bins[0].links.pop() ?? 0
+        g.bins[0].free_links.push(l)
+    }
+}
+
+/// For tests. How many there are of: 0 nodes, 1 links, 2 queued listeners, and 3 everything else
+/// that has to be gone when nothing runs.
+pub fn Graph.usage(g: Graph, what: u64) -> u64 {
+    match what {
+        0 => g.nodes.len() - 1 - g.bins[0].free_nodes.len(),
+        1 => g.links.len() - 1 - g.bins[0].free_links.len(),
+        2 => g.queue.len() - g.head,
+        _ => g.head + g.stack.len() + g.run_depth + g.calls + g.bins[0].vars.len() + g.bins[0].funs.len() + g.bins[0].objects.len(),
+    }
+}
+
+// ---- tracking
+
+/// `n` starts tracking reads. Returns what did before, for `leave`.
+@inline
+pub fn Graph.enter(mut g: Graph, n: u64) -> u64 {
+    let before = g.active
+    g.active = n
+    if n != 0 { g.pin(n) }
+    before
+}
+
+/// `before` keeps the pin it had when it was `active`.
+@inline
+pub fn Graph.leave(mut g: Graph, before: u64) {
+    let now = g.active
+    g.active = before
+    if now != 0 { g.unpin(now) }
+}
+
+/// Records that `sub` read `dep`. Reuses the link of the previous run when dependencies are read
+/// in the same order.
+@inline
+pub fn Graph.link(mut g: Graph, dep: u64, sub: u64, version: u64) {
+    let prev_dep = g.nodes[sub].deps_tail
+    if prev_dep != 0 && g.links[prev_dep].dep == dep { return }
+    let next_dep = if prev_dep != 0 { g.links[prev_dep].next_dep } else { g.nodes[sub].deps }
+    if next_dep != 0 && g.links[next_dep].dep == dep {
+        g.links[next_dep].version = version
+        g.nodes[sub].deps_tail = next_dep
+        return
+    }
+    link_new(mut g, dep, sub, version, prev_dep, next_dep)
+}
+
+@inline(never)
+priv fn link_new(mut g: Graph, dep: u64, sub: u64, version: u64, prev_dep: u64, next_dep: u64) {
+    let prev_sub = g.nodes[dep].subs_tail
+    if prev_sub != 0 && g.links[prev_sub].version == version && g.links[prev_sub].sub == sub { return }
+    let fresh = Link { version, dep, sub, prev_sub, next_sub: 0, prev_dep, next_dep }
+    let l = g.bins[0].free_links.pop() ?? 0
+    if l == 0 {
+        l = g.links.len()
+        g.links.push(fresh)
+    } else {
+        g.links[l] = fresh
+    }
+    g.nodes[sub].deps_tail = l
+    g.nodes[dep].subs_tail = l
+    if next_dep != 0 { g.links[next_dep].prev_dep = l }
+    if prev_dep != 0 { g.links[prev_dep].next_dep = l } else { g.nodes[sub].deps = l }
+    if prev_sub != 0 { g.links[prev_sub].next_sub = l } else { g.nodes[dep].subs = l }
+}
+
+/// Takes a link out of both lists, which `unlink` in engine.blood follows up on. The link itself
+/// keeps its fields, because a traversal may be standing on it. True if `dep` lost its last subscriber.
+pub fn Graph.cut(mut g: Graph, l: u64, sub: u64) -> bool {
+    let old = g.links[l]
+    g.links[l].version = REMOVED
+    g.bins[0].links.push(l)
+    g.messy = true
+    if old.next_dep != 0 { g.links[old.next_dep].prev_dep = old.prev_dep }
+    // In the middle of a run the tail is not the last link, but how far it got.
+    if g.nodes[sub].deps_tail == l { g.nodes[sub].deps_tail = old.prev_dep }
+    if old.prev_dep != 0 { g.links[old.prev_dep].next_dep = old.next_dep } else { g.nodes[sub].deps = old.next_dep }
+    if old.next_sub != 0 { g.links[old.next_sub].prev_sub = old.prev_sub } else { g.nodes[old.dep].subs_tail = old.prev_sub }
+    if old.prev_sub != 0 {
+        g.links[old.prev_sub].next_sub = old.next_sub
+        false
+    } else {
+        g.nodes[old.dep].subs = old.next_sub
+        old.next_sub == 0
+    }
+}
+
+// ---- the push phase
+
+/// Marks everything downstream of `from` as pending and queues the listeners it reaches. Nothing
+/// is evaluated.
+pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) needs { std.Unsafe, Gd } { g.push(from, inner_write, false) }
+
+/// `made` says whose nodes these are. It is a constant for every caller, which makes this two
+/// functions, and the one for our own nodes never has to ask.
+@inline(always)
+pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs { std.Unsafe, Gd } {
+    let current = from
+    let next = g.links[current].next_sub
+    let base = g.stack.len()
+    while true {
+        let sub = g.links[current].sub
+        let flags = g.nodes[sub].flags
+
+        if flags & (RECURSED_CHECK | RECURSED | DIRTY | PENDING) == 0 {
+            g.nodes[sub].flags = flags | PENDING | (if inner_write { RECURSED } else { 0 })
+        } else if flags & (RECURSED_CHECK | RECURSED) == 0 {
+            flags = 0
+        } else if flags & RECURSED_CHECK == 0 {
+            g.nodes[sub].flags = (flags & without(RECURSED)) | PENDING
+        } else if flags & (DIRTY | PENDING) == 0 && g.is_confirmed(current, sub) {
+            g.nodes[sub].flags = flags | RECURSED | PENDING
+            flags = flags & MUTABLE
+        } else {
+            flags = 0
+        }
+
+        if flags & WATCHING != 0 { if made { g.tell_system(sub) } else { g.notify(sub) } }
+
+        if flags & MUTABLE != 0 {
+            let sub_subs = g.nodes[sub].subs
+            if sub_subs != 0 {
+                current = sub_subs
+                if g.links[current].next_sub != 0 {
+                    g.stack.push(next)
+                    next = g.links[current].next_sub
+                }
+                continue
+            }
+        }
+
+        current = next
+        while current == 0 && g.stack.len() > base { current = g.stack.pop() ?? 0 }
+        if current == 0 { return }
+        next = g.links[current].next_sub
+    }
+}
+
+/// Turns the pending direct subscribers of a changed node into dirty ones.
+pub fn Graph.shallow_propagate(mut g: Graph, from: u64) needs { std.Unsafe, Gd } { g.shallow_push(from, false) }
+
+@inline(always)
+pub fn Graph.shallow_push(mut g: Graph, from: u64, made: bool) needs { std.Unsafe, Gd } {
+    let current = from
+    while current != 0 {
+        let sub = g.links[current].sub
+        let flags = g.nodes[sub].flags
+        if flags & (PENDING | DIRTY) == PENDING {
+            g.nodes[sub].flags = flags | DIRTY
+            if flags & (WATCHING | RECURSED_CHECK) == WATCHING { if made { g.tell_system(sub) } else { g.notify(sub) } }
+        }
+        current = g.links[current].next_sub
+    }
+}
+
+/// Whether the link was read again by the run that is still in progress.
+pub fn Graph.is_confirmed(g: Graph, check: u64, sub: u64) -> bool {
+    let current = g.nodes[sub].deps_tail
+    while current != 0 {
+        if current == check { return true }
+        current = g.links[current].prev_dep
+    }
+    false
+}
+
+/// Queues a listener behind its not yet queued ancestors: outer before inner.
+pub fn Graph.notify(mut g: Graph, node: u64) {
+    let first = g.queue.len()
+    let n = node
+    while true {
+        g.queue.push(n)
+        g.pin(n)
+        g.nodes[n].flags = g.nodes[n].flags & without(WATCHING)
+        let up = g.nodes[n].subs
+        if up == 0 { break }
+        n = g.links[up].sub
+        if g.nodes[n].flags & WATCHING == 0 { break }
+    }
+    let last = g.queue.len() - 1
+    while first < last {
+        let swapped = g.queue[first]
+        g.queue[first] = g.queue[last]
+        g.queue[last] = swapped
+        first += 1
+        last -= 1
+    }
+}
+
+/// All flags but this one.
+@inline
+pub fn without(flag: u32) -> u32 { 127 ^ flag }
