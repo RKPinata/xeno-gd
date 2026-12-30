@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts an experiment together with the addon in a temporary project and runs it.
-#   GODOT=/path/to/godot experiments/run.sh sync_each|native|crowd
+#   GODOT=/path/to/godot experiments/run.sh sync_each|native|blood|crowd
+# blood also needs the compiler: BLOOD=/path/to/blood
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 godot="${GODOT:-godot}"
@@ -19,12 +20,17 @@ case "${1:-}" in
 	native)
 		cargo build --release --manifest-path "$here/native/Cargo.toml"
 		cp "$here"/native/project/* "$here/native/target/release/libxeno_native.so" "$project/"
-		scripts="check verify bench" ;;
+		scripts="check edge same verify bench" ;;
+	blood)
+		# The same scripts as for the Rust core.
+		(cd "$here/blood" && "${BLOOD:-blood}" build xeno_native --release --emit cdylib -o "$project/libxeno_blood.so")
+		cp "$here"/native/project/*.gd "$here/blood/xeno_blood.gdextension" "$project/"
+		scripts="check edge same verify bench" ;;
 	crowd)
 		cp "$here"/crowd/*.gd "$project/"
 		scripts="run" ;;
 	*)
-		echo "Usage: GODOT=/path/to/godot $0 sync_each|native|crowd" >&2
+		echo "Usage: GODOT=/path/to/godot $0 sync_each|native|blood|crowd" >&2
 		exit 1 ;;
 esac
 

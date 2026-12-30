@@ -1,0 +1,7 @@
+/// xeno's core in Blood, loaded by Godot as an extension.
+Package {
+    name: "xeno_core"
+    src: "."
+    caps: []
+    ffi: Ffi { symbols: ["xeno_*", "@indirect"] }
+}

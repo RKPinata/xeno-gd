@@ -1,0 +1,186 @@
+/// The reactive graph: which listener reads which state. No Godot calls in this file.
+namespace xeno_native
+
+/// A Godot `Variant`, as the bits Godot keeps: the type, then the value.
+@repr(C) @derive(Copy)
+pub struct Var { kind: u32, pad: u32, a: u64, b: u64 }
+
+/// A Godot `Callable`, as bits.
+@repr(C) @derive(Copy)
+pub struct Fun { a: u64, b: u64 }
+
+@inline
+pub fn Fun.is_empty(f: Fun) -> bool { f.a == 0 && f.b == 0 }
+
+pub const NIL: Var = Var { kind: 0, pad: 0, a: 0, b: 0 }
+pub const NOBODY: u64 = std.u64.MAX
+
+/// null, bool, int and float. Their bits are the whole value, so there is nothing to free.
+@inline
+pub fn Var.is_plain(v: Var) -> bool { v.kind <= 3 }
+
+/// GDScript's `is_same()`, for two plain values of the same type.
+@inline
+priv fn same_plain(x: Var, y: Var) -> bool {
+    match x.kind {
+        0 => true,
+        1 => x.a & 1 == y.a & 1,
+        3 => {
+            let (p, q) = (std.f64.from_bits(x.a), std.f64.from_bits(y.a))
+            p == q || (p != p && q != q)
+        },
+        _ => x.a == y.a,
+    }
+}
+
+pub struct StateNode { value: Var, subs: Vec<u64> }
+pub struct ListenerNode { fun: Fun, deps: Vec<u64>, cursor: u64, queued: bool, active: bool }
+
+pub struct Graph {
+    states: Vec<StateNode>,
+    listeners: Vec<ListenerNode>,
+    active: u64,
+    queue: Vec<u64>,
+    head: u64,
+    batch: u64,
+    flushing: bool,
+    /// Boxed because `std.hot` moves the graph out and back for every borrow.
+    api: Box<Api>,
+}
+
+
+pub fn Graph.new(api: Api) -> Graph {
+    Graph { states: [], listeners: [], active: NOBODY, queue: [], head: 0, batch: 0, flushing: false, api: Box.new(api) }
+}
+
+pub fn Graph.add_state(mut g: Graph, value: Var) -> u64 {
+    g.states.push(StateNode { value, subs: [] })
+    g.states.len() - 1
+}
+
+pub fn Graph.add_listener(mut g: Graph, fun: Fun) -> u64 {
+    g.listeners.push(ListenerNode { fun, deps: [], cursor: 0, queued: false, active: true })
+    g.listeners.len() - 1
+}
+
+/// The running listener read `state`.
+@inline
+pub fn Graph.track(mut g: Graph, state: u64) {
+    let l = g.active
+    if l == NOBODY { return }
+    let c = g.listeners[l].cursor
+    // Same order as last time: nothing to do but move on.
+    if c < g.listeners[l].deps.len() && g.listeners[l].deps[c] == state {
+        g.listeners[l].cursor = c + 1
+        return
+    }
+    track_new(mut g, l, c, state)
+}
+
+@inline(never)
+priv fn track_new(mut g: Graph, l: u64, c: u64, state: u64) {
+    let n = g.listeners[l].deps.len()
+    for i in 0..n {
+        if g.listeners[l].deps[i] == state {
+            if i < c { return }
+            // Known, but read earlier than last time.
+            g.listeners[l].deps[i] = g.listeners[l].deps[c]
+            g.listeners[l].deps[c] = state
+            g.listeners[l].cursor = c + 1
+            return
+        }
+    }
+    g.listeners[l].deps.push(state)
+    if c < n {
+        g.listeners[l].deps[n] = g.listeners[l].deps[c]
+        g.listeners[l].deps[c] = state
+    }
+    g.listeners[l].cursor = c + 1
+    g.states[state].subs.push(l)
+}
+
+/// Forget what `l` read last time but not this time.
+@inline
+priv fn untrack_rest(mut g: Graph, l: u64) {
+    while g.listeners[l].deps.len() > g.listeners[l].cursor {
+        let last = g.listeners[l].deps.len() - 1
+        let state = g.listeners[l].deps[last]
+        g.listeners[l].deps.truncate(last)
+        g.states[state].subs.retain { s => s != l }
+    }
+}
+
+/// Queue everyone who reads `state`. True if they should run now.
+@inline
+pub fn Graph.changed(mut g: Graph, state: u64) -> bool {
+    for i in 0..g.states[state].subs.len() {
+        let l = g.states[state].subs[i]
+        if l != g.active && !g.listeners[l].queued {
+            g.listeners[l].queued = true
+            g.queue.push(l)
+        }
+    }
+    g.ready()
+}
+
+@inline
+pub fn Graph.ready(g: Graph) -> bool { g.batch == 0 && !g.flushing && g.head < g.queue.len() }
+
+/// `l` starts running. Returns who was running before, for `end`.
+@inline
+pub fn Graph.begin(mut g: Graph, l: u64) -> u64 {
+    g.listeners[l].queued = false
+    g.listeners[l].cursor = 0
+    let before = g.active
+    g.active = l
+    before
+}
+
+@inline
+pub fn Graph.end(mut g: Graph, l: u64, before: u64) {
+    g.active = before
+    untrack_rest(mut g, l)
+}
+
+/// The next queued listener that is still active, or `NOBODY` when the queue is done.
+@inline
+pub fn Graph.next(mut g: Graph) -> u64 {
+    while g.head < g.queue.len() {
+        let l = g.queue[g.head]
+        g.head += 1
+        if g.listeners[l].active { return l }
+        g.listeners[l].queued = false
+    }
+    g.queue.clear()
+    g.head = 0
+    g.flushing = false
+    NOBODY
+}
+
+/// Starts the next queued listener: who, what to call, and who was running before.
+@inline
+pub fn Graph.first(mut g: Graph) -> (u64, Fun, u64) {
+    let l = g.next()
+    if l == NOBODY { return (l, Fun { a: 0, b: 0 }, l) }
+    (l, g.listeners[l].fun, g.begin(l))
+}
+
+pub fn Graph.stop(mut g: Graph, l: u64) {
+    g.listeners[l].active = false
+    g.listeners[l].cursor = 0
+    untrack_rest(mut g, l)
+}
+
+/// What a write needs to know.
+@derive(Copy)
+pub enum Wrote { Same, Quiet, Run, Compare { old: Var } }
+
+/// Store a plain value, unless it is the same. Anything else is for the caller to compare.
+@inline
+pub fn Graph.write_plain(mut g: Graph, state: u64, value: Var) -> Wrote {
+    let old = g.states[state].value
+    if !old.is_plain() || !value.is_plain() { return .Compare { old } }
+    if old.kind == value.kind && same_plain(old, value) { return .Same }
+    g.states[state].value = value
+    if g.changed(state) { .Run } else { .Quiet }
+}

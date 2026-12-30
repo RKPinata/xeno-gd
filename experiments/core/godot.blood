@@ -1,0 +1,272 @@
+/// Calls into Godot. All of them go through function pointers that Godot hands out.
+namespace xeno_core
+
+pub extern service Gd {
+    // By what they do.
+    @indirect fn own_var(fp: u64, mut to: Var, from: Var)
+    @indirect fn copy_var(fp: u64, to: u64, from: Var)
+    @indirect fn free_var(fp: u64, mut v: Var)
+    @indirect fn same_content(fp: u64, x: Var, y: Var) -> u8
+    @indirect fn call_var(fp: u64, mut callable: Var, method: u64, args: u64, count: i64, mut result: Var, mut error: CallError)
+    @indirect fn stringify(fp: u64, v: Var, mut to: Word)
+    @indirect fn own_fun(fp: u64, mut to: Fun, args: Word)
+    @indirect fn free_fun(fp: u64, mut f: Fun)
+    @indirect fn call_fun(fp: u64, f: Fun, args: u64, mut result: Var, count: i32)
+    @indirect fn ask_fun(fp: u64, f: Fun, args: u64, mut answer: i64, count: i32)
+    @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
+    @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
+    @indirect fn fun_to_var(fp: u64, mut to: Var, from: Fun)
+    @indirect fn object_to_var(fp: u64, to: u64, object: Word)
+    @indirect fn object_to_own(fp: u64, mut to: Var, object: Word)
+    @indirect fn make_object(fp: u64, name: u64) -> u64
+    @indirect fn set_instance(fp: u64, object: u64, name: u64, instance: u64)
+    @indirect fn class_name(fp: u64, object: u64, lib: u64, mut to: Word) -> u8
+    @indirect fn free_word(fp: u64, mut w: Word)
+    @indirect fn add_text(fp: u64, to: u64, text: Word)
+    @indirect fn add_cstr(fp: u64, to: u64, text: std.ffi.CStr)
+    @indirect fn print(fp: u64, what: std.ffi.CStr, function: std.ffi.CStr, file: std.ffi.CStr, line: i32, notify: u8)
+    // By shape, for looking things up and registering classes.
+    @indirect fn find(fp: u64, name: std.ffi.CStr) -> u64
+    @indirect fn new_name(fp: u64, to: u64, text: std.ffi.CStr, is_static: u8)
+    @indirect fn new_text(fp: u64, to: u64, text: std.ffi.CStr)
+    @indirect fn tool(fp: u64, kind: u32) -> u64
+    @indirect fn constructor(fp: u64, kind: u32, index: i32) -> u64
+    @indirect fn method(fp: u64, kind: u32, name: u64, hash: i64) -> u64
+    @indirect fn alloc(fp: u64, bytes: u64) -> u64
+    @indirect fn free(fp: u64, block: u64)
+    @indirect fn three(fp: u64, a: u64, b: u64, c: u64)
+    @indirect fn four(fp: u64, a: u64, b: u64, c: u64, d: u64)
+    @indirect fn five(fp: u64, a: u64, b: u64, c: u64, d: u64, e: u64)
+    @indirect fn constant(fp: u64, lib: u64, class: u64, group: u64, name: u64, value: i64, is_bitfield: u8)
+    @indirect fn two(fp: u64, a: u64, b: u64)
+}
+
+/// A pointer-sized thing that Godot wants a pointer to: an object, a String or a StringName.
+@repr(C) @derive(Copy)
+pub struct Word { w: u64 }
+
+@repr(C) @derive(Copy)
+pub struct CallError { error: u32, argument: i32, expected: i32 }
+
+/// Godot's functions and the names we use, looked up once. Lives in Godot's memory, so that it can
+/// be read without borrowing the graph. Its address is the `userdata` of every callback.
+@repr(C) @derive(Copy)
+pub struct Api {
+    /// The `std.hot` box that holds the graph.
+    home: u64,
+    find: u64,
+    lib: u64,
+    copy_var: u64,
+    free_var: u64,
+    same_content: u64,
+    call_var: u64,
+    stringify: u64,
+    own_fun: u64,
+    free_fun: u64,
+    call_fun: u64,
+    fun_is_valid: u64,
+    fun_arguments: u64,
+    var_to_fun: u64,
+    fun_to_var: u64,
+    object_to_var: u64,
+    ref_set: u64,
+    make_object: u64,
+    set_instance: u64,
+    class_name: u64,
+    free_name: u64,
+    free_text: u64,
+    add_text: u64,
+    add_cstr: u64,
+    print_error: u64,
+    print_warning: u64,
+    alloc: u64,
+    free: u64,
+    // StringNames
+    n_call: u64,
+    n_function_state: u64,
+    n_ref_counted: u64,
+    n_node: u64,
+    n_state: u64,
+    n_derived: u64,
+    n_derived_node: u64,
+    n_listener: u64,
+    n_scope: u64,
+    n_core: u64,
+}
+
+pub const T_OBJECT: u32 = 24
+pub const T_CALLABLE: u32 = 25
+pub const T_DICTIONARY: u32 = 27  // then arrays, up to the last type
+
+@inline
+pub fn api(at: u64) -> Api needs { std.Unsafe } { std.ffi.Ptr.from_raw<Api>(at).read() }
+
+@inline
+pub fn put(at: u64, value: u64) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(at).write(value) }
+@inline
+pub fn put32(at: u64, value: u32) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u32>(at).write(value) }
+@inline
+pub fn put8(at: u64, value: u8) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u8>(at).write(value) }
+@inline
+pub fn put_var(at: u64, value: Var) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<Var>(at).write(value) }
+@inline
+pub fn word(at: u64) -> u64 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u64>(at).read() }
+@inline
+pub fn var_at(at: u64) -> Var needs { std.Unsafe } { std.ffi.Ptr.from_raw<Var>(at).read() }
+
+// ---- values. None of these run user code, so the graph can stay in our hands.
+
+/// A copy that we own. Plain values are only bits.
+@inline
+pub fn own(at: u64, v: Var) -> Var needs { std.Unsafe, Gd } {
+    if v.is_plain() { return v }
+    let copy = NIL
+    Gd.own_var(api(at).copy_var, mut copy, v)
+    copy
+}
+
+/// GDScript's `is_same()`.
+@inline
+pub fn same(at: u64, x: Var, y: Var) -> bool needs { std.Unsafe, Gd } {
+    if x.kind != y.kind { return false }
+    match x.kind {
+        0 => true,
+        1 => x.a & 1 == y.a & 1,
+        2 => x.a == y.a,
+        3 => {
+            let (p, q) = (std.f64.from_bits(x.a), std.f64.from_bits(y.a))
+            p == q || (p != p && q != q)
+        },
+        // Objects, dictionaries and arrays: their first word says which one it is.
+        _ => if x.kind == T_OBJECT || x.kind >= T_DICTIONARY { x.a == y.a } else { Gd.same_content(api(at).same_content, x, y) != 0 },
+    }
+}
+
+/// `to` is a Variant that holds null, so its bits can be written over.
+@inline
+pub fn give(at: u64, to: u64, v: Var) needs { std.Unsafe, Gd } {
+    if v.is_plain() { put_var(to, v) } else { Gd.copy_var(api(at).copy_var, to, v) }
+}
+
+@inline
+pub fn is_valid(at: u64, f: Fun) -> bool needs { std.Unsafe, Gd } {
+    if f.is_empty() { return false }
+    let answer = 0i64
+    Gd.ask_fun(api(at).fun_is_valid, f, 0, mut answer, 0)
+    answer & 1 == 1
+}
+
+pub fn argument_count(at: u64, f: Fun) -> i64 needs { std.Unsafe, Gd } {
+    let answer = 0i64
+    Gd.ask_fun(api(at).fun_arguments, f, 0, mut answer, 0)
+    answer
+}
+
+// ---- running user code
+
+/// Hands the graph back, so that user code can use it.
+@inline
+pub fn Graph.hand_back(mut g: Graph) {
+    let home = g.home
+    std.hot.box_put<Graph>(home, std.mem.replace<Graph>(mut g, Graph.hollow()))
+}
+
+/// Calls user code, with the graph handed back while it runs. If the callback cannot be called
+/// at all, that is reported and counts as returning null. `fits` skips the checks.
+pub fn Graph.call(mut g: Graph, f: Fun, args: [Var], fits: bool) -> Var needs { std.Unsafe, Gd } {
+    let (home, at) = (g.home, g.api)
+    let count = args.len()
+    let block = 0u64
+    if count > 0 {
+        // Two pointers, then two values.
+        block = g.bins[0].scratch.pop() ?? 0
+        if block == 0 { block = Gd.alloc(api(at).alloc, 64) }
+        for i in 0..count {
+            put(block + i * 8, block + 16 + i * 24)
+            put_var(block + 16 + i * 24, args[i])
+        }
+    }
+    g.calls += 1
+    g.hand_back()
+    let result = NIL
+    if fits {
+        Gd.call_fun(api(at).call_fun, f, block, mut result, count.to_i32())
+    } else {
+        call_checked(at, f, block, count, mut result)
+    }
+    if result.kind == T_OBJECT { refuse_await(at, mut result) }
+    g = std.hot.box_take<Graph>(home)
+    g.calls -= 1
+    if block != 0 { g.bins[0].scratch.push(block) }
+    result
+}
+
+@inline(never)
+priv fn call_checked(at: u64, f: Fun, block: u64, count: u64, mut result: Var) needs { std.Unsafe, Gd } {
+    let callable = NIL
+    Gd.fun_to_var(api(at).fun_to_var, mut callable, f)
+    let error = CallError { error: 0, argument: 0, expected: 0 }
+    Gd.call_var(api(at).call_var, mut callable, api(at).n_call, block, count.to_i64(), mut result, mut error)
+    Gd.free_var(api(at).free_var, mut callable)
+    match error.error {
+        0 => (),
+        2 => fail_call(at, c"Cannot call this callback: it does not accept the type of an argument."),
+        3 => fail_call(at, c"Cannot call this callback: it takes fewer arguments than it is given."),
+        4 => fail_call(at, c"Cannot call this callback: it takes more arguments than it is given."),
+        _ => fail_call(at, c"Cannot call this callback: it is null, or its object was freed."),
+    }
+}
+
+pub fn fail_call(at: u64, what: std.ffi.CStr) needs { std.Unsafe, Gd } {
+    Gd.print(api(at).print_error, what, c"call", c"xeno", 0, 0)
+}
+
+/// Like GDScript does for a call without `await`.
+@inline(never)
+priv fn refuse_await(at: u64, mut result: Var) needs { std.Unsafe, Gd } {
+    if result.b == 0 { return }
+    let name = Word { w: 0 }
+    if Gd.class_name(api(at).class_name, result.b, api(at).lib, mut name) == 0 { return }
+    let awaits = name.w == word(api(at).n_function_state)
+    Gd.free_word(api(at).free_name, mut name)
+    if awaits {
+        fail_call(at, c"Cannot call this callback: it uses await.")
+        Gd.free_var(api(at).free_var, mut result)
+        result = NIL
+    }
+}
+
+/// Every call from Godot ends here. Hands the graph back and lets go of what was thrown away,
+/// which can run destructors that call us again.
+@inline
+pub fn close(move graph: Graph) needs { std.Unsafe, Gd } {
+    if !graph.messy {
+        let home = graph.home
+        std.hot.box_put<Graph>(home, move graph)
+        return
+    }
+    close_messy(move graph)
+}
+
+@inline(never)
+priv fn close_messy(move graph: Graph) needs { std.Unsafe, Gd } {
+    let g = move graph
+    let (home, at) = (g.home, g.api)
+    let idle = g.calls == 0
+    let vars = std.mem.replace<Vec<Var>>(mut g.bins[0].vars, [])
+    let funs: Vec<Fun> = []
+    if idle {
+        funs = std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, [])
+        g.recycle()
+        g.messy = false
+    }
+    std.hot.box_put<Graph>(home, move g)
+    for v in vars {
+        let gone = v
+        Gd.free_var(api(at).free_var, mut gone)
+    }
+    for f in funs {
+        let gone = f
+        Gd.free_fun(api(at).free_fun, mut gone)
+    }
+}

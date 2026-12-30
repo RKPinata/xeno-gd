@@ -68,7 +68,7 @@ struct NativeState { #[var(get = get_value, set = set_value)] value: Variant, id
 impl NativeState {
     #[func] fn get_value(&self) -> Variant { RT.with_borrow_mut(|rt| rt.track(self.id)); self.value.clone() }
     #[func] fn set_value(&mut self, value: Variant) {
-        if self.value == value && self.value.get_type() == value.get_type() { return }
+        if godot::global::is_same(&self.value, &value) { return }
         self.value = value;
         let id = self.id;
         let now = RT.with_borrow_mut(|rt| {
