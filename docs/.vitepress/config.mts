@@ -28,7 +28,9 @@ export default defineConfig({
     theme: xenoCode,
   },
   themeConfig: {
-    logo: { light: '/mark.svg', dark: '/mark-dark.svg', alt: '' },
+    // The logo spells the name, so there is no title beside it.
+    logo: { light: '/wordmark.svg', dark: '/wordmark-dark.svg', alt: 'xeno' },
+    siteTitle: false,
     nav: [
       { text: 'Guide', link: '/guide/introduction', activeMatch: '^/guide/' },
       { text: 'API', link: '/reference/api', activeMatch: '^/reference/' },
