@@ -23,6 +23,7 @@ pub extern service Gd {
     @indirect fn tell_object(fp: u64, method: u64, object: u64, args: u64, result: u64)
     @indirect fn ask_object(fp: u64, method: u64, object: u64, args: u64, mut answer: u8)
     @indirect fn instance_id(fp: u64, object: u64) -> u64
+    @indirect fn object_with(fp: u64, id: u64) -> u64
     @indirect fn free_word(fp: u64, mut w: Word)
     @indirect fn add_text(fp: u64, to: u64, text: Word)
     @indirect fn add_cstr(fp: u64, to: u64, text: std.ffi.CStr)
@@ -82,6 +83,7 @@ pub struct Api {
     make_object: u64,
     set_instance: u64,
     instance_id: u64,
+    object_with: u64,
     ask_object: u64,
     is_class: u64,
     /// The arguments that make `is_class` ask for a GDScriptFunctionState, which is what a call that awaits returns.
@@ -162,6 +164,14 @@ pub fn same(at: u64, x: Var, y: Var) -> bool needs { std.Unsafe, Gd } {
         // Objects, dictionaries and arrays: their first word says which one it is.
         _ => if x.kind == T_OBJECT || x.kind >= T_DICTIONARY { x.a == y.a } else { Gd.same_content(api(at).same_content, x, y) != 0 },
     }
+}
+
+/// After the call with pointers, Godot asks an object that we return for its id, even if it was
+/// freed. So that has to become null. RefCounted objects, which have this bit in their id, are alive.
+@inline
+pub fn hide_freed(at: u64, to: u64) needs { std.Unsafe, Gd } {
+    let v = var_at(to)
+    if v.kind == T_OBJECT && v.a >> 63 == 0 && Gd.object_with(api(at).object_with, v.a) == 0 { put_var(to, NIL) }
 }
 
 /// `to` is a Variant that holds null, so its bits can be written over.
@@ -384,6 +394,15 @@ pub fn Graph.free_fun(mut g: Graph, f: Fun) needs { std.Unsafe, Gd } {
     Gd.free_fun(api(at).free_fun, mut gone)
     g = take_back(at)
     g.calls -= 1
+}
+
+/// Does so for the callbacks of nodes that are gone.
+@inline
+pub fn Graph.free_getters(mut g: Graph) needs { std.Unsafe, Gd } {
+    while g.bins[0].funs.len() > 0 {
+        let f = g.bins[0].funs.pop() ?? NO_FUN
+        g.free_fun(f)
+    }
 }
 
 /// Every call from Godot ends here. Hands the graph back and lets go of what was thrown away,

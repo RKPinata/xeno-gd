@@ -66,6 +66,7 @@ pub fn Graph.release_derived(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.pin(n)
     g.detach_unused(n)
     g.unpin(n)
+    g.free_getters()
 }
 
 priv fn Graph.detach_unused(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
@@ -249,6 +250,14 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
             sub = dep
             g.pin(sub)
             depth += 1
+            if depth > g.nodes.len() {
+                for _ in 0..depth {
+                    let on_the_way = g.stack.pop() ?? 0
+                    g.unpin(g.links[on_the_way].dep)
+                }
+                report_circle(mut g)
+                return true
+            }
             continue
         }
 
@@ -286,6 +295,13 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
         if !descend { return dirty && g.nodes[sub].flags != 0 }
     }
     false
+}
+
+/// A way through more nodes than there are goes in a circle. Running the getters gets out of it: one
+/// that is running already gives its previous value.
+@inline(never)
+priv fn report_circle(mut g: Graph) needs { std.Unsafe, Gd } {
+    g.report(api(g.api).print_error, c"push_error", c"Derived values read each other in a circle. One of them gets the previous value of another.")
 }
 
 // ---- running what is queued
@@ -382,6 +398,7 @@ pub fn Graph.unlink(mut g: Graph, l: u64, sub: u64) -> u64 needs { std.Unsafe, G
     if g.cut(l, sub) { g.unwatched(dep) }
     g.let_go(dep)
     g.let_go(sub)
+    g.free_getters()
     next_dep
 }
 

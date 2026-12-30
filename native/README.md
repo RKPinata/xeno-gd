@@ -20,6 +20,16 @@ native/build.sh native/build                       # makes native/build/addons/x
 GODOT=/path/to/godot native/test.sh native/build   # runs xeno's own tests on it
 ```
 
+To check more than the tests do:
+
+```sh
+GODOT=/path/to/godot native/fuzz/projects.sh native/build /tmp/xeno     # three projects to compare
+export GODOT_PATH=/path/to/godot                                       # and Node 22.18 or later
+python3 native/fuzz/compare.py /tmp/xeno/native /tmp/xeno/gdscript     # random programs
+python3 native/fuzz/more.py /tmp/xeno/native /tmp/xeno/prompt          # and with owners, errors and made values
+GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse, threads, long chains
+```
+
 | File | What it holds |
 | --- | --- |
 | `graph.blood` | The graph, and the parts of the algorithm that never run a script |
@@ -29,6 +39,8 @@ GODOT=/path/to/godot native/test.sh native/build   # runs xeno's own tests on it
 | `classes.blood` | The classes that scripts see |
 | `help.blood` | Their built-in help |
 | `addon/` | The GDScript on top: `X`, and which node owns which listener |
+| `fuzz/` | Runs random programs on both versions and compares everything that happens |
+| `checks/` | Tries to break it |
 | `examples/` | A tour of the API, and the example game's graph view for this version |
 
 **How it stays safe:**

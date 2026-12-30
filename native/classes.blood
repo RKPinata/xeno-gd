@@ -40,7 +40,7 @@ priv fn Graph.id(g: Graph, n: u64) -> u64 { if n == 0 { 0 } else { (g.nodes[n].g
 /// 0 if the node is gone.
 pub fn Graph.find(g: Graph, id: u64) -> u64 {
     let n = id & SLOT
-    if n == 0 || n >= g.nodes.len() || g.nodes[n].gen.to_u64() != id >> 32 { return 0 }
+    if n == 0 || n >= g.nodes.len() || g.nodes[n].gen.to_u64() != id >> 32 || g.nodes[n].dead { return 0 }
     n
 }
 
@@ -115,7 +115,10 @@ pub fn get_state(at: u64, me: u64, args: u64, count: i64, result: u64, error: u6
 }
 @export("xeno_get_state_ptr")
 pub fn get_state_ptr(at: u64, me: u64, args: u64, result: u64) {
-    provide { std.Unsafe } { provide { Gd } { read_state_to(at, me, result) } }
+    provide { std.Unsafe } { provide { Gd } {
+        read_state_to(at, me, result)
+        hide_freed(at, result)
+    } }
 }
 @inline
 priv fn read_state_to(at: u64, me: u64, to: u64) needs { std.Unsafe, Gd } {
@@ -146,7 +149,10 @@ pub fn get_derived(at: u64, me: u64, args: u64, count: i64, result: u64, error: 
 }
 @export("xeno_get_derived_ptr")
 pub fn get_derived_ptr(at: u64, me: u64, args: u64, result: u64) {
-    provide { std.Unsafe } { provide { Gd } { read_derived_to(at, me, result) } }
+    provide { std.Unsafe } { provide { Gd } {
+        read_derived_to(at, me, result)
+        hide_freed(at, result)
+    } }
 }
 @inline
 priv fn read_derived_to(at: u64, me: u64, to: u64) needs { std.Unsafe, Gd } {
@@ -282,6 +288,7 @@ pub fn run_ptr(info: u64, me: u64, args: u64, result: u64) {
         let .Some(g) = open(at) else { return }
         put_var(result, with_callback(mut g, .Run, me, fun, args))
         close(move g)
+        hide_freed(at, result)
     } }
 }
 
@@ -781,6 +788,7 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             make_object: Gd.find(find, c"classdb_construct_object2"),
             set_instance: Gd.find(find, c"object_set_instance"),
             instance_id: Gd.find(find, c"object_get_instance_id"),
+            object_with: Gd.find(find, c"object_get_instance_from_id"),
             ask_object: Gd.find(find, c"object_method_bind_ptrcall"),
             is_class: Gd.bound(Gd.find(find, c"classdb_get_method_bind"), name(find, c"Object"), name(find, c"is_class"), 3927539163),
             function_state_args,

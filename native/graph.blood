@@ -133,6 +133,8 @@ pub struct Turn {
     run_depth: u64,
     messy: bool,
     letting_go: bool,
+    depth: u64,
+    deeper: Vec<u64>,
     vars: Vec<Var>,
     funs: Vec<Fun>,
 }
@@ -174,7 +176,7 @@ priv fn blank_node() -> Node {
 priv const NO_LINK: Link = Link { version: REMOVED, dep: 0, sub: 0, prev_sub: 0, next_sub: 0, prev_dep: 0, next_dep: 0 }
 
 priv fn blank_turn(thread: u64) -> Turn {
-    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, vars: [], funs: [] }
+    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], vars: [], funs: [] }
 }
 
 /// The thread that makes it is the main thread.
@@ -211,7 +213,8 @@ pub fn Graph.hollow() -> Graph {
 pub fn Graph.change_thread(mut g: Graph, thread: u64) {
     let old = Turn {
         thread: g.thread, head: g.head, active: g.active, batch: g.batch, run_depth: g.run_depth, messy: g.messy,
-        letting_go: g.bins[0].letting_go,
+        letting_go: g.bins[0].letting_go, depth: g.bins[0].depth,
+        deeper: std.mem.replace<Vec<u64>>(mut g.bins[0].deeper, []),
         stack: std.mem.replace<Vec<u64>>(mut g.stack, []),
         queue: std.mem.replace<Vec<u64>>(mut g.queue, []),
         vars: std.mem.replace<Vec<Var>>(mut g.bins[0].vars, []),
@@ -220,11 +223,10 @@ pub fn Graph.change_thread(mut g: Graph, thread: u64) {
     let main = g.bins[0].away[0].thread
     if !g.guest {
         g.bins[0].away[0] = move old
-    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.stack.len() + old.queue.len() + old.vars.len() > 0 {
+    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
         g.bins[0].away.push(move old)
     } else {
-        // The thread may never come back. The main one clears up.
-        for f in old.funs { g.bins[0].away[0].funs.push(f) }
+        // The thread may never come back. The main one makes the slots available.
         if old.messy { g.bins[0].away[0].messy = true }
     }
     let next = blank_turn(thread)
@@ -238,7 +240,7 @@ pub fn Graph.change_thread(mut g: Graph, thread: u64) {
             }
         }
     }
-    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, vars, funs, .. } = move next
+    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, vars, funs, .. } = move next
     g.thread = thread
     g.guest = thread != main
     g.stack = move stack
@@ -249,6 +251,8 @@ pub fn Graph.change_thread(mut g: Graph, thread: u64) {
     g.run_depth = run_depth
     g.messy = messy
     g.bins[0].letting_go = letting_go
+    g.bins[0].depth = depth
+    g.bins[0].deeper = move deeper
     g.bins[0].vars = move vars
     g.bins[0].funs = move funs
 }
