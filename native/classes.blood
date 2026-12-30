@@ -35,21 +35,21 @@ priv extern service Ours {
 const SLOT: u64 = 0xffff_ffff
 
 /// What scripts know a node by: its slot, and how often that was reused.
-priv fn Graph.id(g: Graph, n: u64) -> u64 { if n == 0 { 0 } else { (g.nodes[n].gen.to_u64() << 32) | n } }
+priv fn Graph.id(g: Graph, n: u64) -> u64 { if n == 0 { 0 } else { (g.it.nodes[n].gen.to_u64() << 32) | n } }
 
 /// 0 if the node is gone.
 pub fn Graph.find(g: Graph, id: u64) -> u64 {
     let n = id & SLOT
-    if n == 0 || n >= g.nodes.len() || g.nodes[n].gen.to_u64() != id >> 32 || g.nodes[n].dead { return 0 }
+    if n == 0 || n >= g.it.nodes.len() || g.it.nodes[n].gen.to_u64() != id >> 32 || g.it.nodes[n].dead { return 0 }
     n
 }
 
 /// The instance pointer of a node's object: 16 bytes with the address of the Api and the id.
 /// Every slot has its own, which is as good as freed when the object is.
 priv fn Graph.cell_of(mut g: Graph, n: u64) -> u64 needs { std.Unsafe, Gd } {
-    while g.bins[0].cells.len() <= n >> 6 { g.bins[0].cells.push(Gd.alloc(api(g.api).alloc, 1024)) }
-    let cell = g.bins[0].cells[n >> 6] + (n & 63) * 16
-    put(cell, g.api)
+    while g.it.bins[0].cells.len() <= n >> 6 { g.it.bins[0].cells.push(Gd.alloc(api(g.it.api).alloc, 1024)) }
+    let cell = g.it.bins[0].cells[n >> 6] + (n & 63) * 16
+    put(cell, g.it.api)
     put(cell + 8, g.id(n))
     cell
 }
@@ -66,39 +66,39 @@ priv fn new_object(at: u64, class: u64, cell: u64) -> Word needs { std.Unsafe, G
 /// A Variant that holds the object of `n`, which is made if there is none. It is ours to free or give away.
 pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     if n == 0 { return NIL }
-    let at = g.api
+    let at = g.it.api
     let held = NIL
-    if g.nodes[n].kind == .Derived {
-        if g.nodes[n].other.kind == 0 {
+    if g.it.nodes[n].kind == .Derived {
+        if g.it.nodes[n].other.kind == 0 {
             // Can outlive the node, so it has a cell of its own.
             let cell = Gd.alloc(api(at).alloc, 16)
             put(cell, at)
             put(cell + 8, g.id(n))
             Gd.object_to_own(api(at).object_to_var, mut held, new_object(at, api(at).n_derived_node, cell))
-            g.nodes[n].other = held
+            g.it.nodes[n].other = held
         }
-        return own(at, g.nodes[n].other)
+        return own(at, g.it.nodes[n].other)
     }
-    if g.nodes[n].obj == 0 {
-        let class = match g.nodes[n].kind {
+    if g.it.nodes[n].obj == 0 {
+        let class = match g.it.nodes[n].kind {
             .State => api(at).n_state,
             .Listener => api(at).n_listener,
             .Scope => api(at).n_scope,
             _ => api(at).n_node,
         }
-        g.nodes[n].obj = new_object(at, class, g.cell_of(n)).w
+        g.it.nodes[n].obj = new_object(at, class, g.cell_of(n)).w
     }
-    Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.nodes[n].obj })
+    Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.it.nodes[n].obj })
     // Godot refuses while the object is being freed.
     if held.b == 0 { NIL } else { held }
 }
 
-/// Takes the graph, or says that there is none.
-@inline
-priv fn open(at: u64) -> Option<Graph> needs { std.Unsafe, Gd } {
-    let g = take(at)
-    if g is .None { closed(at) }
-    g
+/// The right to take the graph, for `Graph.wake`. Without one, says why.
+@inline(always)
+priv fn open(at: u64) -> Option<std.hot.BoxTicket<Kept>> needs { std.Unsafe, Gd } {
+    let ticket = claim(at)
+    if ticket is .None { closed(at) }
+    ticket
 }
 
 @inline(never)
@@ -122,7 +122,8 @@ pub fn get_state_ptr(at: u64, me: u64, args: u64, result: u64) {
 }
 @inline
 priv fn read_state_to(at: u64, me: u64, to: u64) needs { std.Unsafe, Gd } {
-    let .Some(g) = open(at) else { return }
+    let .Some(ticket) = open(at) else { return }
+    let g = Graph.wake(at, move ticket)
     let v = g.read_state(node_at(me))
     give(at, to, v)
     close(move g)
@@ -138,7 +139,8 @@ pub fn set_state_ptr(at: u64, me: u64, args: u64, result: u64) {
 }
 @inline
 priv fn write_state_from(at: u64, me: u64, from: u64) needs { std.Unsafe, Gd } {
-    let .Some(g) = open(at) else { return }
+    let .Some(ticket) = open(at) else { return }
+    let g = Graph.wake(at, move ticket)
     g.write_state(node_at(me), var_at(from))
     close(move g)
 }
@@ -156,7 +158,8 @@ pub fn get_derived_ptr(at: u64, me: u64, args: u64, result: u64) {
 }
 @inline
 priv fn read_derived_to(at: u64, me: u64, to: u64) needs { std.Unsafe, Gd } {
-    let .Some(g) = open(at) else { return }
+    let .Some(ticket) = open(at) else { return }
+    let g = Graph.wake(at, move ticket)
     let v = g.read_derived(node_at(me))
     give(at, to, v)
     close(move g)
@@ -178,15 +181,15 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
     State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
-    GetActive, SetActive, MarkChanged, Usage,
+    GetActive, ActiveId, SetActive, MarkChanged, OnChange, Usage,
     LinkNode, LinkNext, LinkVersion,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 33] = [
+priv const OPS: [Op; 35] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
     .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
-    .GetActive, .SetActive, .MarkChanged, .Usage,
+    .GetActive, .ActiveId, .SetActive, .MarkChanged, .OnChange, .Usage,
     .LinkNode, .LinkNext, .LinkVersion,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
@@ -206,7 +209,7 @@ priv fn arguments_of(op: Op) -> i64 {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
         .Usage | .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
         .Sync | .Unlink | .Propagate | .CheckDirty => 2,
-        .Link => 3,
+        .Link | .OnChange => 3,
         _ => 0,
     }
 }
@@ -238,7 +241,7 @@ priv fn int_arg(args: u64, i: u64) -> u64 needs { std.Unsafe } {
 /// The link in the first argument. 0, which is a link too, if there is none with that number.
 priv fn Graph.link_arg(g: Graph, args: u64) -> u64 needs { std.Unsafe } {
     let l = int_arg(args, 0)
-    if l < g.links.len() { l } else { 0 }
+    if l < g.it.links.len() { l } else { 0 }
 }
 
 /// `info` is the address of the Api and the number of the operation. `me` is 0 for static functions.
@@ -252,14 +255,26 @@ pub fn method(info: u64, me: u64, args: u64, count: i64, result: u64, error: u64
             .Run | .Derived | .Sync | .Batch | .Untracked | .MarkChanged => {
                 let (ok, fun) = fun_arg(at, args, 0, error)
                 if !ok { return }
-                let .Some(g) = open(at) else { return }
+                let .Some(ticket) = open(at) else { return }
+                let g = Graph.wake(at, move ticket)
                 // What user code gave us goes straight to the caller.
                 put_var(result, with_callback(mut g, op, me, fun, args))
                 close(move g)
             },
+            .OnChange => {
+                let (ok, fun) = fun_arg(at, args, 0, error)
+                if !ok { return }
+                // Asks Godot, so before we take the graph.
+                let source = id_arg(at, args, 2)
+                let .Some(ticket) = open(at) else { return }
+                let g = Graph.wake(at, move ticket)
+                put_var(result, on_change(mut g, fun, g.find(source), args))
+                close(move g)
+            },
             .Link | .Unlink | .Propagate | .CheckDirty | .ShallowPropagate => put_var(result, system_method(at, op, me, args)),
             _ => {
-                let .Some(g) = open(at) else { return }
+                let .Some(ticket) = open(at) else { return }
+                let g = Graph.wake(at, move ticket)
                 put_var(result, plain_method(mut g, op, me, args))
                 close(move g)
             },
@@ -272,7 +287,8 @@ pub fn method(info: u64, me: u64, args: u64, count: i64, result: u64, error: u64
 @export("xeno_setter_ptr")
 pub fn setter_ptr(info: u64, me: u64, args: u64, result: u64) {
     provide { std.Unsafe } { provide { Gd } {
-        let .Some(g) = open(word(info)) else { return }
+        let .Some(ticket) = open(word(info)) else { return }
+        let g = Graph.wake(word(info), move ticket)
         let _ = plain_method(mut g, OPS[word(info + 8)], me, args)
         close(move g)
     } }
@@ -285,7 +301,8 @@ pub fn run_ptr(info: u64, me: u64, args: u64, result: u64) {
         let at = word(info)
         let fun = NO_FUN
         Gd.own_fun(api(at).own_fun, mut fun, Word { w: word(args) })
-        let .Some(g) = open(at) else { return }
+        let .Some(ticket) = open(at) else { return }
+        let g = Graph.wake(at, move ticket)
         put_var(result, with_callback(mut g, .Run, me, fun, args))
         close(move g)
         hide_freed(at, result)
@@ -294,23 +311,21 @@ pub fn run_ptr(info: u64, me: u64, args: u64, result: u64) {
 
 /// Returns a Variant for the caller to keep.
 priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var needs { std.Unsafe, Gd } {
-    let at = g.api
+    let at = g.it.api
     match op {
         .Derived => {
             let n = g.add_node(.Derived, 0)
             let count = if is_valid(at, fun) { argument_count(at, fun) } else { -1 }
-            g.nodes[n].fun = fun
-            g.nodes[n].previous = count > 0
-            g.nodes[n].fits = count == 0 || count == 1
-            g.nodes[n].obj = new_object(at, api(at).n_derived, g.cell_of(n)).w
+            g.it.nodes[n].fun = fun
+            g.it.nodes[n].wants = if count > 0 { 1 } else { 0 }
+            g.it.nodes[n].obj = new_object(at, api(at).n_derived, g.cell_of(n)).w
             let held = NIL
-            Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.nodes[n].obj })
+            Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.it.nodes[n].obj })
             return held
         },
         .Sync => {
             let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
-            g.nodes[n].fun = fun
-            g.nodes[n].fits = is_valid(at, fun) && argument_count(at, fun) == 0
+            g.it.nodes[n].fun = fun
             // Held from the start: the callback can ask for it and let go of it again.
             let held = g.object_of(n)
             g.adopt(n, g.find(int_arg(args, 1)))
@@ -323,15 +338,15 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
     match op {
         .Run => {
             let n = node_at(me)
-            if g.nodes[n].active {
+            if g.it.nodes[n].active {
                 result = g.run_in_scope(n, fun)
             } else {
                 g.report(api(at).print_warning, c"push_warning", c"Cannot run in a stopped scope.")
             }
         },
         .Batch => {
-            g.batch += 1
-            result = g.call(fun, [], false)
+            g.it.batch += 1
+            result = g.call(fun, [])
             g.end_batch()
         },
         .Untracked => { result = g.untracked(fun) },
@@ -342,23 +357,40 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
     result
 }
 
+/// `source` is a state or a derived value: x.gd checks that.
+priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
+    let at = g.it.api
+    let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
+    let works = source != 0 && is_valid(at, fun)
+    let count = if works { argument_count(at, fun) } else { 0 }
+    g.it.nodes[n].fun = fun
+    // Below 0 for a vararg callable with bound arguments, such as `some_signal.emit.bind(1)`.
+    g.it.nodes[n].wants = if count >= 2 { 2 } else if count == 1 { 1 } else { 0 }
+    g.it.nodes[n].source = source.to_u32()
+    g.it.nodes[n].other = own(at, var_at(word(args + 16)))
+    let held = g.object_of(n)
+    g.adopt(n, g.find(int_arg(args, 1)))
+    if works { g.execute(n) } else { g.stop_listener(n) }
+    held
+}
+
 priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
-    let at = g.api
+    let at = g.it.api
     // Methods of a node. The object of a derived value's node can outlive it.
     let n = if me == 0 { 0 } else { g.find(word(me + 8)) }
     match op {
-        .Flags => int(g.nodes[n].flags.to_u64()),
+        .Flags => int(g.it.nodes[n].flags.to_u64()),
         .SetFlags => {
-            if n != 0 { g.nodes[n].flags = (int_arg(args, 0) & 127).to_u32() }
+            if n != 0 { g.it.nodes[n].flags = (int_arg(args, 0) & 127).to_u32() }
             NIL
         },
-        .Deps => link_or_null(g.nodes[n].deps),
-        .Subs => link_or_null(g.nodes[n].subs),
+        .Deps => link_or_null(g.it.nodes[n].deps),
+        .Subs => link_or_null(g.it.nodes[n].subs),
         .Id => int(g.id(n)),
-        .Pending => own(at, g.nodes[n].value),
-        .Active => truth(g.nodes[n].active),
+        .Pending => own(at, g.it.nodes[n].value),
+        .Active => truth(g.it.nodes[n].active),
         .Stop => {
-            if g.nodes[n].kind == .Listener { g.stop_listener(n) } else { g.stop_scope(n) }
+            if g.it.nodes[n].kind == .Listener { g.stop_listener(n) } else { g.stop_scope(n) }
             NIL
         },
         .Node => g.object_of(n),
@@ -368,7 +400,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .State => {
             let made = g.add_node(.State, MUTABLE)
-            g.nodes[made].value = own(at, var_at(word(args)))
+            g.it.nodes[made].value = own(at, var_at(word(args)))
             g.object_of(made)
         },
         .Scope => {
@@ -378,25 +410,26 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
             held
         },
         .StartBatch => {
-            g.batch += 1
+            g.it.batch += 1
             NIL
         },
         .EndBatch => {
             g.end_batch()
             NIL
         },
-        .BatchDepth => int(g.batch.to_u64()),
-        .RunDepth => int(g.run_depth),
+        .BatchDepth => int(g.it.batch.to_u64()),
+        .RunDepth => int(g.it.run_depth),
         .Usage => int(g.usage(int_arg(args, 0))),
-        .LinkNode => int(g.id(g.links[g.link_arg(args)].dep)),
-        .LinkNext => link_or_null(g.links[g.link_arg(args)].next_dep),
-        .LinkVersion => int(g.links[g.link_arg(args)].version),
-        .GetActive => g.object_of(g.active),
+        .LinkNode => int(g.id(g.it.links[g.link_arg(args)].dep)),
+        .LinkNext => link_or_null(g.it.links[g.link_arg(args)].next_dep),
+        .LinkVersion => int(g.it.links[g.link_arg(args)].version),
+        .GetActive => g.object_of(g.it.active),
+        .ActiveId => int(g.id(g.it.active)),
         .SetActive => {
             let next = g.find(int_arg(args, 0))
             // Would link our nodes to those of a system.
-            if g.nodes[next].kind == .Made { next = 0 }
-            let before = g.object_of(g.active)
+            if g.it.nodes[next].kind == .Made { next = 0 }
+            let before = g.object_of(g.it.active)
             let was = g.enter(next)
             if was != 0 { g.unpin(was) }
             before
@@ -411,10 +444,11 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
 @export("xeno_new_node")
 pub fn new_node(at: u64, notify: u8) -> u64 {
     provide { std.Unsafe } { provide { Gd } {
-        let .Some(g) = open(at) else { return 0 }
+        let .Some(ticket) = open(at) else { return 0 }
+        let g = Graph.wake(at, move ticket)
         let n = g.add_node(.Made, 0)
         let made = new_object(at, api(at).n_node, g.cell_of(n)).w
-        g.nodes[n].obj = made
+        g.it.nodes[n].obj = made
         close(move g)
         made
     } }
@@ -435,10 +469,11 @@ pub fn new_system(at: u64, notify: u8) -> u64 {
 @export("xeno_free_object")
 pub fn free_object(at: u64, me: u64) {
     provide { std.Unsafe } { provide { Gd } {
-        let .Some(g) = open(at) else { return }
+        let .Some(ticket) = open(at) else { return }
+        let g = Graph.wake(at, move ticket)
         let n = node_at(me)
-        g.nodes[n].obj = 0
-        if g.nodes[n].kind == .Derived { g.release_derived(n) } else { g.let_go(n) }
+        g.it.nodes[n].obj = 0
+        if g.it.nodes[n].kind == .Derived { g.release_derived(n) } else { g.let_go(n) }
         close(move g)
     } }
 }
@@ -454,25 +489,26 @@ pub fn free_cell(at: u64, me: u64) {
 pub fn state_text(me: u64, valid: u64, to: u64) {
     provide { std.Unsafe } { provide { Gd } {
         let at = word(me)
-        let .Some(g) = open(at) else { return }
+        let .Some(ticket) = open(at) else { return }
+        let g = Graph.wake(at, move ticket)
         let n = node_at(me)
-        let again = g.bins[0].printing.len() == 100
-        for other in g.bins[0].printing { again = again || other == n }
+        let again = g.it.bins[0].printing.len() == 100
+        for other in g.it.bins[0].printing { again = again || other == n }
         if again {
             close(move g)
             Gd.add_cstr(api(at).add_cstr, to, c"<ReactiveState: ...>")
             put8(valid, 1)
             return
         }
-        g.bins[0].printing.push(n)
-        let v = own(at, g.nodes[n].value)
+        g.it.bins[0].printing.push(n)
+        let v = own(at, g.it.nodes[n].value)
         close(move g)
         // Can run a script's _to_string().
         let text = Word { w: 0 }
         Gd.stringify(api(at).stringify, v, mut text)
-        if take(at) is .Some(after) {
-            let g = move after
-            g.bins[0].printing.retain(|other| other != n)
+        if claim(at) is .Some(ticket) {
+            let g = Graph.wake(at, move ticket)
+            g.it.bins[0].printing.retain(|other| other != n)
             close(move g)
         }
         Gd.add_cstr(api(at).add_cstr, to, c"<ReactiveState: ")
@@ -699,8 +735,10 @@ pub fn start(at: u64, level: u32) {
         let _ = add_op(s, core, c"link_next", .LinkNext, F_STATIC)
         let _ = add_op(s, core, c"link_version", .LinkVersion, F_STATIC)
         let _ = add_op(s, core, c"get_active", .GetActive, F_STATIC)
+        let _ = add_op(s, core, c"get_active_id", .ActiveId, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
+        let _ = add_op(s, core, c"on_change", .OnChange, F_STATIC)
         let _ = add_op(s, core, c"get_usage", .Usage, F_STATIC)
 
         let system = a.n_system
@@ -767,9 +805,11 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
         let microseconds = block(find, 8)
         put(microseconds, 100)
         put(delay_args, microseconds)
+        let turn = block(find, 8)
+        put(turn, std.perf.thread_id())
         std.ffi.MutPtr.from_raw<Api>(at).write(Api {
-            home: std.hot.box_new_shared<Graph>(Graph.new(0, at)),
-            failed: block(find, 8),
+            home: std.hot.box_new_shared<Kept>(Kept.new(at)),
+            holder: block(find, 8), turn,
             find, lib,
             copy_var: Gd.find(find, c"variant_new_copy"),
             free_var: Gd.find(find, c"variant_destroy"),
@@ -778,7 +818,6 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             stringify: Gd.find(find, c"variant_stringify"),
             own_fun: Gd.constructor(Gd.find(find, c"variant_get_ptr_constructor"), T_CALLABLE, 1),
             free_fun: Gd.tool(destructor, T_CALLABLE),
-            call_fun: Gd.method(method_of, T_CALLABLE, n_call, 3643564216),
             fun_is_valid: Gd.method(method_of, T_CALLABLE, name(find, c"is_valid"), 3918633141),
             fun_arguments: Gd.method(method_of, T_CALLABLE, name(find, c"get_argument_count"), 3173160232),
             var_to_fun: Gd.tool(from_var, T_CALLABLE),
@@ -819,11 +858,6 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             n_notify: name(find, c"_notify"),
             n_unwatched: name(find, c"_unwatched"),
         })
-        // The graph has to know where it lives.
-        let home = api(at).home
-        let g = std.hot.box_take<Graph>(home)
-        g.home = home
-        std.hot.box_put<Graph>(home, move g)
         put32(out, 2)
         put(out + 8, at)
         put(out + 16, Ours.start().raw())

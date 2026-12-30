@@ -5,6 +5,8 @@ extends RefCounted
 
 # Instance id of an owner node -> the scope that is stopped along with it.
 var _owner_scopes: Dictionary[int, ReactiveScope] = {}
+# The same for the ids of those scopes, which are all that a new listener needs.
+var _scope_ids: Dictionary[int, int] = {}
 var _paused: ReactiveNode
 
 var _run_depth: int:
@@ -17,12 +19,13 @@ var _run_depth: int:
 ## to. 0 if there is none of these.
 func parent_of(owner: Node, callback: Callable, report: bool) -> int:
 	if owner == null:
-		var active: ReactiveNode = ReactiveCore.get_active()
-		if active != null:
-			return active.id
+		var active: int = ReactiveCore.get_active_id()
+		if active != 0:
+			return active
 		owner = callback.get_object() as Node
 	if owner != null:
-		return _scope_of(owner).id
+		var scope: int = _scope_ids.get(owner.get_instance_id(), 0)
+		return scope if scope != 0 else _add_scope(owner).id
 	if report:
 		_report_unowned()
 	return 0
@@ -44,21 +47,20 @@ func _report_unowned() -> void:
 			+ "Pass a node as its owner, or create it in a scope.")
 
 
-func _scope_of(owner: Node) -> ReactiveScope:
+func _add_scope(owner: Node) -> ReactiveScope:
 	var id: int = owner.get_instance_id()
-	var scope: ReactiveScope = _owner_scopes.get(id)
-	if scope == null:
-		scope = ReactiveCore.scope(0)
-		_owner_scopes[id] = scope
-		var guard: OwnerGuard = OwnerGuard.new()
-		guard.owner_id = id
-		if owner.is_inside_tree():
-			# A node in the tree may be busy with its children, in which case it
-			# refuses new ones. Wait for idle, or for it to leave the tree.
-			owner.tree_exiting.connect(guard.attach, CONNECT_ONE_SHOT)
-			guard.attach.call_deferred()
-		else:
-			guard.attach()
+	var scope: ReactiveScope = ReactiveCore.scope(0)
+	_owner_scopes[id] = scope
+	_scope_ids[id] = scope.id
+	var guard: OwnerGuard = OwnerGuard.new()
+	guard.owner_id = id
+	if owner.is_inside_tree():
+		# A node in the tree may be busy with its children, in which case it
+		# refuses new ones. Wait for idle, or for it to leave the tree.
+		owner.tree_exiting.connect(guard.attach, CONNECT_ONE_SHOT)
+		guard.attach.call_deferred()
+	else:
+		guard.attach()
 	return scope
 
 
@@ -66,6 +68,7 @@ func _release_owner(id: int) -> void:
 	var scope: ReactiveScope = _owner_scopes.get(id)
 	if scope != null:
 		_owner_scopes.erase(id)
+		_scope_ids.erase(id)
 		scope.stop()
 
 

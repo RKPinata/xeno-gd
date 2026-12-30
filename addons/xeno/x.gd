@@ -79,7 +79,8 @@ static func on_change(source: Variant, callback: Callable, owner: Node = null) -
 	if owner == null and runtime.active_sub == null:
 		owner = callback.get_object() as Node
 	var target: Variant = derived(source as Callable) if source is Callable else source
-	var argument_count: int = callback.get_argument_count()
+	# Below 0 for a vararg callable with bound arguments.
+	var argument_count: int = maxi(callback.get_argument_count(), 0)
 	# Lambdas capture by value, so what changes between runs lives in an array:
 	# the last value, and whether there is one.
 	var last: Array = [null, false]

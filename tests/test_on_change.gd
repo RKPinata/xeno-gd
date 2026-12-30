@@ -1,6 +1,8 @@
 extends ReactivityTest
 ## X.on_change(), which has no upstream counterpart.
 
+signal _picked
+
 
 func test_on_change_calls_back_with_new_and_old_value() -> void:
 	var a: ReactiveState = X.state(1)
@@ -97,3 +99,32 @@ func test_on_change_waits_for_a_change_where_sync_runs_at_once() -> void:
 	assert_eq(log, ["sync 1"], "Writing the same value is not a change")
 	a.value = 2
 	assert_eq(log, ["sync 1", "sync 2", "on_change 2"])
+
+
+func test_on_change_gives_a_signal_only_its_bound_arguments() -> void:
+	var seen: Array[Array] = []
+	_picked.connect(func(...args: Array) -> void: seen.push_back(args))
+	for count: int in 4:
+		var bound: Array[String] = ["a", "b", "c"]
+		var a: ReactiveState = X.state(0)
+		X.on_change(a, _picked.emit.bindv(bound.slice(0, count)))
+		a.value = 1
+	assert_eq(seen, [[], ["a"], ["a", "b"], ["a", "b", "c"]])
+	assert_engine_error_count(0)
+
+
+func test_on_change_stops_when_its_own_cleanup_frees_its_object() -> void:
+	var a: ReactiveState = X.state(0)
+	var popup: Popup_ = Popup_.new()
+	var listener: ReactiveListener = X.on_change(a, popup.show_value)
+	a.value = 1
+	assert_true(listener.active)
+	a.value = 2
+	assert_false(is_instance_valid(popup))
+	assert_false(listener.active)
+	assert_engine_error_count(0)
+
+
+class Popup_ extends Object:
+	func show_value(_new: int) -> Callable:
+		return free

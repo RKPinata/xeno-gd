@@ -11,7 +11,6 @@ pub extern service Gd {
     @indirect fn stringify(fp: u64, v: Var, mut to: Word)
     @indirect fn own_fun(fp: u64, mut to: Fun, args: Word)
     @indirect fn free_fun(fp: u64, mut f: Fun)
-    @indirect fn call_fun(fp: u64, f: Fun, args: u64, mut result: Var, count: i32)
     @indirect fn ask_fun(fp: u64, f: Fun, args: u64, mut answer: i64, count: i32)
     @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
     @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
@@ -62,8 +61,10 @@ pub struct CallError { error: u32, argument: i32, expected: i32 }
 pub struct Api {
     /// The `std.hot` box that holds the graph.
     home: u64,
-    /// Where it says 1 after a check failed inside the core, which then keeps the graph for good.
-    failed: u64,
+    /// Where it says which thread has the graph right now.
+    holder: u64,
+    /// Where it says which thread had it last: whose `Turn` is loaded.
+    turn: u64,
     find: u64,
     lib: u64,
     copy_var: u64,
@@ -73,7 +74,6 @@ pub struct Api {
     stringify: u64,
     own_fun: u64,
     free_fun: u64,
-    call_fun: u64,
     fun_is_valid: u64,
     fun_arguments: u64,
     var_to_fun: u64,
@@ -196,110 +196,119 @@ pub fn argument_count(at: u64, f: Fun) -> i64 needs { std.Unsafe, Gd } {
 
 // ---- running user code
 
-/// Hands the graph back, so that user code can use it.
-@inline
-pub fn Graph.hand_back(mut g: Graph) {
-    let home = g.home
-    std.hot.box_put<Graph>(home, std.mem.replace<Graph>(mut g, Graph.hollow()))
-}
+/// Known when compiling, which saves working out what the box is for on every call.
+priv const KEY: std.hot.BoxKey<Kept> = std.hot.box_key<Kept>()
 
-/// Takes the graph. Another thread may have it for a moment, but never while user code runs.
-/// `None` if it is gone for good, because a check failed inside the core.
-@inline
-pub fn take(at: u64) -> Option<Graph> needs { std.Unsafe, Gd } {
-    let taken = std.hot.try_box_take<Graph>(api(at).home)
-    // Looked at in place: every move of the graph costs as much as a whole read.
-    if taken is .Some(g) && g.thread == std.perf.thread_id() { return taken }
-    take_slowly(at, move taken)
-}
+/// `Api.holder` after a check failed inside the core. The graph is then never given back.
+priv const FAILED: u64 = std.u64.MAX
 
-/// Another thread had it last, or has it now.
-@inline(never)
-priv fn take_slowly(at: u64, move taken: Option<Graph>) -> Option<Graph> needs { std.Unsafe, Gd } {
-    let .Some(value) = move taken else { return wait_for_graph(at) }
-    let g = move value
-    g.change_thread(std.perf.thread_id())
-    .Some(move g)
-}
-
-@inline(never)
-priv fn wait_for_graph(at: u64) -> Option<Graph> needs { std.Unsafe, Gd } {
-    let a = api(at)
-    if word(a.failed) != 0 { return .None }
-    // A thread that failed would wait for itself. Only the thread that has it can put something back.
-    if std.hot.try_box_put<Graph>(a.home, Graph.hollow()) is .None {
-        put(a.failed, 1)
-        let _ = std.hot.try_box_take<Graph>(a.home)
-        return .None
-    }
-    // About two seconds. It takes microseconds, unless the other thread failed.
-    for turn in 0..20000 {
-        if std.hot.try_box_take<Graph>(a.home) is .Some(value) {
-            let g = move value
-            g.change_thread(std.perf.thread_id())
-            return .Some(move g)
+/// The right to take the graph. Another thread may have it for a moment, but never while user code
+/// runs. `None` if it is gone for good, because a check failed inside the core.
+@inline(always)
+pub fn claim(at: u64) -> Option<std.hot.BoxTicket<Kept>> needs { std.Unsafe, Gd } {
+    let tries = 0u64
+    // The way out with a ticket has to be the only one: see `Graph` about moving things.
+    while true {
+        match std.hot.try_box_ticket<Kept>(api(at).home, KEY) {
+            .Claimed(ticket) => {
+                if word(api(at).turn) == std.perf.thread_id() { return .Some(move ticket) }
+                change_turn(at, move ticket)
+            },
+            .Invalid | .Busy => {
+                if !wait_for_graph(at, tries) { return .None }
+                tries += 1
+            },
         }
-        if turn > 50 { Gd.tell_object(a.ask_object, a.delay, a.os, a.delay_args, 0) }
     }
-    put(a.failed, 1)
     .None
 }
 
+/// Another thread had it last.
+@inline(never)
+priv fn change_turn(at: u64, move ticket: std.hot.BoxTicket<Kept>) needs { std.Unsafe } {
+    let g = Graph.wake(at, move ticket)
+    let turn = api(at).turn
+    g.change_thread(word(turn), std.perf.thread_id())
+    put(turn, std.perf.thread_id())
+    (move g).rest()
+}
+
+/// Whether to try again. For about two seconds: it takes microseconds, unless the other thread failed.
+@inline(never)
+priv fn wait_for_graph(at: u64, tries: u64) -> bool needs { std.Unsafe, Gd } {
+    let a = api(at)
+    let holder = word(a.holder)
+    // If it is this thread that has it, it failed before it could give it back.
+    if tries == 20000 || holder == FAILED || holder == std.perf.thread_id() {
+        put(a.holder, FAILED)
+        return false
+    }
+    if tries > 50 { Gd.tell_object(a.ask_object, a.delay, a.os, a.delay_args, 0) }
+    true
+}
+
+/// Takes the graph out of its box.
+@inline(always)
+pub fn Graph.wake(at: u64, move ticket: std.hot.BoxTicket<Kept>) -> Graph needs { std.Unsafe } {
+    put(api(at).holder, std.perf.thread_id())
+    let (lease, it) = std.hot.box_open<Kept>(move ticket)
+    Graph { lease, it }
+}
+
+/// Puts it back, so that user code or another thread can use it.
+@inline(always)
+pub fn Graph.rest(move g: Graph) needs { std.Unsafe } {
+    put(api(g.it.api).holder, 0)
+    let Graph { lease, it } = move g
+    std.hot.box_restore<Kept>(move lease, move it)
+}
+
 /// After user code. If the core failed meanwhile, this fails too.
-@inline
-priv fn take_back(at: u64) -> Graph needs { std.Unsafe, Gd } {
-    let .Some(g) = take(at) else { assert false }
-    g
+@inline(always)
+priv fn wake_again(at: u64) -> Graph needs { std.Unsafe, Gd } {
+    let .Some(ticket) = claim(at) else { assert false }
+    Graph.wake(at, move ticket)
 }
 
 /// Prints a warning or an error. That can run a script's `Logger`, which can use xeno.
 pub fn Graph.report(mut g: Graph, print: u64, kind: std.ffi.CStr, what: std.ffi.CStr) needs { std.Unsafe, Gd } {
-    let at = g.api
-    g.calls += 1
-    g.hand_back()
+    let at = g.it.api
+    g.it.calls += 1
+    (move g).rest()
     Gd.print(print, what, kind, c"xeno", 0, 0)
-    g = take_back(at)
-    g.calls -= 1
+    g = wake_again(at)
+    g.it.calls -= 1
 }
 
 /// Calls user code, with the graph handed back while it runs. If the callback cannot be called
-/// at all, that is reported and counts as returning null. `fits` skips the checks.
-pub fn Graph.call(mut g: Graph, f: Fun, args: [Var], fits: bool) -> Var needs { std.Unsafe, Gd } {
-    let at = g.api
+/// at all, that is reported and counts as returning null.
+pub fn Graph.call(mut g: Graph, f: Fun, args: [Var]) -> Var needs { std.Unsafe, Gd } {
+    let at = g.it.api
     let count = args.len()
     let block = 0u64
     if count > 0 {
         // Two pointers, then two values.
-        block = g.bins[0].scratch.pop() ?? 0
+        block = g.it.bins[0].scratch.pop() ?? 0
         if block == 0 { block = Gd.alloc(api(at).alloc, 64) }
         for i in 0..count {
             put(block + i * 8, block + 16 + i * 24)
             put_var(block + 16 + i * 24, args[i])
         }
     }
-    g.calls += 1
-    g.hand_back()
+    g.it.calls += 1
+    (move g).rest()
     let result = NIL
-    if fits {
-        Gd.call_fun(api(at).call_fun, f, block, mut result, count.to_i32())
-    } else {
-        call_checked(at, f, block, count, mut result)
-    }
-    if result.kind == T_OBJECT { refuse_await(at, mut result) }
-    g = take_back(at)
-    g.calls -= 1
-    if block != 0 { g.bins[0].scratch.push(block) }
-    result
-}
-
-@inline(never)
-priv fn call_checked(at: u64, f: Fun, block: u64, count: u64, mut result: Var) needs { std.Unsafe, Gd } {
-    let callable = NIL
-    Gd.fun_to_var(api(at).fun_to_var, mut callable, f)
+    // Its bits are those of the Callable. Borrowed: `f` outlives the call.
+    let callable = Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b }
+    // Checked even for a callback without arguments: what is bound to it may not fit.
     let error = CallError { error: 0, argument: 0, expected: 0 }
     Gd.call_var(api(at).call_var, mut callable, api(at).n_call, block, count.to_i64(), mut result, mut error)
     if error.error != 0 { report_call(at, callable, error) }
-    Gd.free_var(api(at).free_var, mut callable)
+    if result.kind == T_OBJECT { refuse_await(at, mut result) }
+    g = wake_again(at)
+    g.it.calls -= 1
+    if block != 0 { g.it.bins[0].scratch.push(block) }
+    result
 }
 
 /// In the words that GDScript uses for its own calls.
@@ -387,31 +396,45 @@ priv fn refuse_await(at: u64, mut result: Var) needs { std.Unsafe, Gd } {
 /// reference to a derived value, whose listeners then stop. So this is a call of user code too.
 pub fn Graph.free_fun(mut g: Graph, f: Fun) needs { std.Unsafe, Gd } {
     if f.is_empty() { return }
-    let (home, at) = (g.home, g.api)
-    g.calls += 1
-    g.hand_back()
-    let gone = f
-    Gd.free_fun(api(at).free_fun, mut gone)
-    g = take_back(at)
-    g.calls -= 1
+    g.free_now(Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b })
 }
 
-/// Does so for the callbacks of nodes that are gone.
+/// The same for a value. `Graph.trash` waits until the outermost call into the core is done.
+pub fn Graph.free_now(mut g: Graph, v: Var) needs { std.Unsafe, Gd } {
+    if v.is_plain() { return }
+    let at = g.it.api
+    g.it.calls += 1
+    (move g).rest()
+    let gone = v
+    Gd.free_var(api(at).free_var, mut gone)
+    g = wake_again(at)
+    g.it.calls -= 1
+}
+
+/// Does so for the callbacks of nodes that are gone. A getter can hold the next derived value of a
+/// long chain, which takes some of the machine's stack for each, so from some depth on the outer
+/// one does the rest.
 @inline
 pub fn Graph.free_getters(mut g: Graph) needs { std.Unsafe, Gd } {
-    while g.bins[0].funs.len() > 0 {
-        let f = g.bins[0].funs.pop() ?? NO_FUN
+    if g.it.bins[0].funs.len() > 0 && g.it.bins[0].freeing < 128 { free_all_getters(mut g) }
+}
+
+@inline(never)
+priv fn free_all_getters(mut g: Graph) needs { std.Unsafe, Gd } {
+    g.it.bins[0].freeing += 1
+    while g.it.bins[0].funs.len() > 0 {
+        let f = g.it.bins[0].funs.pop() ?? NO_FUN
         g.free_fun(f)
     }
+    g.it.bins[0].freeing -= 1
 }
 
 /// Every call from Godot ends here. Hands the graph back and lets go of what was thrown away,
 /// which can run destructors that call us again.
 @inline
 pub fn close(move graph: Graph) needs { std.Unsafe, Gd } {
-    if !graph.messy {
-        let home = graph.home
-        std.hot.box_put<Graph>(home, move graph)
+    if !graph.it.messy {
+        (move graph).rest()
         return
     }
     close_messy(move graph)
@@ -420,24 +443,24 @@ pub fn close(move graph: Graph) needs { std.Unsafe, Gd } {
 @inline(never)
 priv fn close_messy(move graph: Graph) needs { std.Unsafe, Gd } {
     let g = move graph
-    let (home, at) = (g.home, g.api)
-    if g.bins[0].letting_go {
-        std.hot.box_put<Graph>(home, move g)
+    let at = g.it.api
+    if g.it.bins[0].letting_go {
+        (move g).rest()
         return
     }
-    g.bins[0].letting_go = true
+    g.it.bins[0].letting_go = true
     while true {
-        let idle = g.calls == 0
-        let vars = std.mem.replace<Vec<Var>>(mut g.bins[0].vars, [])
-        let funs = std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, [])
+        let idle = g.it.calls == 0
+        let vars = std.mem.replace<Vec<Var>>(mut g.it.bins[0].vars, [])
+        let funs = std.mem.replace<Vec<Fun>>(mut g.it.bins[0].funs, [])
         if idle {
-            for v in g.bins[0].objects { vars.push(v) }
-            g.bins[0].objects.clear()
+            for v in g.it.bins[0].objects { vars.push(v) }
+            g.it.bins[0].objects.clear()
             g.recycle()
-            g.messy = false
+            g.it.messy = false
         }
         if vars.len() == 0 && funs.len() == 0 { break }
-        std.hot.box_put<Graph>(home, move g)
+        (move g).rest()
         for v in vars {
             let gone = v
             Gd.free_var(api(at).free_var, mut gone)
@@ -446,8 +469,8 @@ priv fn close_messy(move graph: Graph) needs { std.Unsafe, Gd } {
             let gone = f
             Gd.free_fun(api(at).free_fun, mut gone)
         }
-        g = take_back(at)
+        g = wake_again(at)
     }
-    g.bins[0].letting_go = false
-    std.hot.box_put<Graph>(home, move g)
+    g.it.bins[0].letting_go = false
+    (move g).rest()
 }

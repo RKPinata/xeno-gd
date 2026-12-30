@@ -55,11 +55,14 @@ pub struct Node {
     runs: u32,
     /// Listeners and scopes: not stopped yet.
     active: bool,
-    /// `fun` takes exactly the arguments we pass, so calling it cannot fail.
-    fits: bool,
-    /// Derived: the getter wants its previous result.
-    previous: bool,
     dead: bool,
+    /// `X.on_change`: has a value to compare the next one with.
+    seen: bool,
+    /// How many of the arguments on offer `fun` takes. Derived: its previous result.
+    /// `X.on_change`: the new and the old value.
+    wants: u8,
+    /// `X.on_change`: the node it follows, and calls `fun` about instead of just running it.
+    source: u32,
     deps: u64,
     deps_tail: u64,
     subs: u64,
@@ -67,10 +70,12 @@ pub struct Node {
     /// The Godot object that stands for this node, if there is one. It is not kept alive.
     obj: u64,
     /// State: the latest value. Derived: the cached one. Made: the instance id of its system.
+    /// `X.on_change`: what it saw last.
     value: Var,
     /// State: the value before the first write that nobody has looked at yet. Only while DIRTY.
     /// Derived: the object behind its `node` property, which lives as long as the node.
     /// Made: its own object, which is kept alive while the node has links.
+    /// `X.on_change`: the object of `source`, which keeps that alive.
     other: Var,
     /// Derived: the getter. Listener: the callback.
     fun: Fun,
@@ -94,6 +99,8 @@ pub const REMOVED: u64 = std.u64.MAX
 
 /// Things to deal with when it is safe. See `close`.
 pub struct Bins {
+    /// The thread that has the graph is not the main one.
+    guest: bool,
     /// Let go of as soon as the graph is handed back: this can run destructors.
     vars: Vec<Var>,
     funs: Vec<Fun>,
@@ -114,6 +121,8 @@ pub struct Bins {
     /// How many `unwatched` are inside each other, and what has to wait because that got too deep.
     depth: u64,
     deeper: Vec<u64>,
+    /// The same for `free_getters`.
+    freeing: u64,
     /// The states whose text is being made. Their values can contain themselves.
     printing: Vec<u64>,
     /// The turns of threads that do not have the graph. The first is the main thread's place.
@@ -135,18 +144,22 @@ pub struct Turn {
     letting_go: bool,
     depth: u64,
     deeper: Vec<u64>,
+    freeing: u64,
     vars: Vec<Var>,
     funs: Vec<Fun>,
 }
 
-/// `std.hot` moves this in and out for every call, so it is kept small.
-pub struct Graph {
-    /// Where the graph is kept, and the table of Godot's functions.
-    home: u64,
+/// The graph while we have it, with our claim on the `std.hot` box that it goes back to. Linear, so
+/// that nobody forgets: `Graph.wake` takes it out, `Graph.rest` puts it back.
+///
+/// Moving it takes as long as a whole read if the CPU has to put it together from pieces of another
+/// size than were stored. So `it` always moves as one struct, and the graph is never put in an Option.
+pub linear struct Graph { lease: std.hot.BoxLease<Kept>, it: Kept }
+
+/// What is in the box.
+pub struct Kept {
+    /// The table of Godot's functions.
     api: u64,
-    /// Whose `Turn` is loaded, and whether that is another thread than the main one.
-    thread: u64,
-    guest: bool,
     nodes: Vec<Node>,
     links: Vec<Link>,
     /// Suspended traversals. Each one pops exactly what it pushed.
@@ -168,7 +181,8 @@ pub struct Graph {
 
 priv fn blank_node() -> Node {
     Node {
-        kind: .Free, flags: 0, gen: 0, pins: 0, runs: 0, active: false, fits: false, previous: false, dead: false,
+        kind: .Free, flags: 0, gen: 0, pins: 0, runs: 0, active: false, dead: false,
+        seen: false, wants: 0, source: 0,
         deps: 0, deps_tail: 0, subs: 0, subs_tail: 0, obj: 0, value: NIL, other: NIL, fun: NO_FUN, cleanup: NO_FUN,
     }
 }
@@ -176,11 +190,11 @@ priv fn blank_node() -> Node {
 priv const NO_LINK: Link = Link { version: REMOVED, dep: 0, sub: 0, prev_sub: 0, next_sub: 0, prev_dep: 0, next_dep: 0 }
 
 priv fn blank_turn(thread: u64) -> Turn {
-    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], vars: [], funs: [] }
+    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], freeing: 0, vars: [], funs: [] }
 }
 
 /// The thread that makes it is the main thread.
-pub fn Graph.new(home: u64, api: u64) -> Graph {
+pub fn Kept.new(api: u64) -> Kept {
     let thread = std.perf.thread_id()
     let away: Vec<Turn> = []
     away.push(blank_turn(thread))
@@ -189,106 +203,97 @@ pub fn Graph.new(home: u64, api: u64) -> Graph {
     let links: Vec<Link> = []
     links.push(NO_LINK)
     let bins: Vec<Bins> = []
-    bins.push(Bins { vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], printing: [], away })
-    Graph {
-        home, api, thread, guest: false, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
+    bins.push(Bins { guest: false, vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], freeing: 0, printing: [], away })
+    Kept {
+        api, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
         run_depth: 0, calls: 0, messy: false,
         bins,
     }
 }
 
-/// What is left in our hands while the graph is handed back.
-@inline
-pub fn Graph.hollow() -> Graph {
-    Graph {
-        home: 0, api: 0, thread: 0, guest: false, nodes: [], links: [], stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
-        run_depth: 0, calls: 0, messy: false, bins: [],
-    }
-}
-
 // ---- threads
 
-/// Puts the turn of the last thread away and gets out the one of `thread`.
+/// Puts the turn of the `last` thread away and gets out the one of `thread`.
 @inline(never)
-pub fn Graph.change_thread(mut g: Graph, thread: u64) {
+pub fn Graph.change_thread(mut g: Graph, last: u64, thread: u64) {
     let old = Turn {
-        thread: g.thread, head: g.head, active: g.active, batch: g.batch, run_depth: g.run_depth, messy: g.messy,
-        letting_go: g.bins[0].letting_go, depth: g.bins[0].depth,
-        deeper: std.mem.replace<Vec<u64>>(mut g.bins[0].deeper, []),
-        stack: std.mem.replace<Vec<u64>>(mut g.stack, []),
-        queue: std.mem.replace<Vec<u64>>(mut g.queue, []),
-        vars: std.mem.replace<Vec<Var>>(mut g.bins[0].vars, []),
-        funs: std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, []),
+        thread: last, head: g.it.head, active: g.it.active, batch: g.it.batch, run_depth: g.it.run_depth, messy: g.it.messy,
+        letting_go: g.it.bins[0].letting_go, depth: g.it.bins[0].depth, freeing: g.it.bins[0].freeing,
+        deeper: std.mem.replace<Vec<u64>>(mut g.it.bins[0].deeper, []),
+        stack: std.mem.replace<Vec<u64>>(mut g.it.stack, []),
+        queue: std.mem.replace<Vec<u64>>(mut g.it.queue, []),
+        vars: std.mem.replace<Vec<Var>>(mut g.it.bins[0].vars, []),
+        funs: std.mem.replace<Vec<Fun>>(mut g.it.bins[0].funs, []),
     }
-    let main = g.bins[0].away[0].thread
-    if !g.guest {
-        g.bins[0].away[0] = move old
-    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
-        g.bins[0].away.push(move old)
+    let main = g.it.bins[0].away[0].thread
+    if !g.it.bins[0].guest {
+        g.it.bins[0].away[0] = move old
+    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth + old.freeing != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
+        g.it.bins[0].away.push(move old)
     } else {
         // The thread may never come back. The main one makes the slots available.
-        if old.messy { g.bins[0].away[0].messy = true }
+        if old.messy { g.it.bins[0].away[0].messy = true }
     }
     let next = blank_turn(thread)
     if thread == main {
-        next = std.mem.replace<Turn>(mut g.bins[0].away[0], move next)
+        next = std.mem.replace<Turn>(mut g.it.bins[0].away[0], move next)
     } else {
-        for i in 1..g.bins[0].away.len() {
-            if g.bins[0].away[i].thread == thread {
-                next = g.bins[0].away.swap_remove(i) ?? blank_turn(thread)
+        for i in 1..g.it.bins[0].away.len() {
+            if g.it.bins[0].away[i].thread == thread {
+                next = g.it.bins[0].away.swap_remove(i) ?? blank_turn(thread)
                 break
             }
         }
     }
-    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, vars, funs, .. } = move next
-    g.thread = thread
-    g.guest = thread != main
-    g.stack = move stack
-    g.queue = move queue
-    g.head = head
-    g.active = active
-    g.batch = batch
-    g.run_depth = run_depth
-    g.messy = messy
-    g.bins[0].letting_go = letting_go
-    g.bins[0].depth = depth
-    g.bins[0].deeper = move deeper
-    g.bins[0].vars = move vars
-    g.bins[0].funs = move funs
+    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, freeing, vars, funs, .. } = move next
+    g.it.bins[0].guest = thread != main
+    g.it.stack = move stack
+    g.it.queue = move queue
+    g.it.head = head
+    g.it.active = active
+    g.it.batch = batch
+    g.it.run_depth = run_depth
+    g.it.messy = messy
+    g.it.bins[0].letting_go = letting_go
+    g.it.bins[0].depth = depth
+    g.it.bins[0].freeing = freeing
+    g.it.bins[0].deeper = move deeper
+    g.it.bins[0].vars = move vars
+    g.it.bins[0].funs = move funs
 }
 
 // ---- making and freeing
 
 pub fn Graph.add_node(mut g: Graph, kind: Kind, flags: u32) -> u64 {
-    let n = g.bins[0].free_nodes.pop() ?? 0
+    let n = g.it.bins[0].free_nodes.pop() ?? 0
     if n == 0 {
-        n = g.nodes.len()
-        g.nodes.push(blank_node())
+        n = g.it.nodes.len()
+        g.it.nodes.push(blank_node())
     }
-    g.nodes[n].kind = kind
-    g.nodes[n].flags = flags
-    g.nodes[n].active = true
+    g.it.nodes[n].kind = kind
+    g.it.nodes[n].flags = flags
+    g.it.nodes[n].active = true
     n
 }
 
 pub fn Graph.trash(mut g: Graph, v: Var) {
     if v.is_plain() { return }
-    g.bins[0].vars.push(v)
-    g.messy = true
+    g.it.bins[0].vars.push(v)
+    g.it.messy = true
 }
 
 pub fn Graph.trash_fun(mut g: Graph, f: Fun) {
     if f.is_empty() { return }
-    g.bins[0].funs.push(f)
-    g.messy = true
+    g.it.bins[0].funs.push(f)
+    g.it.messy = true
 }
 
 @inline
-pub fn Graph.pin(mut g: Graph, n: u64) { g.nodes[n].pins += 1 }
+pub fn Graph.pin(mut g: Graph, n: u64) { g.it.nodes[n].pins += 1 }
 
 @inline
 pub fn Graph.unpin(mut g: Graph, n: u64) {
-    g.nodes[n].pins -= 1
+    g.it.nodes[n].pins -= 1
     g.let_go(n)
 }
 
@@ -296,39 +301,39 @@ pub fn Graph.unpin(mut g: Graph, n: u64) {
 /// Its slot can still be looked at until nothing runs.
 @inline
 pub fn Graph.let_go(mut g: Graph, n: u64) {
-    if g.nodes[n].obj == 0 && g.nodes[n].subs == 0 && g.nodes[n].deps == 0 && g.nodes[n].pins == 0 && !g.nodes[n].dead {
+    if g.it.nodes[n].obj == 0 && g.it.nodes[n].subs == 0 && g.it.nodes[n].deps == 0 && g.it.nodes[n].pins == 0 && !g.it.nodes[n].dead {
         bury(mut g, n)
     }
 }
 
 @inline(never)
 priv fn bury(mut g: Graph, n: u64) {
-    g.nodes[n].dead = true
-    let (value, other, fun, cleanup) = (g.nodes[n].value, g.nodes[n].other, g.nodes[n].fun, g.nodes[n].cleanup)
-    g.nodes[n].value = NIL
-    g.nodes[n].other = NIL
-    g.nodes[n].fun = NO_FUN
-    g.nodes[n].cleanup = NO_FUN
+    g.it.nodes[n].dead = true
+    let (value, other, fun, cleanup) = (g.it.nodes[n].value, g.it.nodes[n].other, g.it.nodes[n].fun, g.it.nodes[n].cleanup)
+    g.it.nodes[n].value = NIL
+    g.it.nodes[n].other = NIL
+    g.it.nodes[n].fun = NO_FUN
+    g.it.nodes[n].cleanup = NO_FUN
     g.trash(value)
     g.trash(other)
     g.trash_fun(fun)
     g.trash_fun(cleanup)
-    g.bins[0].nodes.push(n)
-    g.messy = true
+    g.it.bins[0].nodes.push(n)
+    g.it.messy = true
 }
 
 /// Makes the slots of dead nodes and removed links available. Only when nothing runs.
 pub fn Graph.recycle(mut g: Graph) {
-    while g.bins[0].nodes.len() > 0 {
-        let n = g.bins[0].nodes.pop() ?? 0
-        let gen = g.nodes[n].gen
-        g.nodes[n] = blank_node()
-        g.nodes[n].gen = if gen == std.u32.MAX { 0 } else { gen + 1 }
-        g.bins[0].free_nodes.push(n)
+    while g.it.bins[0].nodes.len() > 0 {
+        let n = g.it.bins[0].nodes.pop() ?? 0
+        let gen = g.it.nodes[n].gen
+        g.it.nodes[n] = blank_node()
+        g.it.nodes[n].gen = if gen == std.u32.MAX { 0 } else { gen + 1 }
+        g.it.bins[0].free_nodes.push(n)
     }
-    while g.bins[0].links.len() > 0 {
-        let l = g.bins[0].links.pop() ?? 0
-        g.bins[0].free_links.push(l)
+    while g.it.bins[0].links.len() > 0 {
+        let l = g.it.bins[0].links.pop() ?? 0
+        g.it.bins[0].free_links.push(l)
     }
 }
 
@@ -336,10 +341,10 @@ pub fn Graph.recycle(mut g: Graph) {
 /// that has to be gone when nothing runs.
 pub fn Graph.usage(g: Graph, what: u64) -> u64 {
     match what {
-        0 => g.nodes.len() - 1 - g.bins[0].free_nodes.len(),
-        1 => g.links.len() - 1 - g.bins[0].free_links.len(),
-        2 => g.queue.len() - g.head,
-        _ => g.head + g.stack.len() + g.run_depth + g.calls + g.bins[0].vars.len() + g.bins[0].funs.len() + g.bins[0].objects.len(),
+        0 => g.it.nodes.len() - 1 - g.it.bins[0].free_nodes.len(),
+        1 => g.it.links.len() - 1 - g.it.bins[0].free_links.len(),
+        2 => g.it.queue.len() - g.it.head,
+        _ => g.it.head + g.it.stack.len() + g.it.run_depth + g.it.calls + g.it.bins[0].vars.len() + g.it.bins[0].funs.len() + g.it.bins[0].objects.len(),
     }
 }
 
@@ -348,8 +353,8 @@ pub fn Graph.usage(g: Graph, what: u64) -> u64 {
 /// `n` starts tracking reads. Returns what did before, for `leave`.
 @inline
 pub fn Graph.enter(mut g: Graph, n: u64) -> u64 {
-    let before = g.active
-    g.active = n
+    let before = g.it.active
+    g.it.active = n
     if n != 0 { g.pin(n) }
     before
 }
@@ -357,8 +362,8 @@ pub fn Graph.enter(mut g: Graph, n: u64) -> u64 {
 /// `before` keeps the pin it had when it was `active`.
 @inline
 pub fn Graph.leave(mut g: Graph, before: u64) {
-    let now = g.active
-    g.active = before
+    let now = g.it.active
+    g.it.active = before
     if now != 0 { g.unpin(now) }
 }
 
@@ -366,12 +371,12 @@ pub fn Graph.leave(mut g: Graph, before: u64) {
 /// in the same order.
 @inline
 pub fn Graph.link(mut g: Graph, dep: u64, sub: u64, version: u64) {
-    let prev_dep = g.nodes[sub].deps_tail
-    if prev_dep != 0 && g.links[prev_dep].dep == dep { return }
-    let next_dep = if prev_dep != 0 { g.links[prev_dep].next_dep } else { g.nodes[sub].deps }
-    if next_dep != 0 && g.links[next_dep].dep == dep {
-        g.links[next_dep].version = version
-        g.nodes[sub].deps_tail = next_dep
+    let prev_dep = g.it.nodes[sub].deps_tail
+    if prev_dep != 0 && g.it.links[prev_dep].dep == dep { return }
+    let next_dep = if prev_dep != 0 { g.it.links[prev_dep].next_dep } else { g.it.nodes[sub].deps }
+    if next_dep != 0 && g.it.links[next_dep].dep == dep {
+        g.it.links[next_dep].version = version
+        g.it.nodes[sub].deps_tail = next_dep
         return
     }
     link_new(mut g, dep, sub, version, prev_dep, next_dep)
@@ -379,40 +384,40 @@ pub fn Graph.link(mut g: Graph, dep: u64, sub: u64, version: u64) {
 
 @inline(never)
 priv fn link_new(mut g: Graph, dep: u64, sub: u64, version: u64, prev_dep: u64, next_dep: u64) {
-    let prev_sub = g.nodes[dep].subs_tail
-    if prev_sub != 0 && g.links[prev_sub].version == version && g.links[prev_sub].sub == sub { return }
+    let prev_sub = g.it.nodes[dep].subs_tail
+    if prev_sub != 0 && g.it.links[prev_sub].version == version && g.it.links[prev_sub].sub == sub { return }
     let fresh = Link { version, dep, sub, prev_sub, next_sub: 0, prev_dep, next_dep }
-    let l = g.bins[0].free_links.pop() ?? 0
+    let l = g.it.bins[0].free_links.pop() ?? 0
     if l == 0 {
-        l = g.links.len()
-        g.links.push(fresh)
+        l = g.it.links.len()
+        g.it.links.push(fresh)
     } else {
-        g.links[l] = fresh
+        g.it.links[l] = fresh
     }
-    g.nodes[sub].deps_tail = l
-    g.nodes[dep].subs_tail = l
-    if next_dep != 0 { g.links[next_dep].prev_dep = l }
-    if prev_dep != 0 { g.links[prev_dep].next_dep = l } else { g.nodes[sub].deps = l }
-    if prev_sub != 0 { g.links[prev_sub].next_sub = l } else { g.nodes[dep].subs = l }
+    g.it.nodes[sub].deps_tail = l
+    g.it.nodes[dep].subs_tail = l
+    if next_dep != 0 { g.it.links[next_dep].prev_dep = l }
+    if prev_dep != 0 { g.it.links[prev_dep].next_dep = l } else { g.it.nodes[sub].deps = l }
+    if prev_sub != 0 { g.it.links[prev_sub].next_sub = l } else { g.it.nodes[dep].subs = l }
 }
 
 /// Takes a link out of both lists, which `unlink` in engine.blood follows up on. The link itself
 /// keeps its fields, because a traversal may be standing on it. True if `dep` lost its last subscriber.
 pub fn Graph.cut(mut g: Graph, l: u64, sub: u64) -> bool {
-    let old = g.links[l]
-    g.links[l].version = REMOVED
-    g.bins[0].links.push(l)
-    g.messy = true
-    if old.next_dep != 0 { g.links[old.next_dep].prev_dep = old.prev_dep }
+    let old = g.it.links[l]
+    g.it.links[l].version = REMOVED
+    g.it.bins[0].links.push(l)
+    g.it.messy = true
+    if old.next_dep != 0 { g.it.links[old.next_dep].prev_dep = old.prev_dep }
     // In the middle of a run the tail is not the last link, but how far it got.
-    if g.nodes[sub].deps_tail == l { g.nodes[sub].deps_tail = old.prev_dep }
-    if old.prev_dep != 0 { g.links[old.prev_dep].next_dep = old.next_dep } else { g.nodes[sub].deps = old.next_dep }
-    if old.next_sub != 0 { g.links[old.next_sub].prev_sub = old.prev_sub } else { g.nodes[old.dep].subs_tail = old.prev_sub }
+    if g.it.nodes[sub].deps_tail == l { g.it.nodes[sub].deps_tail = old.prev_dep }
+    if old.prev_dep != 0 { g.it.links[old.prev_dep].next_dep = old.next_dep } else { g.it.nodes[sub].deps = old.next_dep }
+    if old.next_sub != 0 { g.it.links[old.next_sub].prev_sub = old.prev_sub } else { g.it.nodes[old.dep].subs_tail = old.prev_sub }
     if old.prev_sub != 0 {
-        g.links[old.prev_sub].next_sub = old.next_sub
+        g.it.links[old.prev_sub].next_sub = old.next_sub
         false
     } else {
-        g.nodes[old.dep].subs = old.next_sub
+        g.it.nodes[old.dep].subs = old.next_sub
         old.next_sub == 0
     }
 }
@@ -428,20 +433,20 @@ pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) needs { std.U
 @inline(always)
 pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs { std.Unsafe, Gd } {
     let current = from
-    let next = g.links[current].next_sub
-    let base = g.stack.len()
+    let next = g.it.links[current].next_sub
+    let base = g.it.stack.len()
     while true {
-        let sub = g.links[current].sub
-        let flags = g.nodes[sub].flags
+        let sub = g.it.links[current].sub
+        let flags = g.it.nodes[sub].flags
 
         if flags & (RECURSED_CHECK | RECURSED | DIRTY | PENDING) == 0 {
-            g.nodes[sub].flags = flags | PENDING | (if inner_write { RECURSED } else { 0 })
+            g.it.nodes[sub].flags = flags | PENDING | (if inner_write { RECURSED } else { 0 })
         } else if flags & (RECURSED_CHECK | RECURSED) == 0 {
             flags = 0
         } else if flags & RECURSED_CHECK == 0 {
-            g.nodes[sub].flags = (flags & without(RECURSED)) | PENDING
+            g.it.nodes[sub].flags = (flags & without(RECURSED)) | PENDING
         } else if flags & (DIRTY | PENDING) == 0 && g.is_confirmed(current, sub) {
-            g.nodes[sub].flags = flags | RECURSED | PENDING
+            g.it.nodes[sub].flags = flags | RECURSED | PENDING
             flags = flags & MUTABLE
         } else {
             flags = 0
@@ -450,21 +455,21 @@ pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs 
         if flags & WATCHING != 0 { if made { g.tell_system(sub) } else { g.notify(sub) } }
 
         if flags & MUTABLE != 0 {
-            let sub_subs = g.nodes[sub].subs
+            let sub_subs = g.it.nodes[sub].subs
             if sub_subs != 0 {
                 current = sub_subs
-                if g.links[current].next_sub != 0 {
-                    g.stack.push(next)
-                    next = g.links[current].next_sub
+                if g.it.links[current].next_sub != 0 {
+                    g.it.stack.push(next)
+                    next = g.it.links[current].next_sub
                 }
                 continue
             }
         }
 
         current = next
-        while current == 0 && g.stack.len() > base { current = g.stack.pop() ?? 0 }
+        while current == 0 && g.it.stack.len() > base { current = g.it.stack.pop() ?? 0 }
         if current == 0 { return }
-        next = g.links[current].next_sub
+        next = g.it.links[current].next_sub
     }
 }
 
@@ -475,44 +480,44 @@ pub fn Graph.shallow_propagate(mut g: Graph, from: u64) needs { std.Unsafe, Gd }
 pub fn Graph.shallow_push(mut g: Graph, from: u64, made: bool) needs { std.Unsafe, Gd } {
     let current = from
     while current != 0 {
-        let sub = g.links[current].sub
-        let flags = g.nodes[sub].flags
+        let sub = g.it.links[current].sub
+        let flags = g.it.nodes[sub].flags
         if flags & (PENDING | DIRTY) == PENDING {
-            g.nodes[sub].flags = flags | DIRTY
+            g.it.nodes[sub].flags = flags | DIRTY
             if flags & (WATCHING | RECURSED_CHECK) == WATCHING { if made { g.tell_system(sub) } else { g.notify(sub) } }
         }
-        current = g.links[current].next_sub
+        current = g.it.links[current].next_sub
     }
 }
 
 /// Whether the link was read again by the run that is still in progress.
 pub fn Graph.is_confirmed(g: Graph, check: u64, sub: u64) -> bool {
-    let current = g.nodes[sub].deps_tail
+    let current = g.it.nodes[sub].deps_tail
     while current != 0 {
         if current == check { return true }
-        current = g.links[current].prev_dep
+        current = g.it.links[current].prev_dep
     }
     false
 }
 
 /// Queues a listener behind its not yet queued ancestors: outer before inner.
 pub fn Graph.notify(mut g: Graph, node: u64) {
-    let first = g.queue.len()
+    let first = g.it.queue.len()
     let n = node
     while true {
-        g.queue.push(n)
+        g.it.queue.push(n)
         g.pin(n)
-        g.nodes[n].flags = g.nodes[n].flags & without(WATCHING)
-        let up = g.nodes[n].subs
+        g.it.nodes[n].flags = g.it.nodes[n].flags & without(WATCHING)
+        let up = g.it.nodes[n].subs
         if up == 0 { break }
-        n = g.links[up].sub
-        if g.nodes[n].flags & WATCHING == 0 { break }
+        n = g.it.links[up].sub
+        if g.it.nodes[n].flags & WATCHING == 0 { break }
     }
-    let last = g.queue.len() - 1
+    let last = g.it.queue.len() - 1
     while first < last {
-        let swapped = g.queue[first]
-        g.queue[first] = g.queue[last]
-        g.queue[last] = swapped
+        let swapped = g.it.queue[first]
+        g.it.queue[first] = g.it.queue[last]
+        g.it.queue[last] = swapped
         first += 1
         last -= 1
     }
