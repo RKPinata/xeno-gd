@@ -366,7 +366,8 @@ priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs {
     let works = source != 0 && is_valid(at, fun)
     let count = if works { argument_count(at, fun) } else { 0 }
     g.it.nodes[n].fun = fun
-    g.it.nodes[n].wants = if count >= 2 { 2 } else { count.to_u8() }
+    // Below 0 for a vararg callable with bound arguments, such as `some_signal.emit.bind(1)`.
+    g.it.nodes[n].wants = if count >= 2 { 2 } else if count == 1 { 1 } else { 0 }
     g.it.nodes[n].fits = count == 0
     g.it.nodes[n].source = source.to_u32()
     g.it.nodes[n].other = own(at, var_at(word(args + 16)))
