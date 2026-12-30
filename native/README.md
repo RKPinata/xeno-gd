@@ -18,7 +18,7 @@ Code that looks inside xeno does not work the same: there is no `ReactiveLink` o
 
 ## Work on it
 
-The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use the version in [`setup-blood`](../.github/actions/setup-blood/action.yml). You also need Clang 16 or newer.
+The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. CI does not build or test the native version, so run the tests yourself.
 
 ```sh
 native/build.sh native/build                       # makes native/build/addons/xeno for this machine
@@ -34,6 +34,16 @@ python3 native/fuzz/compare.py /tmp/xeno/native /tmp/xeno/gdscript     # random 
 python3 native/fuzz/more.py /tmp/xeno/native /tmp/xeno/prompt          # and with owners, errors and made values
 GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse, threads, long chains
 ```
+
+To release it, build on each system that the download should run on. `build.sh` makes the library for the machine it runs on and leaves the others in the folder alone, so collect them in one `native/build`. Then, with that folder:
+
+```sh
+(cd native/build && zip -r xeno-native.zip addons)
+zip -r native/build/xeno-gdscript.zip addons/xeno
+gh release create v0.1.0 native/build/*.zip --generate-notes
+```
+
+Keep the names of the files: the install instructions download `xeno-native.zip` from the latest release.
 
 | File | What it holds |
 | --- | --- |
