@@ -1,7 +1,0 @@
-[configuration]
-entry_symbol = "xeno_init"
-compatibility_minimum = 4.4
-
-[libraries]
-linux.debug.x86_64 = "libxeno_core.so"
-linux.release.x86_64 = "libxeno_core.so"

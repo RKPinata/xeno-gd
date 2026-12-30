@@ -1,4 +1,4 @@
-/// The reactive graph and the parts of alien-signals' algorithm that never run user code, except
+/// The reactive graph and the parts of xeno's algorithm that never run user code, except
 /// for the nodes of a `ReactiveSystem`: see system.blood.
 ///
 /// Nodes and links live in two lists and point at each other by index. Index 0 means none.

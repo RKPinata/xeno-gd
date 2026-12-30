@@ -1,0 +1,13 @@
+[configuration]
+entry_symbol = "xeno_init"
+compatibility_minimum = 4.5
+
+[libraries]
+linux.debug.x86_64 = "libxeno_core.linux.x86_64.so"
+linux.release.x86_64 = "libxeno_core.linux.x86_64.so"
+linux.debug.arm64 = "libxeno_core.linux.arm64.so"
+linux.release.arm64 = "libxeno_core.linux.arm64.so"
+windows.debug.x86_64 = "xeno_core.windows.x86_64.dll"
+windows.release.x86_64 = "xeno_core.windows.x86_64.dll"
+macos.debug.arm64 = "libxeno_core.macos.arm64.dylib"
+macos.release.arm64 = "libxeno_core.macos.arm64.dylib"

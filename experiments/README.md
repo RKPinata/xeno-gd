@@ -15,7 +15,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [`sync_each`](sync_each) | Designed and tested. Next: add it to the addon, with tests in `tests/`, a docs page and a new inventory recipe |
 | [Small native core in Rust](native) | A spike, 7 to 17 times faster than GDScript. Not safe to use, see below |
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
-| [All of xeno in Blood](core) | In progress. xeno's real algorithm, tested with xeno's own tests |
+| [All of xeno in Blood](../native) | Grew into xeno's native version |
 | [Huge crowds](crowd) | Shelved as a separate problem |
 
 ## The problem
