@@ -33,7 +33,13 @@ The port follows alien-signals 3.2.1 plus the `trigger` fix that is on its main 
 
 **Stopping is safe at any moment.** In upstream, an effect that is stopped by its own run, or by a cleanup during teardown, can run once more, leave nested effects running, lose the cleanup it returned, corrupt the graph or throw a `TypeError`. Here it stops, along with everything its run created, and its cleanup runs.
 
+**No effect goes deaf.** In upstream, an effect that writes a signal behind a computed it has read misses later writes, if its own writes reach the computed twice in one run: two writes, or one that the computed reads along two ways. Here it runs again at the next write.
+
+**A running effect is not queued because of its nested effects.** Upstream queues an effect together with the nested one that a write reaches, even in the middle of its own run. Then it can run again inside that run, without end, or never again if it has no dependency at that moment. Here only the nested one is queued.
+
 **One recompute more, rarely.** When a computed loses its last subscriber during its own evaluation, upstream forgets to detach it from what it reads. Here it is detached, so a computed it was reading may run once more on its next read. That only shows if the getter has side effects or uses its previous result.
+
+A few of the fuzzer's programs in 100,000 still differ, because of an effect inside a computed whose cleanup writes. `--shrink 9:713` shows one.
 
 **Effects must have an owner.** Upstream allows effects without one, which JavaScript can garbage collect. Godot counts references, and an effect and what it reads refer to each other, so it would never be freed.
 

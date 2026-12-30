@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A state that starts as a number, a boolean or text keeps that type. Start it with `X.state()` if it has to hold `null` or different types.
 - Adding many children to a node that owns listeners is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
 
+### Fixed
+
+- A listener that writes to a state behind a derived value it has read no longer misses later changes of that state. This happened if its writes reached the derived value twice in one run, for example with two writes.
+- A listener that has nested listeners no longer runs again in the middle of its own run, possibly without end, when it writes to a state that a nested one reads. It also no longer stops reacting if it stops that nested listener in the same batch.
+
 ## 0.1.0 - 2026-12-30
 
 ### Added

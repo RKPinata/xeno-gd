@@ -35,6 +35,8 @@ pub const DIRTY: u32 = 16
 pub const PENDING: u32 = 32
 /// Has listeners or scopes among its dependencies.
 pub const HAS_CHILD: u32 = 64
+/// The flags of a listener that is running.
+pub const RUNNING: u32 = 6  // WATCHING | RECURSED_CHECK
 
 @derive(Copy, Eq)
 pub enum Kind {
@@ -125,6 +127,8 @@ pub struct Bins {
     deeper: Vec<u64>,
     /// The same for `free_getters`.
     freeing: u64,
+    /// Pending nodes that writes of the running listeners went through. See `let_through`.
+    passed: Vec<u64>,
     /// The states whose text is being made. Their values can contain themselves.
     printing: Vec<u64>,
     /// The turns of threads that do not have the graph. The first is the main thread's place.
@@ -205,7 +209,7 @@ pub fn Kept.new(api: u64) -> Kept {
     let links: Vec<Link> = []
     links.push(NO_LINK)
     let bins: Vec<Bins> = []
-    bins.push(Bins { guest: false, vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], freeing: 0, printing: [], away })
+    bins.push(Bins { guest: false, vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], freeing: 0, passed: [], printing: [], away })
     Kept {
         api, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
         run_depth: 0, calls: 0, messy: false,
@@ -346,7 +350,7 @@ pub fn Graph.usage(g: Graph, what: u64) -> u64 {
         0 => g.it.nodes.len() - 1 - g.it.bins[0].free_nodes.len(),
         1 => g.it.links.len() - 1 - g.it.bins[0].free_links.len(),
         2 => g.it.queue.len() - g.it.head,
-        _ => g.it.head + g.it.stack.len() + g.it.run_depth + g.it.calls + g.it.bins[0].vars.len() + g.it.bins[0].funs.len() + g.it.bins[0].objects.len(),
+        _ => g.it.head + g.it.stack.len() + g.it.run_depth + g.it.calls + g.it.bins[0].vars.len() + g.it.bins[0].funs.len() + g.it.bins[0].objects.len() + g.it.bins[0].passed.len(),
     }
 }
 
@@ -447,6 +451,7 @@ pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs 
             flags = 0
         } else if flags & RECURSED_CHECK == 0 {
             g.it.nodes[sub].flags = (flags & without(RECURSED)) | PENDING
+            if inner_write && !made { g.it.bins[0].passed.push(sub) }
         } else if flags & (DIRTY | PENDING) == 0 && g.is_confirmed(current, sub) {
             g.it.nodes[sub].flags = flags | RECURSED | PENDING
             flags = flags & MUTABLE
@@ -472,6 +477,17 @@ pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs 
         while current == 0 && g.it.stack.len() > base { current = g.it.stack.pop() ?? 0 }
         if current == 0 { return }
         next = g.it.links[current].next_sub
+    }
+}
+
+/// To call when a listener has run. Without the flag, the next write would stop at these nodes, and
+/// never get through to that listener. During the run nothing needs it: all that is behind them is
+/// queued already, or running.
+@inline(never)
+pub fn Graph.let_through(mut g: Graph) {
+    while g.it.bins[0].passed.len() > 0 {
+        let n = g.it.bins[0].passed.pop() ?? 0
+        if g.it.nodes[n].flags & PENDING != 0 { g.it.nodes[n].flags = g.it.nodes[n].flags | RECURSED }
     }
 }
 
@@ -502,7 +518,8 @@ pub fn Graph.is_confirmed(g: Graph, check: u64, sub: u64) -> bool {
     false
 }
 
-/// Queues a listener behind its not yet queued ancestors: outer before inner.
+/// Queues a listener behind its not yet queued ancestors: outer before inner. Not one that is
+/// running, or it would run again in the middle of its run.
 pub fn Graph.notify(mut g: Graph, node: u64) {
     let first = g.it.queue.len()
     let n = node
@@ -510,10 +527,11 @@ pub fn Graph.notify(mut g: Graph, node: u64) {
         g.it.queue.push(n)
         g.pin(n)
         g.it.nodes[n].flags = g.it.nodes[n].flags & without(WATCHING)
-        let up = g.it.nodes[n].subs
-        if up == 0 { break }
-        n = g.it.links[up].sub
-        if g.it.nodes[n].flags & WATCHING == 0 { break }
+        while g.it.nodes[n].subs != 0 {
+            n = g.it.links[g.it.nodes[n].subs].sub
+            if g.it.nodes[n].flags & RUNNING != RUNNING { break }
+        }
+        if g.it.nodes[n].flags & RUNNING != WATCHING { break }
     }
     let last = g.it.queue.len() - 1
     while first < last {

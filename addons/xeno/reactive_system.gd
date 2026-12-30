@@ -18,6 +18,11 @@ const PENDING: int = ReactiveNode.Flags.PENDING
 # Suspended traversals. Shared by every (possibly re-entrant) traversal, each of
 # which pops exactly what it pushed, so walking the graph allocates nothing.
 var _stack: Array[ReactiveLink] = []
+# How many listeners are running, one inside the other. Only ReactiveRuntime counts
+# them, and only it empties _passed. In any other system both stay as they are.
+var _run_depth: int = 0
+# Pending nodes that writes of the running listeners went through. See _let_through().
+var _passed: Array[ReactiveNode] = []
 
 
 ## Re-evaluates a stale dependency. Returns whether its value changed.
@@ -120,6 +125,8 @@ func propagate(from: ReactiveLink, inner_write: bool) -> void:
 			flags = 0
 		elif not (flags & RECURSED_CHECK):
 			sub.flags = (flags & ~RECURSED) | PENDING
+			if _run_depth > 0:
+				_passed.push_back(sub)
 		elif not (flags & (DIRTY | PENDING)) and _is_valid_link(current, sub):
 			sub.flags = flags | RECURSED | PENDING
 			flags &= MUTABLE
@@ -229,6 +236,17 @@ func shallow_propagate(from: ReactiveLink) -> void:
 			if (flags & (WATCHING | RECURSED_CHECK)) == WATCHING:
 				_notify(sub)
 		current = current.next_sub
+
+
+# To call when a listener has run. Without the flag, the next write would stop at these
+# nodes, and never get through to that listener. During the run nothing needs it:
+# all that is behind them is queued already, or running.
+func _let_through() -> void:
+	var passed: Array[ReactiveNode] = _passed
+	_passed = []  # Letting go of a node can run a destructor that writes.
+	for node: ReactiveNode in passed:
+		if node.flags & PENDING:
+			node.flags |= RECURSED
 
 
 # Whether the way up to the node, the last [param depth] links, went through it before.

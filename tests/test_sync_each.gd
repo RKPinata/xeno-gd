@@ -707,6 +707,18 @@ func test_a_container_that_is_freed_while_its_rows_are_made() -> void:
 	assert_engine_error_count(0)
 
 
+func test_a_derived_list_that_its_new_rows_change_goes_on() -> void:
+	_list.value = [1, 2]
+	var all: ReactiveDerived = X.derived(func() -> Array: return _list.value)
+	X.sync_each(all, _box, func(item: int) -> Node:
+		if item < 3:
+			_list.value += [item * 10]
+		return _build(item))
+	for item: int in [98, 99]:
+		_list.value += [item]
+		assert_eq(_shown(), _list.value)
+
+
 # --- mistakes --------------------------------------------------------------
 
 

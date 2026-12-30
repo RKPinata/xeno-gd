@@ -346,7 +346,7 @@ priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
         if g.it.nodes[n].active && !g.it.nodes[n].cleanup.is_empty() { g.run_cleanup(n) }
         if !g.it.nodes[n].active { return }
         g.it.nodes[n].deps_tail = 0
-        g.it.nodes[n].flags = WATCHING | RECURSED_CHECK
+        g.it.nodes[n].flags = RUNNING
         g.it.cycle += 1
         g.execute(n)
         g.purge_deps(n)
@@ -365,6 +365,7 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.it.run_depth -= 1
     g.leave(before)
     g.it.nodes[n].flags = g.it.nodes[n].flags & without(RECURSED_CHECK)
+    if g.it.bins[0].passed.len() > 0 { g.let_through() }
     if result.kind == T_CALLABLE {
         let old = g.it.nodes[n].cleanup
         let cleanup = NO_FUN
