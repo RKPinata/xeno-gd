@@ -91,10 +91,10 @@ onBeforeUnmount(() => { clearTimeout(timer); measure?.disconnect() })
 
 const count = (which: (line: Line) => boolean) => LINES.filter((line) => !line.code.startsWith('#') && which(line)).length
 const sentence = computed(() => ({
-  hand: `An enemy and its health bar, wired by hand: ${count(() => true)} lines.`,
-  loose: 'The red lines are only wiring.',
-  fallen: 'The red lines are only wiring.',
-  xeno: `The same enemy and the same bar: ${count((line) => !goes(line))} lines.`,
+  hand: `An enemy and its health bar in plain Godot: ${count(() => true)} lines.`,
+  loose: 'The red lines only keep the two in sync.',
+  fallen: 'The red lines only keep the two in sync.',
+  xeno: `The same enemy and bar with xeno: ${count((line) => !goes(line))} lines.`,
 }[phase.value]))
 </script>
 
@@ -106,7 +106,7 @@ const sentence = computed(() => ({
         <code v-html="paint(isThere && line.xeno ? line.xeno : line.code)" />
       </p>
     </div>
-    <Controls class="controls" label="By hand or with xeno" :sentence="sentence" :actions="[{ label: phase === 'hand' ? 'Switch to xeno' : 'Switch back', run: swap }]" />
+    <Controls class="controls" label="In plain Godot or with xeno" :sentence="sentence" :actions="[{ label: phase === 'hand' ? 'Switch to xeno' : 'Switch back', run: swap }]" />
   </div>
 </template>
 

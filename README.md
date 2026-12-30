@@ -5,7 +5,7 @@
   </picture>
 </a>
 
-xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
+xeno keeps Godot nodes in sync with your game's state, so you don't need a setter and a signal for every value. You write GDScript, and the core is native.
 
 <p align="center">
   <a href="https://xeno-gd.vercel.app/"><b>Website</b></a> ·

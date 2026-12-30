@@ -18,7 +18,7 @@ const inline = (type: string, path: string) =>
 
 export default defineConfig({
   title: 'xeno',
-  description: 'Keeps Godot 4 nodes in sync with your game\'s state, without a setter and a signal for every value. You write GDScript. The core is native.',
+  description: 'Keeps Godot 4 nodes in sync with your game\'s state, so you don\'t need a setter and a signal for every value. You write GDScript, and the core is native.',
   lang: 'en',
   base,
   srcExclude: ['README.md'],
