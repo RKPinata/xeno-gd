@@ -31,7 +31,9 @@ func _init(parent: Node, build: Callable, sort_key: Callable) -> void:
 func start(source: Variant) -> ReactiveScope:
 	var scope: ReactiveScope = X.scope(Callable(), _parent)
 	_scope = scope
-	if _parent == null or not _build.is_valid() or (_is_sorted and not _sort_key.is_valid()):
+	var read: Callable = source if source is Callable else X._read.bind(source)
+	if (_parent == null or not read.is_valid() or not _build.is_valid()
+			or (_is_sorted and not _sort_key.is_valid())):
 		push_error("X.sync_each needs a node to put the rows in, and functions that it can call.")
 		scope.stop()
 		return scope
@@ -46,7 +48,10 @@ func start(source: Variant) -> ReactiveScope:
 			X.sync(func() -> Callable: return func() -> void: link.stop()))
 	scope.run(func() -> void:
 		X.sync(func() -> void:
-			var list: Variant = X._read(source)
+			if not read.is_valid():
+				scope.stop()  # The object behind it was freed.
+				return
+			var list: Variant = read.call()
 			var items: Array = [] if list == null else list  # Nothing to show yet.
 			X.untracked(_update.bind(items.duplicate()))))
 	return scope
@@ -54,7 +59,7 @@ func start(source: Variant) -> ReactiveScope:
 
 func _update(items: Array) -> void:
 	if not _scope.active:
-		return
+		return  # A cleanup changed the list while it was being stopped.
 	# Most changes leave the start and the end of the list alone.
 	var old_end: int = _items.size()
 	var end: int = items.size()
@@ -105,7 +110,7 @@ func _update(items: Array) -> void:
 		_enter(entry)
 
 
-# Moves the rows from one place to another behind the ones before them.
+# Puts the rows in a range in order, each behind the one before it.
 func _line_up(from: int, to: int) -> void:
 	var before: Node = _row_before(from)
 	for i: int in range(from, to):

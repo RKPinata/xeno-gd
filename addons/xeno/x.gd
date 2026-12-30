@@ -196,8 +196,6 @@ static func is_scope(value: Variant) -> bool:
 
 
 static func _read(source: Variant) -> Variant:
-	if source is Callable:
-		return (source as Callable).call()
 	if source is ReactiveState:
 		return (source as ReactiveState).value
 	if source is ReactiveDerived:

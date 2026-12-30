@@ -29,6 +29,11 @@ class Screen extends Node:
 
 ## Something with functions that can go away.
 class Maker extends RefCounted:
+	var list: ReactiveState
+
+	func items() -> Array:
+		return list.value
+
 	func build(item: Variant) -> Node:
 		return Rows.row_of(item)
 
@@ -213,6 +218,17 @@ func test_state_read_by_build_builds_only_that_row_again() -> void:
 	assert_eq(_titles(), "a b")
 
 
+func test_state_read_in_ready_does_not_build_the_row_again() -> void:
+	var level: ReactiveState = X.state(1)
+	_list.value = ["a"]
+	X.sync_each(_list, _box, func(item: String) -> Node:
+		var row: Node = _build(item)
+		row.ready.connect(func() -> void: row.set_meta("level", level.value))
+		return row)
+	level.value = 2
+	assert_eq(_built, ["a"])
+
+
 func test_no_row_for_null_until_there_is_one() -> void:
 	var b: Tower = Tower.new("b")
 	_list.value = [Tower.new("a"), b, Tower.new("c")]
@@ -258,19 +274,36 @@ func test_a_row_that_was_taken_out_does_not_disturb_the_others() -> void:
 	for sort_key: Callable in [Callable(), func(item: String) -> String: return item]:
 		var hand: Node = Node.new()
 		add_child(hand)
+		for i: int in 5:  # So that its index there says nothing about its old place.
+			hand.add_child(Rows.row_of("card"))
 		_list.value = ["b", "c", "e"]
 		var scope: ReactiveScope = X.sync_each(_list, _box, _build, sort_key)
 		var row: Node = _rows()[1]
 		row.reparent(hand)
 		_list.value = ["b", "c", "d", "e"]
 		assert_eq(_shown(), ["b", "d", "e"])
-		assert_eq(_shown(hand), ["c"])
+		assert_eq(_shown(hand).back(), "c")
+		_list.value = ["e", "c", "d", "b"]
+		assert_eq(_shown(), ["e", "d", "b"] if sort_key.is_null() else ["b", "d", "e"])
 		_list.value = ["b", "d", "e"]
 		assert_true(row.is_queued_for_deletion())
 		scope.stop()
 		await wait_process_frames(1)
 		hand.free()
 	assert_engine_error_count(0)
+
+
+func test_a_row_that_was_taken_out_and_put_back() -> void:
+	var hand: Node = Node.new()
+	add_child_autofree(hand)
+	_list.value = ["a", "b", "c"]
+	X.sync_each(_list, _box, _build)
+	var row: Node = _rows()[0]
+	row.reparent(hand)
+	row.reparent(_box)
+	assert_eq(_shown(), ["b", "c", "a"], "Godot adds it at the end")
+	_list.value = ["a", "c", "b"]
+	assert_eq(_shown(), ["a", "c", "b"])
 
 
 func test_a_row_that_the_game_frees() -> void:
@@ -319,6 +352,31 @@ func test_equal_keys_follow_the_list() -> void:
 	_list.value = [towers[3], towers[1], towers[0]]
 	assert_eq(_titles(), "d b a")
 	assert_eq(_built.size(), 4)
+
+
+func test_rows_that_are_in_order_are_not_moved() -> void:
+	var changes: Array[int] = [0]
+	_box.child_order_changed.connect(func() -> void: changes[0] += 1)
+	_list.value = [Tower.new("a", 3), Tower.new("b", 1), Tower.new("c", 2), Tower.new("d", 0)]
+	X.sync_each(_list, _box, _build, _by_level)
+	assert_eq(_titles(), "d b c a")
+	assert_eq(changes[0], 4, "Once for each row that came")
+	_list.value[0].level.value = 4
+	assert_eq(changes[0], 4)
+
+
+# Godot refuses to move children while their parent enters the tree.
+func test_ready_that_changes_a_key_but_not_the_order() -> void:
+	var box: Node = Node.new()
+	_list.value = _towers(3)
+	X.sync_each(_list, box, func(tower: Tower) -> Node:
+		var row: Node = _build(tower)
+		row.ready.connect(func() -> void: tower.level.value -= 0.5)
+		return row, _by_level)
+	_list.value[0].level.value = -1
+	add_child_autofree(box)
+	assert_eq(_titles(box), "a b c")
+	assert_engine_error_count(0)
 
 
 func test_keys_of_every_kind() -> void:
@@ -371,6 +429,22 @@ func test_a_key_that_cannot_be_sorted_is_reported() -> void:
 	X.sync_each(_list, _box, _build, func(tower: Tower) -> Variant: return tower.level)
 	assert_push_error("X.sync_each cannot sort by <ReactiveState: 2>.")
 	assert_eq(_titles(), "a")
+
+
+func test_other_keys_that_cannot_be_sorted() -> void:
+	for key: Variant in [{hp = 1}, _build, _box.ready]:
+		_list.value = [Tower.new("a", key), Tower.new("b", 1)]
+		var scope: ReactiveScope = X.sync_each(_list, _box, _build, _by_level)
+		assert_eq(_titles(), "a b")
+		scope.stop()
+	assert_push_error_count(3)
+
+
+func test_a_sort_key_that_cannot_be_called_with_the_item() -> void:
+	_list.value = ["b", 1, "a"]
+	X.sync_each(_list, _box, _build, func(item: String) -> String: return item)
+	assert_eq(_shown(), [1, "a", "b"])
+	assert_engine_error("Cannot convert argument 1 from int to String")
 
 
 func test_an_error_in_a_sort_key_leaves_the_other_rows_in_order() -> void:
@@ -447,16 +521,22 @@ func test_stops_with_the_node_that_builds_the_rows() -> void:
 
 
 func test_stops_when_the_object_of_a_function_is_gone() -> void:
-	for is_sorting: bool in [false, true]:
+	for gone: String in ["source", "build", "sort_key"]:
 		var maker: Maker = Maker.new()
+		maker.list = _list
+		var source: Variant = _list
+		if gone == "source":
+			source = maker.items
 		_list.value = [1]
 		var scope: ReactiveScope = X.sync_each(
-				_list, _box, _build if is_sorting else maker.build,
-				maker.sort_key if is_sorting else Callable())
+				source, _box, maker.build if gone == "build" else _build,
+				maker.sort_key if gone == "sort_key" else Callable())
+		assert_eq(_shown(), [1], gone)
+		source = null
 		maker = null
 		_list.value = [1, 2]
-		assert_false(scope.active)
-		assert_eq(_shown(), [])
+		assert_false(scope.active, gone)
+		assert_eq(_shown(), [], gone)
 	assert_engine_error_count(0)
 
 
@@ -553,6 +633,78 @@ func test_stopping_in_the_middle_is_quiet() -> void:
 	assert_eq(_box.get_child_count(), 0)
 	assert_no_new_orphans()
 	assert_engine_error_count(0)
+	assert_push_warning_count(0)
+
+
+func test_a_cleanup_that_changes_the_list_on_stop() -> void:
+	_list.value = ["a", "b"]
+	var scope: ReactiveScope = X.sync_each(_list, _box, func(item: String) -> Node:
+		X.sync(func() -> Callable: return func() -> void: _list.value = ["c"])
+		return _build(item))
+	scope.stop()
+	assert_eq(_built, ["a", "b"])
+	assert_eq(_shown(), [])
+
+
+func test_a_cleanup_that_sorts_another_row_that_left() -> void:
+	var towers: Array = _towers(5)
+	_list.value = towers
+	X.sync_each(_list, _box, func(tower: Tower) -> Node:
+		if tower == towers[0]:
+			X.sync(func() -> Callable: return func() -> void: towers[1].level.value = 1)
+		return _build(tower), _by_level)
+	_list.value = [towers[2], towers[3], towers[4]]
+	_list.value = [towers[4], towers[3], towers[2]]
+	towers[2].level.value = -1
+	towers[3].level.value = 2
+	assert_eq(_titles(), "c e d")
+
+
+func test_a_build_that_removes_its_own_item() -> void:
+	var a: Tower = Tower.new("a")
+	var b: Tower = Tower.new("b")
+	var hero: Node = Rows.row_of("hero")
+	add_child_autofree(hero)
+	for is_own_row: bool in [true, false]:
+		a.level.value = 0
+		_list.value = [a, b]
+		var scope: ReactiveScope = X.sync_each(_list, _box, func(tower: Tower) -> Node:
+			if tower.level.value == 1:
+				_list.value = [b]
+				return Rows.row_of(tower) if is_own_row else hero
+			return Rows.row_of(tower), _by_level)
+		a.level.value = 1
+		assert_eq(_titles(), "b")
+		scope.stop()
+	await wait_process_frames(1)
+	assert_true(is_instance_valid(hero), "It is not ours to free")
+	assert_no_new_orphans()
+	assert_engine_error_count(0)
+
+
+func test_a_container_that_is_freed_while_its_rows_are_made() -> void:
+	for where: String in ["build", "build of no row", "sort_key", "cleanup"]:
+		var box: Array[Node] = [Node.new()]
+		add_child(box[0])
+		var is_on: Array[bool] = [false]
+		var free_at: Callable = func(at: String) -> void:
+			if at == where and is_on[0]:
+				is_on[0] = false
+				box[0].free()
+		_list.value = [0]
+		var scope: ReactiveScope = X.sync_each(_list, box[0], func(_item: int) -> Node:
+			X.sync(func() -> Callable: return free_at.bind("cleanup"))
+			free_at.call("build")
+			free_at.call("build of no row")
+			return null if where == "build of no row" else Node.new(), func(item: int) -> int:
+				free_at.call("sort_key")
+				return item)
+		is_on[0] = true
+		_list.value = [1, 2, 3]
+		assert_false(scope.active, where)
+	await wait_process_frames(1)
+	assert_no_new_orphans()
+	assert_engine_error_count(0)
 
 
 # --- mistakes --------------------------------------------------------------
@@ -567,13 +719,28 @@ func test_no_container() -> void:
 func test_functions_that_do_not_exist() -> void:
 	assert_false(X.sync_each(_list, _box, Callable(self, "_no_such_function")).active)
 	assert_false(X.sync_each(_list, _box, _build, Callable(self, "_no_such_function")).active)
-	assert_push_error_count(2)
+	assert_false(X.sync_each(Callable(self, "_no_such_function"), _box, _build).active)
+	assert_push_error_count(3)
 
 
 func test_a_build_that_adds_the_row_itself() -> void:
 	_list.value = ["a"]
 	X.sync_each(_list, _box, func(item: String) -> void: _box.add_child(_build(item)))
 	assert_push_error("has to return the row, not add it")
+
+
+func test_no_row_while_another_one_is_made_is_no_mistake() -> void:
+	var a: Tower = Tower.new("a")
+	var b: Tower = Tower.new("b")
+	_list.value = [a, b]
+	X.sync_each(_list, _box, func(tower: Tower) -> Node:
+		if tower.level.value == 1 and tower == b:
+			a.level.value = 1  # Builds the row of a again.
+			return null
+		return _build(tower))
+	b.level.value = 1
+	assert_eq(_titles(), "a")
+	assert_push_error_count(0)
 
 
 func test_a_build_that_returns_something_else() -> void:
@@ -592,6 +759,19 @@ func test_a_build_that_returns_a_node_from_elsewhere() -> void:
 	_list.value = []
 	assert_false(hero.is_queued_for_deletion())
 	assert_engine_error("already has a parent")
+
+
+func test_a_container_that_is_busy() -> void:
+	var box: Node = Node.new()
+	var child: Node = Node.new()
+	box.add_child(child)
+	_list.value = ["a"]
+	child.ready.connect(func() -> void: X.sync_each(_list, box, _build))
+	add_child(box)
+	assert_engine_error("Parent node is busy")
+	box.free()
+	await wait_process_frames(1)
+	assert_no_new_orphans()
 
 
 # --- random programs -------------------------------------------------------
