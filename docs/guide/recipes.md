@@ -40,9 +40,9 @@ When the HUD is freed, for example by a scene change, its listeners stop and the
 
 An autoload is a global name, so using one does not tie a lambda to a node. A listener that touches only `GameState` needs `self` as its [owner](./lifetime.md): `X.sync(func(): print(GameState.score.value), self)`.
 
-## Save and Load
+## Save, Load, and Reset
 
-When the player quits and comes back later, the game should continue where it was. For this, save the values, not the states. `store_var` keeps their types:
+When the player quits and comes back later, the game should continue where it was. When they start a new game, nothing of the old one should be left. We could write a function for each that goes through the states one by one. However, every value is then listed in three functions, and if we forget one, nothing tells us. Instead, list the states that belong in a save once, in a dictionary, and let all three functions use it:
 
 ```gdscript
 # game_state.gd
@@ -51,33 +51,68 @@ extends Node
 const PATH := "user://save.dat"
 
 var health := X.state(100)
-var player_name := X.state("")
+var items := X.state([])
+var is_menu_open := X.state(false)
+
+# What belongs in a save, under its name in the file.
+var _saved := {
+	"health": health,
+	"items": items,
+}
+var _first_values := get_values()
+
+func new_game():
+	set_values({})
 
 func save_game():
 	var file := FileAccess.open(PATH, FileAccess.WRITE)
-	file.store_var({"health": health.value, "name": player_name.value})
+	file.store_var(get_values())
 
 func load_game():
-	if not FileAccess.file_exists(PATH):
-		return
-	var file := FileAccess.open(PATH, FileAccess.READ)
-	var data: Dictionary = file.get_var()
+	if FileAccess.file_exists(PATH):
+		var file := FileAccess.open(PATH, FileAccess.READ)
+		set_values(file.get_var())
+
+func get_values() -> Dictionary:
+	var values := {}
+	for key in _saved:
+		values[key] = _saved[key].value
+	return values.duplicate(true)
+
+# A value that is missing gets its first value.
+func set_values(values: Dictionary):
+	var all := values.merged(_first_values).duplicate(true)
 	X.batch(func():
-		health.value = data.get("health", 100)
-		player_name.value = data.get("name", ""))
+		for key in _saved:
+			_saved[key].value = all[key])
 ```
 
-The batch updates the screen once, when everything is loaded. The second argument of `get` is for saves from before a value existed.
+`is_menu_open` is not in the dictionary, so it is not saved, and loading leaves it alone. A new game is a load without any values: each state gets its first value. The same happens to a value that is missing in a save from an older version of the game. The batch updates the screen once, when everything is set.
 
-If you want a file that people can read, save `JSON.stringify(JSON.from_native(data))` and load it with `JSON.to_native(JSON.parse_string(text))`. Plain JSON has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. Vectors and colors come back as text.
+Why do both functions call `duplicate(true)`? The game may [change an array in place](./state.md#change-arrays-and-dictionaries). Without the copies, `items` and `_first_values` would share one array. An item that the player finds would then also be in the next new game.
 
-If a file can be edited by players or comes from a server, read each value into a typed variable first. Text where a number should be is then an error at that line:
+There are two things to remember when you add a state:
 
-<!-- given: var health := X.state(100) -->
-<!-- given: var data := {"health": 90.0} -->
+- **Add it to `_saved`.** Nothing warns you if you forget, and the value then stays the same in a new game.
+- **Declare it above `_saved`.** Godot sets up member variables from top to bottom, so a state that comes later is still `null` there, which is an error when the game starts.
+
+You can rename a variable later. As long as its name in the file stays the same, old saves still load.
+
+### Save as JSON
+
+If you want a save as text, for example to send it to a server, use `JSON.stringify(JSON.from_native(get_values()))` and load it with `set_values(JSON.to_native(JSON.parse_string(text)))`. This writes the type next to each value, so all of them stay as they were.
+
+Plain JSON, such as `{"health": 90}`, has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. But a number **inside** an array or dictionary stays `90.0`, because the state converts only the value that it holds itself. Use `int()` on such numbers before you pass them on. Vectors and colors come back as text.
+
+If a file comes from a server or can be edited by players, also read each value into a typed variable first. Text where a number should be is then an error at that line, before anything is loaded:
+
+<!-- given: var data := {"health": 90.0, "items": []} -->
+<!-- given: func set_values(_values: Dictionary): pass -->
 ```gdscript
-var loaded_health: int = data.health
-health.value = loaded_health
+func load_data():
+	var loaded_health: int = data.health
+	var loaded_items: Array = data.items
+	set_values({"health": loaded_health, "items": loaded_items})
 ```
 
 ## Show the Items of an Inventory
