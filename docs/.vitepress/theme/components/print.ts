@@ -9,7 +9,7 @@
 // One renderer draws for every canvas on the page, and only when a creature moves.
 
 import * as THREE from 'three'
-import { FALL, FLAT, LINE, REACH, SPAN, THICK, TILT } from './outline'
+import { FALL, FLAT, LINE, NOSE, OPEN, REACH, SHUT, SPAN, TEMPLE, THICK, TILT } from './outline'
 
 export interface Inks { ink: string; ground: string; shade: string; signal: string; deep: string; thin: string; night: boolean }
 
@@ -37,6 +37,8 @@ export interface Pose {
   squash: number
   /** 0 is gone, 1 is there. */
   here: number
+  /** How much of its form shows: at 0 it is the flat drawing of Specimen.vue, at 1 it has all its light and its shadow. */
+  form: number
 }
 
 /** Where the light is: to the left, above and in front. */
@@ -75,7 +77,7 @@ const hatch = /* glsl */ `
 const body = /* glsl */ `
   uniform vec3 ink, ground, signal;
   uniform vec3 deep, thin; // the tone inside the ink, and on the body where the ink has gone
-  uniform float night, level, was, eyes, alert, asked, pointed, unit;
+  uniform float night, level, was, eyes, alert, asked, pointed, unit, form;
   uniform mat3 normalMatrix;
   varying vec3 at;
   ${hatch}
@@ -95,10 +97,10 @@ const body = /* glsl */ `
   }
   // A leaf between two points, as the overlap of two circles.
   float leaf(vec2 p, float open) {
-    vec2 a = vec2(-21.5, 18.0), b = vec2(-6.0, 4.0);
+    vec2 a = vec2(${(-TEMPLE[0]).toFixed(1)}, ${TEMPLE[1].toFixed(1)}), b = vec2(${(-NOSE[0]).toFixed(1)}, ${NOSE[1].toFixed(1)});
     vec2 along = normalize(b - a), q = p - (a + b) * 0.5;
     q = vec2(dot(q, along), abs(dot(q, vec2(-along.y, along.x))));
-    float h = length(b - a) * 0.5, s = mix(0.8, 4.5, open);
+    float h = length(b - a) * 0.5, s = mix(${SHUT.toFixed(1)}, ${OPEN.toFixed(1)}, open);
     float r = (h * h + s * s) / (2.0 * s);
     return length(q + vec2(0.0, r - s)) - r;
   }
@@ -109,17 +111,20 @@ const body = /* glsl */ `
     float light = clamp(dot(facing, normalize(vec3(${LIGHT.join(', ')}))), -0.3, 1.0);
     float lit = smoothstep(-0.1, 1.0, light);
     float h = at.y / ${SPAN.toFixed(1)} + 0.5;
-    float full = 1.0 - step1(level, h);
+    float full = level >= 1.0 ? 1.0 : level <= 0.0 ? 0.0 : 1.0 - step1(level, h); // or its tips would show the other
     float fresh = (1.0 - step1(max(level, was), h)) * step1(min(level, was), h) * step1(0.004, abs(level - was));
     float dark = mix(mix(1.15, 0.42, lit * lit), mix(0.40, 1.2, lit), night);
     float pale = mix(mix(0.42, -0.25, lit), mix(-0.2, 0.36, lit), night);
     pale -= (1.0 - night) * lit * (1.0 - smoothstep(0.0, 0.35, facing.z)); // or it leaves burrs on a bright edge
+    // Its form comes in as lines that swell, from where there is most to show: solid ink opens, and bare skin fills.
+    dark = mix(1.15, dark, form);
+    pale = mix(-0.25, pale, form);
     float cover = mix(hatch(pale, rise), hatch(dark, rise), full);
     // Ink catches the light, and what glows falls into shade: whichever one the page is printed with.
-    float toned = mix(lit * lit, 1.0 - lit, night), bare = mix(1.0 - lit, lit, night);
+    float toned = form * mix(lit * lit, 1.0 - lit, night), bare = form * mix(1.0 - lit, lit, night);
     vec3 color = mix(mix(ground, thin, bare * (1.0 - full)), mix(ink, deep, toned * full), cover);
     // What has just gone is red, with only enough ink on it to stay round.
-    color = mix(color, mix(signal, ink, hatch(mix(0.3, -0.2, lit), rise)), fresh);
+    color = mix(color, mix(signal, ink, hatch(mix(-0.2, mix(0.3, -0.2, lit), form), rise)), fresh);
     // The eyes: cut out of the ink, or drawn with it where there is none left.
     if (facing.z > -0.2 && at.z > 0.0) {
       float d = leaf(vec2(-abs(at.x), at.y), eyes);
@@ -197,10 +202,10 @@ export function createPress() {
   const shared = { scale: { value: 1 } }
   const color = () => ({ value: new THREE.Vector3() })
   const [ink, ground, signal, shade, deep, thin] = [color(), color(), color(), color(), color(), color()]
-  const own = { night: { value: 0 }, level: { value: 0 }, was: { value: 0 }, eyes: { value: 0 }, alert: { value: 0 }, asked: { value: 0 }, pointed: { value: 0 }, unit: { value: 1 } }
+  const own = { night: { value: 0 }, level: { value: 0 }, was: { value: 0 }, eyes: { value: 0 }, alert: { value: 0 }, asked: { value: 0 }, pointed: { value: 0 }, unit: { value: 1 }, form: { value: 1 } }
   const skin = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: body, uniforms: { ...shared, ...own, ink, ground, signal, deep, thin, line: { value: 0 } } })
   const outline = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.BackSide, uniforms: { ...shared, color: ink, cover: { value: 1 }, line: { value: LINE } } })
-  const cast = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, uniforms: { ...shared, color: shade, cover: { value: 1 }, line: { value: 0 } } })
+  const cast = new THREE.ShaderMaterial({ vertexShader: surface, fragmentShader: flat, side: THREE.DoubleSide, transparent: true, premultipliedAlpha: true, depthTest: false, uniforms: { ...shared, color: shade, cover: own.form, line: { value: 0 } } })
 
   const scene = new THREE.Scene()
   const root = new THREE.Group()
@@ -238,6 +243,7 @@ export function createPress() {
     own.alert.value = pose.alert
     own.asked.value = pose.asked
     own.pointed.value = pose.pointed
+    own.form.value = pose.form
   }
 
   const set = (target: { value: THREE.Vector3 }, hex: string) => {
