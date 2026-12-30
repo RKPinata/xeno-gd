@@ -18,7 +18,7 @@ Code that looks inside xeno does not work the same: there is no `ReactiveLink` o
 
 ## Work on it
 
-The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. CI does not build or test the native version, so run the tests yourself.
+The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. CI only builds and tests the native version if you ask for it, see [below](#build-it-in-ci).
 
 ```sh
 native/build.sh native/build                       # makes native/build/addons/xeno for this machine
@@ -34,16 +34,6 @@ python3 native/fuzz/compare.py /tmp/xeno/native /tmp/xeno/gdscript     # random 
 python3 native/fuzz/more.py /tmp/xeno/native /tmp/xeno/prompt          # and with owners, errors and made values
 GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse, threads, long chains
 ```
-
-To release it, build on each system that the download should run on. `build.sh` makes the library for the machine it runs on and leaves the others in the folder alone, so collect them in one `native/build`. Then, with that folder:
-
-```sh
-(cd native/build && zip -r xeno-native.zip addons)
-zip -r native/build/xeno-gdscript.zip addons/xeno
-gh release create v0.1.0 native/build/*.zip --generate-notes
-```
-
-Keep the names of the files: the install instructions download `xeno-native.zip` from the latest release.
 
 | File | What it holds |
 | --- | --- |
@@ -63,3 +53,13 @@ Keep the names of the files: the install instructions download `xeno-native.zip`
 - While a script runs, the core has handed the graph back, so a callback can use xeno freely.
 - After any call that may run a script, only indexes are kept, never what they pointed at. Slots are not reused until nothing runs.
 - Values are let go of only after the graph was handed back, because that can run a script too.
+
+## Build it in CI
+
+CI skips the native version, so that small changes stay quick. To build and test it on every system:
+
+- **In a pull request,** put `[native]` in the title, such as `[native] Faster writes`. It builds then, and again after each push. Take it out to stop that.
+- **For any branch,** start the workflow by hand: `gh workflow run native.yml --ref my-branch`.
+- **For a release,** push a tag such as `v0.1.0`. That also publishes the downloads.
+
+The run has the finished addon as `xeno-native`, to try in a project. The Mac build can wait ten minutes or more for a free machine. You can merge without it.

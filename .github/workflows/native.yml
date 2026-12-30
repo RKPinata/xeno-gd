@@ -1,0 +1,117 @@
+name: Native
+
+# Skipped by default. Builds a pull request with [native] in its title, a version tag, and
+# whatever you start by hand.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    # An edit only counts if it adds [native] to the title.
+    if: >-
+      github.event_name != 'pull_request' || (
+        contains(github.event.pull_request.title, '[native]') && (
+          github.event.action != 'edited' || (
+            github.event.changes.title.from != '' &&
+            !contains(github.event.changes.title.from, '[native]')
+          )
+        )
+      )
+    # A new push replaces the build of the one before. Here and not for the whole workflow, where
+    # a run that is skipped would stop a build too.
+    concurrency:
+      group: native-${{ github.ref }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu 22.04 has Clang 14, which is too old for Blood.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - uses: ./.github/actions/setup-blood
+      - name: Build
+        run: native/build.sh native/build
+      - name: xeno's tests on the native core
+        run: native/test.sh native/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-native-${{ matrix.os }}
+          path: native/build
+
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: xeno-native-ubuntu-24.04
+          path: xeno-native
+      - run: native/fuzz/projects.sh xeno-native "$RUNNER_TEMP/xeno"
+      - name: Random programs, against the GDScript version and alien-signals
+        run: python3 native/fuzz/compare.py "$RUNNER_TEMP/xeno/native" "$RUNNER_TEMP/xeno/gdscript"
+      - name: Random programs, with owners, errors and made values
+        run: python3 native/fuzz/more.py "$RUNNER_TEMP/xeno/native" "$RUNNER_TEMP/xeno/prompt"
+      - name: Misuse
+        run: native/checks/run.sh "$RUNNER_TEMP/xeno/native" typed held values destructors identity threads late misuse deep review
+
+  package:
+    needs: [build, compare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: xeno-native-*
+          merge-multiple: true
+          path: xeno-native
+      - run: find xeno-native -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xeno-native
+          path: xeno-native
+
+  # A tag such as v0.1.0 puts both versions on a release. The names stay the same,
+  # so that releases/latest/download/xeno-native.zip always works.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: xeno-native
+          path: xeno-native
+      - run: (cd xeno-native && zip -r ../xeno-native.zip addons)
+      - run: zip -r xeno-gdscript.zip addons/xeno
+      - run: gh release create "$GITHUB_REF_NAME" xeno-native.zip xeno-gdscript.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
