@@ -133,8 +133,8 @@ Keep a plain setter where one node uses a value that rarely changes. Keep Godot 
 
 ## Read more
 
-- [Sync](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/sync.md), [On change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
+- [Sync](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/sync.md), [On Change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
 - [Lists](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lists.md), to sort and filter rows, and for what keeps a row
-- [Lifetime and owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This listener has no owner"
-- [Errors and limits](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/errors-and-limits.md), for every other message
+- [Lifetime and Owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This listener has no owner"
+- [Errors and Limits](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/errors-and-limits.md), for every other message
 - [Recipes](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/recipes.md): shared state, lists, settings, signals, tweens and tests

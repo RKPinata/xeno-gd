@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
 const started = computed(() => isRunning.value || isDone.value)
 const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
 const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
-const sentence = computed(() => (isDone.value ? 'xeno is done. Refreshing all of it needs 24 more frames.' : `${each.value} You watch one frame, 300 times slower than it is.`))
+const sentence = computed(() => (isDone.value ? 'xeno is done. Refreshing the whole HUD needs 24 more frames.' : `${each.value} You watch one frame, slowed down 300 times.`))
 </script>
 
 <template>

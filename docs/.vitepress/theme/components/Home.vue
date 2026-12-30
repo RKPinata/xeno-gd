@@ -86,7 +86,7 @@ const sentence = computed(() => {
   return {
     health: `\`health\` is now ${step.value}. The bar still shows ${step.before}.`,
     $Bar: `\`X.sync\` runs again, because it reads \`health\`. The bar now shows ${step.value}.`,
-    is_dead: `\`is_dead\` is worked out again, because \`X.on_change\` watches it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so \`fall\` is not called.`}`,
+    is_dead: `\`is_dead\` is computed again, because \`X.on_change\` follows it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so \`fall\` is not called.`}`,
     fall: '`is_dead` has changed, so `X.on_change` calls `fall`.',
   }[step.name]!
 })
@@ -111,7 +111,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section ref="heroBox" class="hero">
       <div class="words">
         <h1>Change health. The&nbsp;bar&nbsp;updates.</h1>
-        <p>xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The&nbsp;core&nbsp;is&nbsp;native.</p>
+        <p>xeno keeps Godot nodes in sync with your game's state, so you don't need a setter and a signal for every value. You write GDScript, and the core is&nbsp;native.</p>
         <Install><a :href="withBase('/guide/introduction.html')">Read the guide</a></Install>
       </div>
       <Gdscript v-model:pointed="pointed" class="script" :lines="script" :marks="steps.marks" />
@@ -122,7 +122,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper">
       <div class="words">
         <h2>Eleven lines you no longer write</h2>
-        <p>By hand, every value needs a setter, a signal and a connection. With xeno, the bar reads the value, and that line runs again when the value changes.</p>
+        <p>In plain Godot, every value that the bar shows needs a setter, a signal, and a connection. If you forget one, the bar shows an old number, and there is no error. With xeno, the bar reads the value, and that line runs again whenever the value changes.</p>
         <p><a :href="withBase('/guide/sync.html')">How sync knows when to run</a></p>
       </div>
       <Rewrite class="whole" />
@@ -130,15 +130,15 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="loud">
       <Race>
-        <p>A HUD shows 100 values, and one of them changes. In plain Godot, the quick way is one signal that refreshes all of them. xeno updates the one label that reads the value, as fast as if you had wired it by&nbsp;hand.</p>
+        <p>A HUD shows 100 values, and one of them changes. In plain Godot, you could refresh the whole HUD with one signal. That is little code, but it writes all 100 labels for one new value. With xeno, only the label that reads the value is updated, as fast as if you had connected it&nbsp;yourself.</p>
       </Race>
-      <p class="small">On the native core, with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
+      <p class="small">This is the native core, with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but then you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
 
     <section class="paper row">
       <div class="words">
         <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p><code>X.sync_each</code> keeps one node for each item, sorted by the value you return. On the native core, removing one item from a list of 500 takes 0.3&nbsp;ms. Building the list again takes 56&nbsp;ms.</p>
+        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 56&nbsp;ms on the native core. Instead, <code>X.sync_each</code> keeps one node for each item, sorted by the value you return. Removing an item takes 0.3&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />
@@ -147,7 +147,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper">
       <div class="words">
         <h2>Free the bar. Its&nbsp;sync&nbsp;stops.</h2>
-        <p>An <code>X.sync</code> belongs to the node that made it, so it never writes to a bar that is gone. There is nothing to disconnect.</p>
+        <p>What happens to an <code>X.sync</code> when its bar is freed? It belongs to the node that made it, so it stops too, and never writes to a bar that is gone. You don't have to disconnect anything.</p>
         <p><a :href="withBase('/guide/lifetime.html')">More on lifetime</a></p>
       </div>
       <Freed />
@@ -156,7 +156,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper">
       <div class="words">
         <h2>One script for every platform</h2>
-        <p>Without a native core, xeno runs in GDScript. That is fast enough for interfaces and game state, and your code stays the same. Godot&nbsp;4.5 or later, MIT&nbsp;license.</p>
+        <p>The native core does not run everywhere. Where it doesn't, you use the GDScript version of xeno. It is slower, but fast enough for interfaces and game state, and your code stays the same. xeno needs Godot&nbsp;4.5 or later, and has the MIT&nbsp;license.</p>
       </div>
       <dl class="whole">
         <div><dt>Native</dt><dd>Windows</dd><dd>Linux</dd><dd>Macs with Apple silicon</dd></div>

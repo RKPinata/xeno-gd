@@ -5,7 +5,7 @@
   </picture>
 </a>
 
-xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
+xeno keeps Godot nodes in sync with your game's state, so you don't need a setter and a signal for every value. You write GDScript, and the core is native.
 
 <p align="center">
   <a href="https://xeno-gd.vercel.app/"><b>Website</b></a> ·
@@ -113,7 +113,7 @@ The [API reference](docs/reference/api.md) has the rest. It is also in the edito
 
 Two things to know before you start:
 
-- **Listeners need an owner**, which stops them when it is freed. A listener finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.sync(fn, self)`. See [Lifetime and owners](docs/guide/lifetime.md).
+- **Listeners need an owner**, which stops them when it is freed. A listener finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.sync(fn, self)`. See [Lifetime and Owners](docs/guide/lifetime.md).
 - **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.mark_changed(state)`. See [State](docs/guide/state.md).
 
 ## Speed
