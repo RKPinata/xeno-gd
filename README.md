@@ -1,16 +1,14 @@
-# xeno
-
-xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
-
 <a href="https://xeno-gd.vercel.app/">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.gif">
-    <img src=".github/assets/hero.gif" alt="A script and the enemy it belongs to, step by step. A hit takes health from 100 to 50: the bar follows, and is_dead stays false. The next hit takes it to 0: the bar follows, is_dead becomes true, and the enemy falls." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner.svg" alt="xeno" width="100%">
   </picture>
 </a>
 
+xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
+
 <p align="center">
-  <a href="https://xeno-gd.vercel.app/"><b>Step through it yourself</b></a> ·
+  <a href="https://xeno-gd.vercel.app/"><b>Website</b></a> ·
   <a href="docs/guide/getting-started.md">Get started</a> ·
   <a href="docs/guide/introduction.md">Guide</a> ·
   <a href="docs/reference/api.md">API</a> ·

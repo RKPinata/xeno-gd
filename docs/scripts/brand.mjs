@@ -19,7 +19,6 @@ const KIT = resolve(DOCS, 'brand')
 
 const INK = '#10231f'
 const ACID = '#d7f04a'
-const CORAL = '#ff6a4d'
 const CREAM = '#eef4e2'
 
 const font = async (family, weight) => {
@@ -28,8 +27,6 @@ const font = async (family, weight) => {
   return opentype.parse(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
 }
 const DISPLAY = await font('bagel-fat-one', 400)
-const TEXT = await font('familjen-grotesk', 600)
-const MONO = await font('martian-mono', 500)
 
 const text = (string, x, y, size, fill, face, anchor = 'start') => {
   const width = face.getAdvanceWidth(string, size)
@@ -69,61 +66,14 @@ write(PUBLIC, 'apple-touch-icon.png', png(icon(0, 0.7), 180))
 write(PUBLIC, 'wordmark.svg', svg(184, 64, wordmark(INK, ACID, INK)))
 write(PUBLIC, 'wordmark-dark.svg', svg(184, 64, wordmark(ACID, INK, CREAM)))
 
+// --- the banner: the name on its own ground ----------------------------------
 
-// --- diagrams ----------------------------------------------------------------
-// One shape per kind of node, everywhere: circle = ref, square = computed,
-// hexagon = effect. The shape carries the meaning, so colour never has to.
-
-const hexagon = (r) => Array.from({ length: 6 }, (_, i) => {
-  const angle = (Math.PI / 3) * i
-  return `${(r * Math.cos(angle)).toFixed(1)} ${(r * Math.sin(angle)).toFixed(1)}`
-}).join('L')
-const SHAPES = {
-  ref: (r) => `<circle r="${r}"/>`,
-  computed: (r) => `<rect x="${-r * 0.92}" y="${-r * 0.92}" width="${r * 1.84}" height="${r * 1.84}" rx="${r * 0.4}"/>`,
-  effect: (r) => `<path d="M${hexagon(r * 1.12)}Z" stroke-linejoin="round"/>`,
-}
-const node = (kind, x, y, r, fill, stroke) =>
-  `<g transform="translate(${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="${r * 0.24}">${SHAPES[kind](r)}</g>`
-
-// A change travelling along the edges: a short dash that moves down each path,
-// starting `at` seconds into a shared cycle. Still where motion is unwelcome.
-const CYCLE = 4
-const pulses = (edges, color, width) => ({
-  style: `
-  <style>
-    .p{stroke-dasharray:22 2000;stroke-dashoffset:24;opacity:0}
-    @media (prefers-reduced-motion:no-preference){${edges.map((edge, i) => `
-      .p${i}{animation:p${i} ${CYCLE}s linear infinite}
-      @keyframes p${i}{0%,${(edge.at / CYCLE) * 100}%{stroke-dashoffset:24;opacity:1}${((edge.at + edge.time) / CYCLE) * 100}%{stroke-dashoffset:${-edge.length};opacity:1}${((edge.at + edge.time) / CYCLE) * 100 + 0.1}%,100%{stroke-dashoffset:${-edge.length};opacity:0}}`).join('')}
-    }
-  </style>`,
-  paths: edges.map((edge, i) =>
-    `<path class="p p${i}" d="${edge.d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`).join(''),
-})
-
-// A value goes in, X sits in the middle, the screen follows.
-const banner = (width, height, ink, ground, eyes, letters) => {
-  const [x, y] = [width - 356, height / 2]
-  const [from, to] = [x - 236, x + 236]
-  const move = pulses([
-    { d: `M${from} ${y}H${x}`, length: 236, at: 0.4, time: 0.7 },
-    { d: `M${x} ${y}H${to}`, length: 236, at: 1.1, time: 0.7 },
-  ], CORAL, 11)
-  return svg(width, height, `${move.style}
+const banner = (width, height, ink, ground, eyes, letters, scale) => svg(width, height, `
   <rect width="${width}" height="${height}" fill="${ground}"/>
-  <path d="M${from} ${y}H${to}" stroke="${ink}" stroke-width="7"/>
-  ${move.paths}
-  <g transform="translate(${x - 142} ${y - 142}) scale(4.440)">${mark(ink, eyes)}</g>
-  ${node('ref', from, y, 38, CORAL, ink)}${node('effect', to, y, 38, ground, ink)}
-  ${text('health', from, y + 84, 18, ink, MONO, 'middle')}${text('$Bar', to, y + 84, 18, ink, MONO, 'middle')}
-  <g transform="translate(70 ${y - 128}) scale(2.700)">${wordmark(ink, eyes, letters)}</g>
-  ${text('Fine-grained reactivity for Godot 4', 80, y + 96, 31, ink, TEXT)}`,
-  'xeno: fine-grained reactivity for Godot 4')
-}
-write(GITHUB, 'banner.svg', banner(1280, 440, INK, ACID, ACID, INK))
-write(GITHUB, 'banner-dark.svg', banner(1280, 440, ACID, INK, INK, CREAM))
-write(GITHUB, 'social-preview.svg', banner(1280, 640, INK, ACID, ACID, INK))
+  <g transform="translate(${width / 2 - 92 * scale} ${height / 2 - 32 * scale}) scale(${scale})">${wordmark(ink, eyes, letters)}</g>`)
+write(GITHUB, 'banner.svg', banner(1280, 360, INK, ACID, ACID, INK, 3.2))
+write(GITHUB, 'banner-dark.svg', banner(1280, 360, ACID, INK, INK, CREAM, 3.2))
+write(GITHUB, 'social-preview.svg', banner(1280, 640, INK, ACID, ACID, INK, 4.4))
 
 // --- the kit -----------------------------------------------------------------
 // Every logo in one folder, for use elsewhere, as SVG and as a large PNG.
