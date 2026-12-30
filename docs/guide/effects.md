@@ -14,6 +14,31 @@ func _ready():
 
 You do not list the dependencies. Every `.value` that the function reads while it runs is one, including reads in functions that it calls. You can also pass a method: `X.effect(update_bar)`.
 
+## Choose between a computed and an effect
+
+A computed works out a value. An effect does something, such as changing a node.
+
+A bar that shows health as a percentage uses both. The percentage is a value, so it is a [computed](./computed.md). Showing it changes a node, so that takes an effect:
+
+```gdscript
+var health := X.ref(100)
+var max_health := X.ref(150)
+var percent := X.computed(func(): return 100.0 * health.value / max_health.value)
+
+func _ready():
+	X.effect(func(): $Bar.value = percent.value)
+```
+
+A computed cannot do the effect's part. It runs only when something reads it, and nodes do not read it:
+
+<!-- given: var health := X.ref(100) -->
+```gdscript
+# Wrong: nothing reads bar, so $Bar never changes.
+var bar := X.computed(func(): $Bar.value = health.value)
+```
+
+In the first example on this page there is nothing to work out, so an effect is enough. An effect can also do a calculation itself, as in the [introduction](./introduction.md#replace-setters-with-an-effect). Use a computed when more than one place needs the result.
+
 ## When effects run
 
 Effects are synchronous. A write runs the effects that depend on it before the next line of your code:

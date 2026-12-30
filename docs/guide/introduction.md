@@ -91,7 +91,7 @@ All effects that depend on a value have run by the time the write to it returns,
 
 - **Work on hundreds of entities every frame.** xeno is written in GDScript, and re-running an effect takes several microseconds. See [Performance](./performance.md).
 - **Values that change every frame and have one reader.** Set the property in `_process()`. Tracking adds cost and saves nothing.
-- **Events.** A ref holds the current value. For something that happens at a moment and leaves no state behind, such as a footstep or an explosion, use a Godot signal.
+- **Events.** A ref holds the current value. For something that happens at a moment and leaves no state behind, such as a footstep or an explosion, use a Godot signal. The two [work together](./recipes.md#use-refs-for-state-and-signals-for-events).
 - **A value with one reader that rarely changes.** A setter is enough.
 - **Threads.** xeno works on the [main thread only](./errors-and-limits.md#main-thread-only).
 

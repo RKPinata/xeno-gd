@@ -43,7 +43,7 @@ Results are compared [the same way as ref values](./refs.md#what-counts-as-a-cha
 
 ## Keep getters free of side effects
 
-You do not control when a getter runs, or whether it does. Use it only to work out a value. Put anything that acts on the game, such as changing a node, playing a sound or writing to a ref, in an [effect](./effects.md) or a [watcher](./watchers.md).
+You do not control when a getter runs, or whether it does. Use it only to work out a value. Put anything that acts on the game, such as changing a node, playing a sound or writing to a ref, in an [effect](./effects.md#choose-between-a-computed-and-an-effect) or a [watcher](./watchers.md).
 
 A computed also sees changes only in refs and computeds. Ordinary variables, node properties and the clock are not tracked:
 
