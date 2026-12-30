@@ -3,5 +3,5 @@ Package {
     name: "xeno_core"
     src: "."
     caps: []
-    ffi: Ffi { symbols: ["xeno_*", "@indirect"] }
+    ffi: Ffi { symbols: ["xeno_*", "@indirect", "GetModuleHandleExW"] }
 }

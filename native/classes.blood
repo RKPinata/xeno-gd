@@ -727,10 +727,25 @@ pub fn finish(at: u64, level: u32) {
     } }
 }
 
+priv extern service Windows {
+    @target(os: "windows")
+    fn get_module_handle_ex(flags: u32, address: u64, mut module: u64) -> i32 = "GetModuleHandleExW";
+}
+
+/// Keeps the library loaded until the program ends. Godot unloads it earlier, but on Windows
+/// Blood asks to be called when a thread ends, and threads end after that.
+priv fn stay_loaded(inside: u64) needs { Windows } {
+    if std.os.target_os() != 2u8 { return }
+    let module: u64 = 0
+    // 1: never unload. 4: find the library by an address inside it.
+    let _ = Windows.get_module_handle_ex(1 | 4, inside, mut module)
+}
+
 /// Godot calls this once, when it loads the library.
 @export("xeno_init")
 pub fn init(find: u64, lib: u64, out: u64) -> u8 {
-    provide { std.Unsafe } { provide { Gd, Ours } {
+    provide { std.Unsafe } { provide { Gd, Ours, Windows } {
+        stay_loaded(std.ffi.CFn.raw(Ours.start()))
         let at = block(find, std.mem.size_of<Api>())
         let n_call = name(find, c"call")
         let method_of = Gd.find(find, c"variant_get_ptr_builtin_method")
