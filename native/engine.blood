@@ -83,7 +83,7 @@ pub fn Graph.mark_changed(mut g: Graph, read: Fun) needs { std.Unsafe, Gd } {
     g.pin(sub)
     let before = g.enter(sub)
     g.it.batch += 1
-    let result = g.call(read, [], false)
+    let result = g.call(read, [])
     g.trash(result)
     g.leave(before)
     g.it.nodes[sub].flags = 0
@@ -145,7 +145,7 @@ pub fn Graph.stop_scope(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 pub fn Graph.run_in_scope(mut g: Graph, n: u64, f: Fun) -> Var needs { std.Unsafe, Gd } {
     let before = g.enter(n)
     g.pin(n)
-    let result = g.call(f, [], false)
+    let result = g.call(f, [])
     g.leave(before)
     if !g.it.nodes[n].active { g.dispose_deps(n) }
     g.unpin(n)
@@ -154,7 +154,7 @@ pub fn Graph.run_in_scope(mut g: Graph, n: u64, f: Fun) -> Var needs { std.Unsaf
 
 pub fn Graph.untracked(mut g: Graph, f: Fun) -> Var needs { std.Unsafe, Gd } {
     let before = g.enter(0)
-    let result = g.call(f, [], false)
+    let result = g.call(f, [])
     g.leave(before)
     result
 }
@@ -195,15 +195,14 @@ priv fn Graph.update_state(mut g: Graph, n: u64) -> bool needs { std.Unsafe, Gd 
 
 priv fn Graph.evaluate(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     let getter = g.it.nodes[n].fun
-    let fits = g.it.nodes[n].fits && is_valid(g.it.api, getter)
     if g.it.nodes[n].wants > 0 {
         // Owned, because the getter may cause it to be replaced.
         let previous = own(g.it.api, g.it.nodes[n].value)
-        let result = g.call(getter, [previous], fits)
+        let result = g.call(getter, [previous])
         g.trash(previous)
         return result
     }
-    g.call(getter, [], fits)
+    g.call(getter, [])
 }
 
 priv fn Graph.update_derived(mut g: Graph, n: u64) -> bool needs { std.Unsafe, Gd } {
@@ -341,8 +340,8 @@ priv fn leave_to_main(mut g: Graph) needs { std.Unsafe, Gd } {
 priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     let flags = g.it.nodes[n].flags
     if flags & DIRTY != 0 || (flags & PENDING != 0 && g.check_dirty(g.it.nodes[n].deps, n)) {
-        // The object behind the callback was freed.
-        if g.it.nodes[n].active && !is_valid(g.it.api, g.it.nodes[n].fun) { g.stop_listener(n) }
+        // The object behind the callback was freed. For `X.on_change`, see report_change.
+        if g.it.nodes[n].active && g.it.nodes[n].source == 0 && !is_valid(g.it.api, g.it.nodes[n].fun) { g.stop_listener(n) }
         if g.it.nodes[n].active && flags & HAS_CHILD != 0 { g.stop_children(n) }
         if g.it.nodes[n].active && !g.it.nodes[n].cleanup.is_empty() { g.run_cleanup(n) }
         if !g.it.nodes[n].active { return }
@@ -361,7 +360,7 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     let before = g.enter(n)
     g.it.run_depth += 1
     g.it.nodes[n].runs += 1
-    let result = if g.it.nodes[n].source == 0 { g.call(g.it.nodes[n].fun, [], g.it.nodes[n].fits) } else { g.report_change(n) }
+    let result = if g.it.nodes[n].source == 0 { g.call(g.it.nodes[n].fun, []) } else { g.report_change(n) }
     g.it.nodes[n].runs -= 1
     g.it.run_depth -= 1
     g.leave(before)
@@ -387,6 +386,11 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 @inline(never)
 priv fn Graph.report_change(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     let fun = g.it.nodes[n].fun
+    // Its own cleanup may just have freed the object behind it.
+    if !is_valid(g.it.api, fun) {
+        g.stop_listener(n)
+        return NIL
+    }
     let source = g.it.nodes[n].source.to_u64()
     let old = g.it.nodes[n].value
     g.it.nodes[n].value = NIL
@@ -400,9 +404,9 @@ priv fn Graph.report_change(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd 
     if seen {
         let before = g.enter(0)
         result = match g.it.nodes[n].wants {
-            0 => g.call(fun, [], g.it.nodes[n].fits),
-            1 => g.call(fun, [new], false),
-            _ => g.call(fun, [new, old], false),
+            0 => g.call(fun, []),
+            1 => g.call(fun, [new]),
+            _ => g.call(fun, [new, old]),
         }
         g.leave(before)
     }

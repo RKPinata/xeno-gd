@@ -117,7 +117,7 @@ pub fn Graph.leave_system(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 priv fn Graph.call_system(mut g: Graph, n: u64, method: u64) -> Var needs { std.Unsafe, Gd } {
     let node = g.object_of(n)
     // A Callable is the name of a method and the id of an object. This one borrows the name.
-    let result = g.call(Fun { a: word(method), b: g.it.nodes[n].value.a }, [node], false)
+    let result = g.call(Fun { a: word(method), b: g.it.nodes[n].value.a }, [node])
     g.trash(node)
     result
 }

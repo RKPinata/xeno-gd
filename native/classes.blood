@@ -318,7 +318,6 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
             let count = if is_valid(at, fun) { argument_count(at, fun) } else { -1 }
             g.it.nodes[n].fun = fun
             g.it.nodes[n].wants = if count > 0 { 1 } else { 0 }
-            g.it.nodes[n].fits = count == 0 || count == 1
             g.it.nodes[n].obj = new_object(at, api(at).n_derived, g.cell_of(n)).w
             let held = NIL
             Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.it.nodes[n].obj })
@@ -327,7 +326,6 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
         .Sync => {
             let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
             g.it.nodes[n].fun = fun
-            g.it.nodes[n].fits = is_valid(at, fun) && argument_count(at, fun) == 0
             // Held from the start: the callback can ask for it and let go of it again.
             let held = g.object_of(n)
             g.adopt(n, g.find(int_arg(args, 1)))
@@ -348,7 +346,7 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
         },
         .Batch => {
             g.it.batch += 1
-            result = g.call(fun, [], false)
+            result = g.call(fun, [])
             g.end_batch()
         },
         .Untracked => { result = g.untracked(fun) },
@@ -368,7 +366,6 @@ priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs {
     g.it.nodes[n].fun = fun
     // Below 0 for a vararg callable with bound arguments, such as `some_signal.emit.bind(1)`.
     g.it.nodes[n].wants = if count >= 2 { 2 } else if count == 1 { 1 } else { 0 }
-    g.it.nodes[n].fits = count == 0
     g.it.nodes[n].source = source.to_u32()
     g.it.nodes[n].other = own(at, var_at(word(args + 16)))
     let held = g.object_of(n)
@@ -821,7 +818,6 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             stringify: Gd.find(find, c"variant_stringify"),
             own_fun: Gd.constructor(Gd.find(find, c"variant_get_ptr_constructor"), T_CALLABLE, 1),
             free_fun: Gd.tool(destructor, T_CALLABLE),
-            call_fun: Gd.method(method_of, T_CALLABLE, n_call, 3643564216),
             fun_is_valid: Gd.method(method_of, T_CALLABLE, name(find, c"is_valid"), 3918633141),
             fun_arguments: Gd.method(method_of, T_CALLABLE, name(find, c"get_argument_count"), 3173160232),
             var_to_fun: Gd.tool(from_var, T_CALLABLE),

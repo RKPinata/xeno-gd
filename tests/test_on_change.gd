@@ -111,3 +111,20 @@ func test_on_change_gives_a_signal_only_its_bound_arguments() -> void:
 		a.value = 1
 	assert_eq(seen, [[], ["a"], ["a", "b"], ["a", "b", "c"]])
 	assert_engine_error_count(0)
+
+
+func test_on_change_stops_when_its_own_cleanup_frees_its_object() -> void:
+	var a: ReactiveState = X.state(0)
+	var popup: Popup_ = Popup_.new()
+	var listener: ReactiveListener = X.on_change(a, popup.show_value)
+	a.value = 1
+	assert_true(listener.active)
+	a.value = 2
+	assert_false(is_instance_valid(popup))
+	assert_false(listener.active)
+	assert_engine_error_count(0)
+
+
+class Popup_ extends Object:
+	func show_value(_new: int) -> Callable:
+		return free

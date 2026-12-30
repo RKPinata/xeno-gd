@@ -11,7 +11,6 @@ pub extern service Gd {
     @indirect fn stringify(fp: u64, v: Var, mut to: Word)
     @indirect fn own_fun(fp: u64, mut to: Fun, args: Word)
     @indirect fn free_fun(fp: u64, mut f: Fun)
-    @indirect fn call_fun(fp: u64, f: Fun, args: u64, mut result: Var, count: i32)
     @indirect fn ask_fun(fp: u64, f: Fun, args: u64, mut answer: i64, count: i32)
     @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
     @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
@@ -75,7 +74,6 @@ pub struct Api {
     stringify: u64,
     own_fun: u64,
     free_fun: u64,
-    call_fun: u64,
     fun_is_valid: u64,
     fun_arguments: u64,
     var_to_fun: u64,
@@ -283,8 +281,8 @@ pub fn Graph.report(mut g: Graph, print: u64, kind: std.ffi.CStr, what: std.ffi.
 }
 
 /// Calls user code, with the graph handed back while it runs. If the callback cannot be called
-/// at all, that is reported and counts as returning null. `fits` skips the checks.
-pub fn Graph.call(mut g: Graph, f: Fun, args: [Var], fits: bool) -> Var needs { std.Unsafe, Gd } {
+/// at all, that is reported and counts as returning null.
+pub fn Graph.call(mut g: Graph, f: Fun, args: [Var]) -> Var needs { std.Unsafe, Gd } {
     let at = g.it.api
     let count = args.len()
     let block = 0u64
@@ -300,25 +298,17 @@ pub fn Graph.call(mut g: Graph, f: Fun, args: [Var], fits: bool) -> Var needs { 
     g.it.calls += 1
     (move g).rest()
     let result = NIL
-    if fits {
-        Gd.call_fun(api(at).call_fun, f, block, mut result, count.to_i32())
-    } else {
-        call_checked(at, f, block, count, mut result)
-    }
+    // Its bits are those of the Callable. Borrowed: `f` outlives the call.
+    let callable = Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b }
+    // Checked even for a callback without arguments: what is bound to it may not fit.
+    let error = CallError { error: 0, argument: 0, expected: 0 }
+    Gd.call_var(api(at).call_var, mut callable, api(at).n_call, block, count.to_i64(), mut result, mut error)
+    if error.error != 0 { report_call(at, callable, error) }
     if result.kind == T_OBJECT { refuse_await(at, mut result) }
     g = wake_again(at)
     g.it.calls -= 1
     if block != 0 { g.it.bins[0].scratch.push(block) }
     result
-}
-
-@inline(never)
-priv fn call_checked(at: u64, f: Fun, block: u64, count: u64, mut result: Var) needs { std.Unsafe, Gd } {
-    // Its bits are those of the Callable. Borrowed: `f` outlives the call.
-    let callable = Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b }
-    let error = CallError { error: 0, argument: 0, expected: 0 }
-    Gd.call_var(api(at).call_var, mut callable, api(at).n_call, block, count.to_i64(), mut result, mut error)
-    if error.error != 0 { report_call(at, callable, error) }
 }
 
 /// In the words that GDScript uses for its own calls.
