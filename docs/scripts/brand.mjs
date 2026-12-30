@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Resvg } from '@resvg/resvg-js'
 import opentype from 'opentype.js'
 import wawoff2 from 'wawoff2'
 
@@ -14,10 +15,12 @@ const require = createRequire(import.meta.url)
 const DOCS = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PUBLIC = resolve(DOCS, 'public')
 const GITHUB = resolve(DOCS, '../.github/assets')
+const KIT = resolve(DOCS, 'brand')
 
 const INK = '#10231f'
 const ACID = '#d7f04a'
 const CORAL = '#ff6a4d'
+const CREAM = '#eef4e2'
 
 const font = async (family, weight) => {
   const path = require.resolve(`@fontsource/${family}/files/${family}-latin-${weight}-normal.woff2`)
@@ -44,19 +47,27 @@ const mark = (skin, eyes) => `
 const svg = (width, height, body, title = 'xeno') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" fill="none" role="img" aria-label="${title}">${body}\n</svg>\n`
 
-const wordmark = (ink, eyes) => `${mark(ink, eyes)}
-  ${text('xeno', 72, 53, 74, ink, DISPLAY)}`
+// The mark is the x of the name, standing on the same line as the other letters.
+const wordmark = (skin, eyes, letters) => `${mark(skin, eyes)}
+  ${text('eno', 61, 60, 74, letters, DISPLAY)}`
 
 const write = (dir, name, content) => {
   mkdirSync(dir, { recursive: true })
   writeFileSync(resolve(dir, name), content)
 }
 
+const png = (image, width) => new Resvg(image, { fitTo: { mode: 'width', value: width } }).render().asPng()
+
 write(PUBLIC, 'mark.svg', svg(64, 64, mark(INK, ACID)))
 write(PUBLIC, 'mark-dark.svg', svg(64, 64, mark(ACID, INK)))
-write(PUBLIC, 'icon.svg', svg(64, 64, `<rect width="64" height="64" rx="15" fill="${ACID}"/><g transform="translate(10.900 10.900) scale(.66)">${mark(INK, ACID)}</g>`))
-write(PUBLIC, 'wordmark.svg', svg(242, 66, wordmark(INK, ACID)))
-write(PUBLIC, 'wordmark-dark.svg', svg(242, 66, wordmark(ACID, INK)))
+// The favicon: the mark on its own ground, so that it shows on any tab. Phones
+// round the corners of theirs.
+const icon = (radius, scale) => svg(64, 64, `<rect width="64" height="64" rx="${radius}" fill="${INK}"/><g transform="translate(${32 - 32 * scale} ${32 - 32 * scale}) scale(${scale})">${mark(ACID, INK)}</g>`)
+write(PUBLIC, 'icon.svg', icon(14, 0.8))
+write(PUBLIC, 'icon-32.png', png(icon(14, 0.8), 32))
+write(PUBLIC, 'apple-touch-icon.png', png(icon(0, 0.7), 180))
+write(PUBLIC, 'wordmark.svg', svg(184, 64, wordmark(INK, ACID, INK)))
+write(PUBLIC, 'wordmark-dark.svg', svg(184, 64, wordmark(ACID, INK, CREAM)))
 
 
 // --- diagrams ----------------------------------------------------------------
@@ -92,7 +103,7 @@ const pulses = (edges, color, width) => ({
 })
 
 // A value goes in, X sits in the middle, the screen follows.
-const banner = (width, height, ink, ground, eyes) => {
+const banner = (width, height, ink, ground, eyes, letters) => {
   const [x, y] = [width - 356, height / 2]
   const [from, to] = [x - 236, x + 236]
   const move = pulses([
@@ -106,10 +117,24 @@ const banner = (width, height, ink, ground, eyes) => {
   <g transform="translate(${x - 142} ${y - 142}) scale(4.440)">${mark(ink, eyes)}</g>
   ${node('ref', from, y, 38, CORAL, ink)}${node('effect', to, y, 38, ground, ink)}
   ${text('health', from, y + 84, 18, ink, MONO, 'middle')}${text('$Bar', to, y + 84, 18, ink, MONO, 'middle')}
-  ${text('xeno', 70, y + 34, 212, ink, DISPLAY)}
+  <g transform="translate(70 ${y - 128}) scale(2.700)">${wordmark(ink, eyes, letters)}</g>
   ${text('Fine-grained reactivity for Godot 4', 80, y + 96, 31, ink, TEXT)}`,
   'xeno: fine-grained reactivity for Godot 4')
 }
-write(GITHUB, 'banner.svg', banner(1280, 440, INK, ACID, ACID))
-write(GITHUB, 'banner-dark.svg', banner(1280, 440, ACID, INK, INK))
-write(GITHUB, 'social-preview.svg', banner(1280, 640, INK, ACID, ACID))
+write(GITHUB, 'banner.svg', banner(1280, 440, INK, ACID, ACID, INK))
+write(GITHUB, 'banner-dark.svg', banner(1280, 440, ACID, INK, INK, CREAM))
+write(GITHUB, 'social-preview.svg', banner(1280, 640, INK, ACID, ACID, INK))
+
+// --- the kit -----------------------------------------------------------------
+// Every logo in one folder, for use elsewhere, as SVG and as a large PNG.
+
+for (const [dir, name, width] of [
+  [PUBLIC, 'wordmark', 1840], [PUBLIC, 'wordmark-dark', 1840],
+  [PUBLIC, 'mark', 1024], [PUBLIC, 'mark-dark', 1024], [PUBLIC, 'icon', 1024],
+  [GITHUB, 'banner', 2560], [GITHUB, 'banner-dark', 2560],
+  [GITHUB, 'social-preview', 1280], // The size GitHub asks for.
+]) {
+  const image = readFileSync(resolve(dir, `${name}.svg`), 'utf8')
+  write(KIT, `${name}.svg`, image)
+  write(KIT, `${name}.png`, png(image, width))
+}

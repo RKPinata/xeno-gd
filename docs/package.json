@@ -15,6 +15,7 @@
     "@fontsource/bagel-fat-one": "^6.0.1",
     "@fontsource/familjen-grotesk": "^6.0.1",
     "@fontsource/martian-mono": "^6.0.2",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/three": "^0.184.1",
     "acorn": "^8.19.2",
     "acorn-walk": "^8.3.5",
