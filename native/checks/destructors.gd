@@ -111,6 +111,29 @@ func replaces_itself() -> void:
 	again.clear()
 	healthy("a value that replaces itself")
 
+func flags_written() -> void:
+	# A script that clears DIRTY hides the previous value, which still has to be let go of.
+	var gone := [0]
+	var loud := func(): gone[0] -= 1; return Loud.new(func(): gone[0] += 1)
+	for flags in [0, 1, 16, 17, 32, 127]:
+		gone[0] = 0
+		write_with(flags, loud)
+		check("all let go of with flags %d" % flags, gone[0], 0)
+
+func write_with(flags: int, loud: Callable) -> void:
+	var s := X.state(loud.call())
+	s.value = loud.call()
+	s.flags = flags
+	s.value = loud.call()
+	s.flags = flags
+	s.value
+	s.value = loud.call()
+	var d := X.derived(func(): s.value; return loud.call())
+	d.value
+	d.node.flags = flags
+	d.value
+	s.value = loud.call()
+
 func attached_script() -> void:
 	# A script put on a handle hears about its own end, when nothing may find the handle any more.
 	if not ClassDB.class_exists("ReactiveCore"): return
@@ -127,5 +150,5 @@ func attached_script() -> void:
 	healthy("a script on a handle")
 
 func _init() -> void:
-	everywhere(); in_text(); replaces_itself(); attached_script()
+	everywhere(); in_text(); replaces_itself(); flags_written(); attached_script()
 	done()

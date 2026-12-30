@@ -17,7 +17,8 @@ func _init() -> void: go.call_deferred()
 func go() -> void:
 	var it := setup()
 	var when := OS.get_environment("WHEN")
-	print("quitting: ", when)
+	# run.sh sets up lib/auto.gd as an autoload.
+	print("quitting: ", when, ", autoload: ", root.get_node_or_null("KeepsStates"))
 	match when:
 		"callback": it[2].run(func(): X.sync(func(): it[0].value; quit())); return
 		"getter": X.derived(func(): quit(); return 1).value; return
