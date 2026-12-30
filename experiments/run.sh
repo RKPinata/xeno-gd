@@ -13,8 +13,6 @@ printf 'config_version=5\n[application]\nconfig/name="experiment"\n' > "$project
 
 case "${1:-}" in
 	sync_each)
-		cp "$here/sync_each/addon/reactive_each.gd" "$project/addons/xeno/"
-		patch -s "$project/addons/xeno/x.gd" "$here/sync_each/addon/x.gd.patch"
 		cp -r "$here/sync_each/demo" "$project/"
 		scripts="demo/show_rows demo/random_lists demo/random_sorting demo/compare_panels demo/bench" ;;
 	native)
