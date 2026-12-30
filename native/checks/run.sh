@@ -17,6 +17,7 @@ if [ -n "${VG:-}" ]; then
 else
 	ulimit -v "${MEM:-6000000}"
 fi
+grep -q '^\[autoload\]' "$project/project.godot" || printf '\n[autoload]\n\nKeepsStates="*res://checks/lib/auto.gd"\n' >> "$project/project.godot"
 [ $# -gt 0 ] || set -- $(cd "$here" && ls *.gd | sed 's/\.gd$//')
 failed=0
 for check in "$@"; do

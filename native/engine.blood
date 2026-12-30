@@ -20,7 +20,11 @@ pub fn Graph.read_state(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
 pub fn Graph.write_state(mut g: Graph, n: u64, v: Var) needs { std.Unsafe, Gd } {
     let old = g.nodes[n].value
     if same(g.api, old, v) { return }
-    if g.nodes[n].flags & DIRTY != 0 { g.trash(old) } else { g.nodes[n].other = old }
+    if g.nodes[n].flags & DIRTY != 0 { g.trash(old) } else {
+        // Empty, unless a script wrote the flags.
+        g.trash(g.nodes[n].other)
+        g.nodes[n].other = old
+    }
     g.nodes[n].value = own(g.api, v)
     g.nodes[n].flags = MUTABLE | DIRTY
     let subs = g.nodes[n].subs
