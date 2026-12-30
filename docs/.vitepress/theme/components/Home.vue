@@ -132,7 +132,7 @@ const facts = [
         <div class="words">
           <h2>A ref holds a value</h2>
           <p>The ball is <code>health</code>. Drag it, and every write sends word to what has read it, and to nothing else.</p>
-          <Gdscript :lines="[{ id: 'health', code: 'var health := X.ref(100)' }]" :lit="lit" />
+          <Gdscript :lines="[{ code: '# state.gd' }, { id: 'health', code: 'var health := X.ref(100)' }]" :lit="lit" />
           <a :href="withBase('/guide/refs.html')">Refs</a>
         </div>
       </section>
@@ -141,7 +141,7 @@ const facts = [
         <div class="words">
           <h2>A computed answers a question</h2>
           <p>Is it dead? The cube works it out again whenever <code>health</code> changes. As long as the answer stays the same, nothing after it runs. Drag the ball to the bottom to turn it over.</p>
-          <Gdscript :lines="[{ id: 'is_dead', code: 'var is_dead := X.computed(\n\tfunc(): return health.value <= 0)' }]" :lit="lit" />
+          <Gdscript :lines="[{ code: '# state.gd' }, { id: 'is_dead', code: 'var is_dead := X.computed(\n\tfunc(): return health.value <= 0)' }]" :lit="lit" />
           <a :href="withBase('/guide/computed.html')">Computed values</a>
         </div>
       </section>
@@ -150,7 +150,7 @@ const facts = [
         <div class="words">
           <h2>An effect does something about it</h2>
           <p>Effects run again when something they read has changed. The bar follows every step of the ball. The enemy only cares about one answer, so it runs far less often.</p>
-          <Gdscript :lines="[{ id: 'bar', code: 'X.effect(func():\n\t$Bar.value = health.value)' }, { id: 'enemy', code: 'X.watch(is_dead, func(dead):\n\t$Enemy.fall(dead))' }]" :lit="lit" />
+          <Gdscript :lines="[{ code: '# health_bar.gd' }, { id: 'bar', code: 'X.effect(func():\n\tvalue = state.health.value)' }, { code: '# enemy.gd' }, { id: 'enemy', code: 'X.watch(state.is_dead, func(dead):\n\tfall(dead))' }]" :lit="lit" />
           <a :href="withBase('/guide/effects.html')">Effects</a>
         </div>
       </section>
@@ -158,7 +158,7 @@ const facts = [
       <section class="panel">
         <div class="words">
           <h2>Free the node, and its effects stop</h2>
-          <p>Every effect has an owner. Free the enemy and its effect goes with it. Now nobody reads <code>is_dead</code>, so that is no longer computed either.</p>
+          <p>Every effect has an owner. Free the enemy and its effect goes with it. The state and the bar carry on. Now nobody reads <code>is_dead</code>, so that is no longer computed either.</p>
           <Gdscript :lines="[{ code: report.freed ? 'add_child(EnemyScene.instantiate())' : '$Enemy.queue_free()' }]" :lit="lit" />
           <div v-if="state === 'ready'" class="links"><button type="button" class="button" @click="report.freed ? machine?.add() : machine?.free()">{{ report.freed ? 'Add it back' : 'Free the enemy' }}</button></div>
           <a :href="withBase('/guide/lifetime.html')">Lifetime and owners</a>
