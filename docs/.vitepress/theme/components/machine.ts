@@ -543,7 +543,10 @@ export function createMachine({ canvas, still, onReport, onPlace, frame }: Optio
     }
   }
 
+  let prepared: Promise<unknown> = Promise.resolve()
   return {
+    /** Has the browser compile the shaders without holding up the page. */
+    prepare: () => (prepared = renderer.compileAsync(scene, camera)),
     write,
     hit,
     free,
@@ -568,9 +571,12 @@ export function createMachine({ canvas, still, onReport, onPlace, frame }: Optio
       window.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointermove', onHover)
-      scene.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose() })
-      environment.dispose()
-      renderer.dispose()
+      // three.js throws if its renderer goes while shaders are still compiling.
+      prepared.finally(() => {
+        scene.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose() })
+        environment.dispose()
+        renderer.dispose()
+      })
     },
   }
 }

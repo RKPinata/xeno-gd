@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useData, withBase } from 'vitepress'
+import { useData, useRouter, withBase } from 'vitepress'
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { createMachine, Part, Report } from './machine'
 import Gdscript from './Gdscript.vue'
@@ -41,11 +41,22 @@ const frame = (): [number, number, number, number] => {
 let onScroll = () => {}
 let watcher: IntersectionObserver | undefined
 let gone = false
+const router = useRouter()
+// The scene is a lot of work, so it gives way to the page: it starts when the
+// browser is idle, and stops as soon as the reader leaves.
+const idle = () => new Promise<void>((done) => { window.requestIdleCallback ? requestIdleCallback(() => done(), { timeout: 1000 }) : setTimeout(done, 100) })
+const leave = () => {
+  gone = true
+  watcher?.disconnect()
+  machine?.run(false)
+}
 onMounted(async () => {
+  router.onBeforeRouteChange = leave
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   try {
     // The cube has words on it.
     const [{ createMachine }] = await Promise.all([import('./machine'), document.fonts.load('76px "Bagel Fat One"', 'false')])
+    await idle()
     if (gone) return
     machine = createMachine({ canvas: canvas.value!, still, frame, onReport, onPlace: (next) => Object.assign(places, next) })
   } catch (error) {
@@ -55,6 +66,8 @@ onMounted(async () => {
     return
   }
   machine.paint(isDark.value)
+  await machine.prepare()
+  if (gone) return
   onScroll = () => {
     const box = track.value!.getBoundingClientRect()
     machine?.tellStory((-box.top / (box.height - innerHeight)) * 4)
@@ -67,9 +80,9 @@ onMounted(async () => {
 })
 watch(isDark, (dark) => machine?.paint(dark))
 onBeforeUnmount(() => {
-  gone = true
+  leave()
+  router.onBeforeRouteChange = undefined
   removeEventListener('scroll', onScroll)
-  watcher?.disconnect()
   machine?.dispose()
 })
 

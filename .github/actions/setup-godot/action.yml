@@ -5,9 +5,6 @@ inputs:
   version:
     description: A stable version, such as 4.7.2
     required: true
-  templates:
-    description: Also install the export templates
-    default: "false"
 
 runs:
   using: composite
@@ -15,7 +12,6 @@ runs:
     - shell: bash
       env:
         VERSION: ${{ inputs.version }}
-        TEMPLATES: ${{ inputs.templates }}
       run: |
         release="https://github.com/godotengine/godot-builds/releases/download/$VERSION-stable"
         binary="Godot_v$VERSION-stable_linux.x86_64"
@@ -25,10 +21,3 @@ runs:
         unzip -q "$binary.zip"
         mv "$binary" godot
         echo "$PWD" >> "$GITHUB_PATH"
-        if [ "$TEMPLATES" = "true" ]; then
-          target="$HOME/.local/share/godot/export_templates/$VERSION.stable"
-          curl -fsSL --retry 3 -o templates.tpz "$release/Godot_v$VERSION-stable_export_templates.tpz"
-          unzip -q templates.tpz
-          mkdir -p "$(dirname "$target")"
-          mv templates "$target"
-        fi
