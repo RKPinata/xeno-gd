@@ -1,24 +1,24 @@
 # Performance
 
-Re-running a listener or a derived value costs several microseconds on top of the work it does, and reading a value costs about half a microsecond, or one microsecond inside a listener or a getter. That suits interfaces and game state. It does not suit work on hundreds of entities every frame.
+On the native core, a change that one listener follows takes about half a microsecond. The GDScript version takes 6.6. That suits interfaces and game state. A value that changes on every frame gains nothing from it.
 
 ## Measurements
 
-| Operation | Time |
-| --- | --- |
-| Read a plain member variable | 0.02 µs |
-| Call a plain method that returns it | 0.1 µs |
-| Read a state | 0.5 µs |
-| Read a derived value that is up to date | 0.4 µs |
-| Write to a state that nothing reads | 0.5 µs |
-| Write to a state read by 1 listener | 8 µs |
-| Write to a state read by 1 derived value, read by 1 listener | 13 µs |
-| Write to a state read by 100 listeners | 520 µs |
-| Write to a state at the start of a chain of 100 derived values, read by 1 listener | 480 µs |
+| Operation | Native core | GDScript |
+| --- | --- | --- |
+| Read a state | 0.14 µs | 0.39 µs |
+| Read a derived value that is up to date | 0.13 µs | 0.34 µs |
+| Write to a state that nothing reads | 0.11 µs | 0.42 µs |
+| Write to a state read by 1 listener | 0.51 µs | 6.6 µs |
+| Write to a state read by 1 derived value, read by 1 listener | 0.83 µs | 11 µs |
+| Write to a state read by 100 listeners | 34 µs | 390 µs |
+| Write to a state at the start of a chain of 100 derived values, read by 1 listener | 38 µs | 360 µs |
 
-These are rounded medians, with the cost of the loop subtracted. They include running the listeners and getters, each of which reads one value and does next to nothing with it. Your own code comes on top. The reads were measured outside listeners and getters. Inside, where they are tracked, they take about twice as long.
+By hand, a setter that emits a signal takes 0.3 µs with 1 function connected, and 13 µs with 100.
 
-The figures were measured with Godot 4.7.2 on a cloud machine with an Intel Xeon processor at 2.10 GHz. Repeated runs differed by up to a quarter for the short operations. Godot ran as an editor build, which is also what you use when you run a project from the editor. Exported builds were not measured.
+These are medians, with the cost of the loop subtracted. They include running the listeners and getters, each of which reads one value and does next to nothing with it. Your own code comes on top. The reads were measured outside listeners and getters.
+
+The figures were measured with Godot 4.5 on a cloud machine with an Intel Xeon processor. Godot ran as an editor build, which is also what you use when you run a project from the editor. Exported builds were not measured.
 
 To measure on your own machine, clone the repository and run this in its root folder. It takes about ten seconds.
 
@@ -29,7 +29,7 @@ godot --headless --path . -s res://tools/bench/bench.gd
 
 ## What to expect in a frame
 
-At 60 frames per second a frame lasts 16.7 ms. By the figures above, a write that re-runs 100 small listeners takes about 0.5 ms, or 3% of it. That does not matter after a player action. On every frame it is a permanent cost, and 1,000 such listeners take about a third of the frame before doing anything useful.
+At 60 frames per second a frame lasts 16.7 ms. On the native core, that is room for about 30,000 changes with one listener each, if the game did nothing else. A write that re-runs 100 small listeners takes 0.2% of the frame. In GDScript it takes 2%, which does not matter after a player action, but is a permanent cost on every frame.
 
 Between writes, listeners and derived values take no processing time. xeno does nothing per frame.
 
@@ -54,6 +54,8 @@ func _process(delta: float):
 The write happens on every frame, but writing the same value again costs about as much as a read. The listener runs once per second.
 
 ## Read once before a loop
+
+The times from here on are for the GDScript version.
 
 Every `.value` is a tracked read, even if the same callback has read it before. In a loop, read it into a local variable first:
 

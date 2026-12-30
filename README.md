@@ -1,8 +1,21 @@
-<p align="center">
+# xeno
+
+xeno keeps Godot nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
+
+<a href="https://xeno-gd.vercel.app/">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
-    <img src=".github/assets/banner.svg" alt="xeno: fine-grained reactivity for Godot 4" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.gif">
+    <img src=".github/assets/hero.gif" alt="A script and the enemy it belongs to, step by step. A hit takes health from 100 to 50: the bar follows, and is_dead stays false. The next hit takes it to 0: the bar follows, is_dead becomes true, and the enemy falls." width="100%">
   </picture>
+</a>
+
+<p align="center">
+  <a href="https://xeno-gd.vercel.app/"><b>Step through it yourself</b></a> ·
+  <a href="docs/guide/getting-started.md">Get started</a> ·
+  <a href="docs/guide/introduction.md">Guide</a> ·
+  <a href="docs/reference/api.md">API</a> ·
+  <a href="docs/guide/recipes.md">Recipes</a> ·
+  <a href="https://xeno-gd.vercel.app/examples.html">Play the example</a>
 </p>
 
 <p align="center">
@@ -11,71 +24,80 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10231f" alt="MIT license"></a>
 </p>
 
-<p align="center">
-  <a href="https://xeno-gd.vercel.app/">Website</a> ·
-  <a href="docs/guide/getting-started.md">Get started</a> ·
-  <a href="docs/guide/introduction.md">Guide</a> ·
-  <a href="docs/reference/api.md">API reference</a> ·
-  <a href="docs/guide/recipes.md">Recipes</a> ·
-  <a href="https://xeno-gd.vercel.app/examples.html">Play the example</a>
-</p>
-
-xeno keeps your scene in step with your game's state. You hold values in `X.state`, and the nodes that show them listen. When a value changes, what depends on it updates, and nothing else does.
-
-```gdscript
-# player.gd
-class_name Player
-extends Node2D
-
-var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
-
-func take_damage(amount: int):
-	health.value -= amount
-```
-
-The player does not know who shows its health. Each node that does listens for itself:
-
-<!-- given: class Player extends Node: var health := X.state(100) -->
-```gdscript
-# health_bar.gd
-extends ProgressBar
-
-@export var player: Player
-
-func _ready():
-	# Keeps the bar in sync with the health, starting now.
-	X.sync(func(): value = player.health.value)
-	# Runs only when the health changes.
-	X.on_change(player.health, func(now, before): if now < before: $HurtSound.play())
-```
-
-You write GDScript. The core is native, with a pure GDScript version for everywhere else.
-
-<p align="center">
-  <a href="examples/"><img src=".github/assets/example.gif" alt="The example game: shooting X-shaped enemies on the left, while the reactive graph of the game lights up on the right" width="800"></a>
-</p>
-<p align="center"><em>The <a href="examples/">example game</a> draws its own reactive graph while you play.</em></p>
-
-## Features
-
-- **Automatic tracking.** A listener depends on whatever its latest run read. There is nothing to connect or disconnect.
-- **Lazy, cached derived values.** They run when read, and only if a dependency changed. If the result is the same, nothing downstream runs.
-- **Synchronous updates.** Listeners have run by the time a write returns. Group writes with `X.batch()`.
-- **Cleanup with the scene tree.** Listeners stop when the node that owns them is freed.
-- **Nothing to set up.** No autoload, no editor plugin, no dependencies.
-
 ## Install
 
 Paste this into your coding agent, in the folder of your Godot project:
 
 ```text
-Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd, following its skills/xeno/SKILL.md.
+Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd,
+following its skills/xeno/SKILL.md.
 ```
 
-Or do it by hand: download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) and unpack it in the folder of your project. The class `X` is then available in every script.
+Or do it by hand: download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) and unpack it in the folder of your project. The class `X` is then available in every script. There is no autoload and no editor plugin.
 
-It needs Godot 4.5 or later. The [native version](native/README.md) runs on Windows, Linux and Macs with Apple silicon. For the web, phones and Intel Macs, use [`addons/xeno`](addons/xeno) from this repository instead: the same API, in pure GDScript.
+It needs Godot 4.5 or later. The [native core](native/README.md) runs on Windows, Linux and Macs with Apple silicon. For the web, phones and Intel Macs, use [`addons/xeno`](addons/xeno) from this repository instead. It has the same API, in pure GDScript.
+
+## What you stop writing
+
+An enemy and its health bar, by hand:
+
+```gdscript
+# enemy.gd
+class_name Enemy
+extends Node2D
+
+signal health_changed
+signal max_health_changed
+
+var health := 100:
+	set(new_health):
+		health = new_health
+		health_changed.emit()
+var max_health := 100:
+	set(new_max):
+		max_health = new_max
+		max_health_changed.emit()
+```
+
+<!-- given: class Enemy extends Node: signal health_changed; signal max_health_changed; var health := 100; var max_health := 100 -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var enemy: Enemy
+
+func _ready():
+	enemy.health_changed.connect(_update)
+	enemy.max_health_changed.connect(_update)
+	_update()
+
+func _update():
+	value = 100.0 * enemy.health / enemy.max_health
+```
+
+The same enemy and the same bar with xeno:
+
+```gdscript
+# enemy.gd
+class_name Enemy
+extends Node2D
+
+var health := X.state(100)
+var max_health := X.state(100)
+```
+
+<!-- given: class Enemy extends Node: var health := X.state(100); var max_health := X.state(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var enemy: Enemy
+
+func _ready():
+	X.sync(func(): value = 100.0 * enemy.health.value / enemy.max_health.value)
+```
+
+Reading a value is the connection. `X.sync` runs now, and again when something it read changes. When the bar is freed, it stops.
 
 ## The basics
 
@@ -95,9 +117,26 @@ Two things to know before you start:
 - **Listeners need an owner**, which stops them when it is freed. A listener finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.sync(fn, self)`. See [Lifetime and owners](docs/guide/lifetime.md).
 - **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.mark_changed(state)`. See [State](docs/guide/state.md).
 
-## When to use it
+## Speed
 
-xeno suits UI and game state: HUDs, menus, inventories, settings. It runs on the main thread, and it is not meant for updating hundreds of entities every frame. [Performance](docs/guide/performance.md) has measurements, and [Errors and limits](docs/guide/errors-and-limits.md) lists what it cannot do.
+One update is a write, finding what reads it, and running that. Your own code comes on top.
+
+| | Native core | GDScript |
+| --- | --- | --- |
+| A change with 1 listener | 0.5 µs | 6.6 µs |
+| A change with 100 listeners | 34 µs | 390 µs |
+
+That is about 30,000 updates in one frame at 60 frames per second. The setter and signal you would write by hand take 0.3 µs. [Performance](docs/guide/performance.md) has the other measurements.
+
+xeno suits UI and game state: HUDs, menus, inventories, settings. A value that changes on every frame, such as a position, gains nothing from it, so keep that in a plain variable. [Errors and limits](docs/guide/errors-and-limits.md) lists what xeno cannot do.
+
+## The example game
+
+<p align="center">
+  <a href="https://xeno-gd.vercel.app/examples.html"><img src=".github/assets/example.gif" alt="The example game: shooting X-shaped enemies on the left, while the graph of the game's values lights up on the right" width="800"></a>
+</p>
+
+It draws its own values, and what depends on them, while you play. [Play it in the browser](https://xeno-gd.vercel.app/examples.html), or read [its code](examples/).
 
 ## Documentation
 
