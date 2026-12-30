@@ -52,3 +52,13 @@ func test_on_change_outlives_arguments_that_do_not_fit() -> void:
 	attempt(func() -> void: a.value = null)
 	a.value = "y"
 	assert_eq(seen, ["y"])
+
+
+func test_bound_arguments_that_do_not_fit_are_reported() -> void:
+	var fn: Callable = (func(_text: String) -> void: pass).bind(5)
+	var a: ReactiveState = X.state(0)
+	X.sync(fn)
+	X.derived(fn).value
+	X.on_change(a, fn)
+	a.value = 1
+	assert_engine_error_count(3)

@@ -157,6 +157,7 @@ func check_dirty(from: ReactiveLink, sub: ReactiveNode) -> bool:
 	var current: ReactiveLink = from
 	var depth: int = 0
 	var dirty: bool = false
+	var mark: ReactiveNode = null
 
 	while true:
 		var dep: ReactiveNode = current.dep
@@ -175,6 +176,17 @@ func check_dirty(from: ReactiveLink, sub: ReactiveNode) -> bool:
 			current = dep.deps
 			sub = dep
 			depth += 1
+			# Going in a circle passes the same node again. The mark moves up at
+			# depths 1, 2, 4, 8 and so on, so in the end it is on the circle.
+			if dep == mark and _is_circle(dep, depth):
+				_stack.resize(_stack.size() - depth)
+				push_error("Derived values read each other in a circle. "
+						+ "One of them gets the previous value of another.")
+				# Running the getters gets out of it: one that is running already
+				# gives its previous value.
+				return true
+			if depth & (depth - 1) == 0:
+				mark = dep
 			continue
 
 		if not dirty and current.next_dep != null:
@@ -217,6 +229,14 @@ func shallow_propagate(from: ReactiveLink) -> void:
 			if (flags & (WATCHING | RECURSED_CHECK)) == WATCHING:
 				_notify(sub)
 		current = current.next_sub
+
+
+# Whether the way up to the node, the last [param depth] links, went through it before.
+func _is_circle(node: ReactiveNode, depth: int) -> bool:
+	for i: int in range(_stack.size() - depth, _stack.size() - 1):
+		if _stack[i].dep == node:
+			return true
+	return false
 
 
 # Whether the link was (re)confirmed by the run that is still in progress.

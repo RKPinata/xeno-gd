@@ -22,7 +22,7 @@ export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
 
 # Not straight to the addon: Windows adds files that nobody needs.
 mkdir -p "$here/target/library"
-(cd "$here" && "$blood" build xeno_core --release --emit cdylib -o "target/library/$library")
+(cd "$here" && "$blood" build xeno_core --release --lto full --emit cdylib -o "target/library/$library")
 cp "$here/target/library/$library" "$out/"
 cp "$here"/addon/* "$out/"
 cp "$here/../addons/xeno/LICENSE" "$out/"

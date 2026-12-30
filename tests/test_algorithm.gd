@@ -88,3 +88,35 @@ func test_refs_read_in_a_nested_scope_belong_to_its_parent() -> void:
 		X.scope(func() -> void: a.value))
 	a.value = 1
 	assert_eq(n.runs, 2)
+
+
+func test_a_derived_value_that_leads_back_to_itself_is_reported() -> void:
+	# The scope belongs to the derived value, and reads it.
+	var a: ReactiveState = X.state(1)
+	var scopes: Array[ReactiveScope] = []
+	var b: ReactiveDerived = X.derived(func() -> int:
+		scopes.push_back(X.scope())
+		return a.value)
+	assert_eq(b.value, 1)
+	scopes[0].run(func() -> void: assert_eq(b.value, 1))
+	a.value = 2
+	assert_eq(b.value, 2)
+	assert_push_error("in a circle")
+	a.value = 3
+	assert_eq(b.value, 3)
+
+
+func test_a_long_way_up_is_not_a_circle() -> void:
+	# Every value is read along two ways, by a chain much longer than it is wide.
+	var a: ReactiveState = X.state(1)
+	var last: ReactiveDerived = X.derived(func() -> int: return a.value)
+	for i: int in 70:
+		var from: ReactiveDerived = last
+		var side: ReactiveDerived = X.derived(func() -> int: return from.value % 7)
+		last = X.derived(func() -> int: return from.value + side.value * 0)
+	var seen: Array[int] = []
+	X.sync(func() -> void: seen.push_back(last.value))
+	a.value = 2
+	a.value = 9
+	assert_eq(seen, [1, 2, 9])
+	assert_engine_error_count(0)

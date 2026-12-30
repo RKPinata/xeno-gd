@@ -1,5 +1,5 @@
 extends "res://checks/lib/check.gd"
-## Chains far deeper than GDScript can recurse. DEEP="part count" runs one of them.
+## Chains far deeper than GDScript can recurse. DEEP="part count" runs one of them. The GDScript addon needs a count below 500.
 var count := 0
 
 func chain(warm: bool) -> Array:
@@ -98,7 +98,7 @@ class Node_ extends RefCounted:
 func _init() -> void:
 	var parts := ["write_and_read", "drop_warm", "drop_cold", "read_cold", "watched", "scopes", "listeners", "held_by_listeners", "nested_values", "chained_destructors"]
 	var asked := OS.get_environment("DEEP").split(" ")
-	count = int(asked[1]) if asked.size() > 1 else 200
+	count = int(asked[1]) if asked.size() > 1 else 20000
 	if asked[0]: parts = [asked[0]]
 	for part: String in parts:
 		call(part)
