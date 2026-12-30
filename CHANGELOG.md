@@ -10,4 +10,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Listeners that stop when the node that owns them is freed.
 - Documentation, an example game and a benchmark.
 - [Instructions for coding agents](skills/xeno/SKILL.md), which install xeno and use it.
-- An experimental [native version](native/README.md) with the same API, for Windows, Linux and Macs with Apple silicon.
+- A [native version](native/README.md) with the same API, for Windows, Linux and Macs with Apple silicon.

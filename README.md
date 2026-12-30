@@ -50,7 +50,7 @@ func _ready():
 	X.on_change(player.health, func(now, before): if now < before: $HurtSound.play())
 ```
 
-It is pure GDScript.
+You write GDScript. The core is native, with a pure GDScript version for everywhere else.
 
 <p align="center">
   <a href="examples/"><img src=".github/assets/example.gif" alt="The example game: shooting X-shaped enemies on the left, while the reactive graph of the game lights up on the right" width="800"></a>
@@ -67,11 +67,15 @@ It is pure GDScript.
 
 ## Install
 
-Copy [`addons/xeno`](addons/xeno) into your project's `addons/` folder. The class `X` is then available in every script.
+Paste this into your coding agent, in the folder of your Godot project:
 
-Requires Godot 4.5 or later.
+```text
+Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd, following its skills/xeno/SKILL.md.
+```
 
-There is also an experimental [native version](native/README.md) with the same API and a faster core. Start with this one: it runs everywhere, and you can switch later without changing your code.
+Or do it by hand: download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) and unpack it in the folder of your project. The class `X` is then available in every script.
+
+It needs Godot 4.5 or later. The [native version](native/README.md) runs on Windows, Linux and Macs with Apple silicon. For the web, phones and Intel Macs, use [`addons/xeno`](addons/xeno) from this repository instead: the same API, in pure GDScript.
 
 ## The basics
 
@@ -93,7 +97,7 @@ Two things to know before you start:
 
 ## When to use it
 
-xeno suits UI and game state: HUDs, menus, inventories, settings. It runs in GDScript on the main thread, so it is not meant for updating hundreds of entities every frame. [Performance](docs/guide/performance.md) has measurements, and [Errors and limits](docs/guide/errors-and-limits.md) lists what it cannot do.
+xeno suits UI and game state: HUDs, menus, inventories, settings. It runs on the main thread, and it is not meant for updating hundreds of entities every frame. [Performance](docs/guide/performance.md) has measurements, and [Errors and limits](docs/guide/errors-and-limits.md) lists what it cannot do.
 
 ## Documentation
 

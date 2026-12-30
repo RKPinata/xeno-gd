@@ -16,7 +16,7 @@ xeno is one folder, `addons/xeno/`, in one of two versions with the same API. In
 3. Choose the version:
 
    - **Native**, by default. It runs on 64-bit Windows and Linux, and on macOS 15 or later with Apple silicon.
-   - **GDScript**, if the user works on another system, or if the game is exported to the web, Android, iOS or Macs with an Intel processor. Look for `platform=` in `export_presets.cfg`.
+   - **GDScript**, if the user works on another system, or if the game is exported to the web, Android, iOS or Macs with an Intel processor. Look for `platform=` in `export_presets.cfg`. Without that file, assume native.
 
    Then run the lines for it in the folder with `project.godot`. If the native download fails, use the GDScript version, and say so.
 
@@ -30,7 +30,7 @@ xeno is one folder, `addons/xeno/`, in one of two versions with the same API. In
    # GDScript. Only addons/xeno is needed; the rest is tests, docs and an example.
    xeno="$(mktemp -d)"
    git clone --depth 1 https://github.com/RKPinata/xeno-gd "$xeno"
-   mkdir -p addons && cp -r "$xeno/addons/xeno" addons/
+   mkdir -p addons && cp -r "$xeno/addons/xeno" addons/ && rm -rf "$xeno"
    ```
 
 4. Let Godot find the new classes. Without this, `X` is not declared on the command line:
@@ -39,7 +39,7 @@ xeno is one folder, `addons/xeno/`, in one of two versions with the same API. In
    godot --headless --path . --import
    ```
 
-   If there is no `godot` command, look for the program where the user's system keeps it, or ask them to open the project in the editor once.
+   If there is no `godot` command, look for the program (on macOS, `/Applications/Godot.app/Contents/MacOS/Godot`) and use its path here and in step 5. If you cannot find it, ask the user to open the project in the editor once. The import creates a folder `.godot/`, which belongs in `.gitignore`, and `.uid` files, which belong in the repository.
 5. Check that it works. Save the script below as `xeno_check.gd` next to `project.godot`, and run `godot --headless --path . -s res://xeno_check.gd`. It prints `xeno works`. Then delete it, along with `xeno_check.gd.uid` if there is one.
 
 ```gdscript
@@ -55,7 +55,7 @@ func _initialize():
 	quit()
 ```
 
-There is no plugin to enable and no autoload to add, so leave `project.godot` alone. Tell the user what you added and which version it is, and offer to change one value, such as the health behind a bar, as a first step. Do not convert a project on your own.
+There is no plugin to enable and no autoload to add, so leave `project.godot` alone. Tell the user what you added and which version it is, and offer to change one value, such as the health behind a bar, as a first step, unless they already asked for a change. Do not convert a project on your own.
 
 If the user wants you to know xeno in later sessions, copy this file into the project where your skills are kept, for example `.claude/skills/xeno/SKILL.md`.
 
@@ -103,6 +103,15 @@ func _ready():
 | stop several listeners together | `X.scope(fn)`, then `stop()` |
 
 These are all the functions most code needs. Do not guess others: the full list is in `addons/xeno/x.gd`.
+
+## Change a setter and a signal to a state
+
+1. Make the variable a state, and remove its setter and the signal that announced it, if nothing else connects to that signal.
+2. Search the whole project for the variable, scenes and other scripts included. Every read and write now needs `.value`.
+3. In each node that showed it, replace the connection and the first update with one `X.sync`.
+4. Keep signals that announce an event, such as `died`, and emit them from `X.on_change`. It runs once per change, so an event that a setter emitted on every write below zero now comes once. Tell the user where that differs.
+
+A variable with `@export` cannot be a state. Keep it for the inspector, and make a state from it in `_ready()`.
 
 ## Rules
 
