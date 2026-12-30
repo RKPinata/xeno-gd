@@ -74,15 +74,15 @@ For a signal without parameters, `X.on_change(is_dead, died.emit, self)` works. 
 
 `X.on_change` never calls back before a change. If something also has to happen once at the start, call it yourself:
 
-<!-- given: var items := X.state([]) -->
-<!-- given: func rebuild(_items): pass -->
+<!-- given: var level := X.state(1) -->
+<!-- given: func spawn_enemies(_level): pass -->
 ```gdscript
 func _ready():
-	rebuild(items.value)
-	X.on_change(items, rebuild)
+	spawn_enemies(level.value)
+	X.on_change(level, spawn_enemies)
 ```
 
-If all it does is show the current state, use [`X.sync`](./sync.md) instead, which covers both.
+If all it does is show the current state, use [`X.sync`](./sync.md) instead, or [`X.sync_each`](./lists.md) for a list. Both cover the start and every change.
 
 ## Clean up
 

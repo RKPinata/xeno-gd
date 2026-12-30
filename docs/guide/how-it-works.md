@@ -94,4 +94,4 @@ Writing to a state that has no links marks nothing. If a callback reads the same
 
 ## Where to find it in the source
 
-`reactive_system.gd` holds the algorithm: `propagate` is the push phase, `check_dirty` is the pull phase, and `link` and `unlink` maintain the graph. `reactive_runtime.gd` adds states, derived values, listeners, the queue and owners on top.
+`reactive_system.gd` holds the algorithm: `propagate` is the push phase, `check_dirty` is the pull phase, and `link` and `unlink` maintain the graph. `reactive_runtime.gd` adds states, derived values, listeners, the queue and owners on top. `reactive_each.gd` makes `X.sync_each` out of listeners and scopes.

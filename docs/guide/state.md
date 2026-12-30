@@ -145,6 +145,6 @@ var title := X.state("")
 var count := X.state(1)
 ```
 
-A label that shows `item.count.value` updates when that count changes and ignores the other items. The list itself can be a state that holds an array of `Item`. A listener that reads both the array and the counts follows both.
+A label that shows `item.count.value` updates when that count changes and ignores the other items. The list itself can be a state that holds an array of `Item`. A listener that reads both the array and the counts follows both. To show a row for each item, use [`X.sync_each`](./lists.md).
 
 A state does not look inside what it holds. If `selected` is a state that holds a `Resource`, changing an ordinary property of that resource notifies nobody. The same goes for a state that holds a node that is later freed: the state keeps the invalid object until you write something else.

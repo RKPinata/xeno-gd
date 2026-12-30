@@ -2,6 +2,16 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- [`X.sync_each`](docs/guide/lists.md), which keeps one node for each item of a list, in order. An item that stays keeps its node.
+
+### Changed
+
+- Adding many children to a node that owns listeners is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
+
 ## 0.1.0 - 2026-12-30
 
 ### Added

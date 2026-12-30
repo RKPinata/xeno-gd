@@ -41,6 +41,31 @@ godot --headless --path . -s res://tools/bench/bench.gd
 godot --headless --path . -s res://tools/bench/hud.gd
 ```
 
+## Lists
+
+A panel shows 500 towers, sorted by level, with a row for each. In milliseconds:
+
+| | By hand | All rows made again, native core | [`X.sync_each`](./lists.md), native core | `X.sync_each`, GDScript |
+| --- | --- | --- | --- | --- |
+| Upgrade a tower, which changes its text and its place | 4.1 | 56 | 1.6 | 8.1 |
+| Add a tower | 3.3 | 55 | 0.5 | 0.5 |
+| Sell a tower | 0.03 | 56 | 0.3 | 0.3 |
+| Open the panel | 36 | 43 | 49 | 68 |
+
+By hand means plain GDScript with signals. When a tower is added or upgraded, it puts all rows in order again.
+
+An upgrade costs gold, and every row reads the gold to know whether its button is disabled. So an upgrade runs a listener in each of the 500 rows, which is most of its time with `X.sync_each`.
+
+A row took 17 KB of memory by hand, 21 KB with `X.sync_each` on the native core, and 34 KB in GDScript.
+
+This was measured with the same version and build of Godot, headless on a cloud machine. Drawing the rows and laying them out is not included. To measure it yourself, clone the repository and run this in its root folder. It takes about a minute, and also prints the times for 10 and 100 rows.
+
+```sh
+GODOT=/path/to/godot experiments/run.sh sync_each
+```
+
+It uses the version of xeno in `addons/xeno`, which is the GDScript one. For the native core, replace that folder first.
+
 ## What to expect in a frame
 
 At 60 frames per second a frame lasts 16.7 ms. On the native core, a write that re-runs 100 small listeners takes 0.1% of it. In GDScript it takes 2.5%, which does not matter after a player action, but is a permanent cost on every frame.
@@ -100,9 +125,9 @@ The listeners behind the derived value are still marked and checked on every wri
 
 ## Split large listeners
 
-A listener re-runs as a whole. If one listener updates a health bar, a name and an inventory list, a change in health rebuilds the list too. Use one listener for each part that changes on its own.
+A listener re-runs as a whole. If one listener updates a health bar, a name and an inventory list, a change in health rebuilds the list too. Use one listener for each part that changes on its own. For the list, use [`X.sync_each`](./lists.md), with an `X.sync` in each row.
 
-The same goes for lists. A derived value that sums the array in a state goes through all of it after each change, which took about 45 µs for 1,000 numbers. If you hold a large collection of items that change one at a time, give each item its own states and its own listener.
+The same goes for what you work out from a list. A derived value that sums the array in a state goes through all of it after each change, which took about 45 µs for 1,000 numbers. If you hold a large collection of items that change one at a time, give each item its own states and its own listener.
 
 ## Memory
 

@@ -37,6 +37,8 @@ Both create a **listener**, and both stop when their node is freed. Ask yourself
 - **Yes:** use `X.sync`. A bar, a label, a color or a visibility should always match the state.
 - **No:** use [`X.on_change`](./on-change.md). A sound, a save or a new enemy belongs to the moment something changes.
 
+To keep one node for each item of a list, such as the rows of an inventory, use [`X.sync_each`](./lists.md).
+
 ## Let the node listen
 
 The bar above listens to the player. The player does not update the bar, and does not know that there is one. This has two advantages:
