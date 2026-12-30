@@ -9,6 +9,11 @@ export const FRONT = THICK * FLAT // how far its face is in front of its middle
 export const SPAN = 2 * (REACH + THICK)
 export const TILT = 0.3 // how far down we look at it, in radians
 export const FALL = 1.2 // how far back it tips when it is down
+// Its eyes go from a corner at its temple to one at its nose, and this far to each side of that.
+export const TEMPLE = [21.5, 18]
+export const NOSE = [6, 4]
+export const OPEN = 4.5
+export const SHUT = 0.8
 /** The width of the creature's outline, and of every line that is drawn on the page. */
 export const LINE = 2.5
 
@@ -42,6 +47,87 @@ export const taut = (points: Point[]) => {
     kept.push([x, y])
   }
   return kept
+}
+
+/** How far a point is from its skin, all in the logo's units. Inside, it is less than 0. */
+const distance = (right: number, up: number, front: number) => {
+  const bar = (side: number) => {
+    const t = Math.max(-REACH, Math.min(REACH, (right * side + up) / 2))
+    return Math.hypot(right - t * side, up - t, front / FLAT) - THICK
+  }
+  const [a, b] = [bar(1), bar(-1)]
+  const near = Math.max(0, 4 - Math.abs(a - b)) / 4
+  return Math.min(a, b) - near * near
+}
+/** The last number for which something still holds, from `low` up. */
+const last = (low: number, high: number, holds: (value: number) => boolean) => {
+  for (let step = 0; step < 14; step++) {
+    const middle = (low + high) / 2
+    if (holds(middle)) low = middle
+    else high = middle
+  }
+  return low
+}
+
+/** How far its skin is in front of its middle there, and 0 beside it. */
+const depth = (right: number, up: number) => last(0, 2 * FRONT, (front) => distance(right, up, front) < 0)
+
+/** The edge of a creature as print.ts draws it, to a fraction of a pixel. `outlineOf` is quicker, and can keep its distance. */
+export const edgeOf = ({ x, y, size, turn = 0, down = false }: Place): Point[] => {
+  const key = `${turn} ${down}`
+  if (!edges.has(key)) edges.set(key, edgeFrom(turn, TILT - (down ? FALL : 0)))
+  const [middleX, middleY] = project({ x, y, size, turn, down }, [0, 0])
+  return edges.get(key)!.map(([right, up]) => [middleX + (size / SPAN) * right, middleY - (size / SPAN) * up])
+}
+const edges = new Map<string, Point[]>()
+const edgeFrom = (turn: number, lean: number) => {
+  /** Whether the line of sight through a point of the page goes through the creature. */
+  const isCovered = (right: number, up: number) => {
+    const at = (near: number) => {
+      const front = near * Math.cos(lean) - up * Math.sin(lean)
+      return distance(right * Math.cos(turn) - front * Math.sin(turn), up * Math.cos(lean) + near * Math.sin(lean), right * Math.sin(turn) + front * Math.cos(turn))
+    }
+    // The deepest of a few points on it, and then deeper still, until one is inside.
+    let [best, least] = [0, Infinity]
+    const isInside = (near: number) => {
+      const far = at(near)
+      if (far < least) [best, least] = [near, far]
+      return least < 0
+    }
+    for (let near = -24; near <= 24; near += 4) if (isInside(near)) return true
+    for (let step = 2; step > 0.05; step /= 2) {
+      const middle = best
+      if (isInside(middle - step) || isInside(middle + step)) return true
+    }
+    return false
+  }
+  // One half of it is the other, turned around.
+  const half = Array.from({ length: 90 }, (_, i): Point => {
+    const [right, up] = [Math.sin((i * Math.PI) / 90), Math.cos((i * Math.PI) / 90)]
+    const far = last(0, SPAN, (far) => isCovered(right * far, up * far))
+    return [right * far, up * far]
+  })
+  return [...half, ...half.map(([right, up]): Point => [-right, -up])]
+}
+
+/** The line across its skin that its ink comes up to. Full or empty, it is clear of the creature. */
+export const levelOf = (place: Place, level: number): Point[] => {
+  const up = level >= 1 ? SPAN : level <= 0 ? -SPAN : (level - 0.5) * SPAN
+  return Array.from({ length: 41 }, (_, i) => project(place, [(i - 20) * 1.5, up, depth((i - 20) * 1.5, up)]))
+}
+
+/** The edge of one of its eyes: two arcs between its corners, laid on its skin. */
+export const eyeOf = (place: Place, side: 1 | -1, half: number): Point[] => {
+  const [across, down] = [NOSE[0] - TEMPLE[0], NOSE[1] - TEMPLE[1]]
+  const long = Math.hypot(across, down)
+  const radius = ((long / 2) ** 2 + half ** 2) / (2 * half)
+  const arc = (bend: number) => Array.from({ length: 17 }, (_, i) => {
+    const along = i / 16
+    const out = bend * (Math.sqrt(radius ** 2 - ((along - 0.5) * long) ** 2) - radius + half)
+    const [right, up] = [TEMPLE[0] + along * across - (out * down) / long, TEMPLE[1] + along * down + (out * across) / long]
+    return project(place, [side * right, up, depth(right, up)])
+  })
+  return [...arc(1), ...arc(-1).reverse()]
 }
 
 /** The line that goes around a creature, `gap` pixels away from it, or inside it if that is negative. */
