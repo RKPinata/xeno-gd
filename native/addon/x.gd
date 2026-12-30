@@ -69,20 +69,6 @@ static func sync(fn: Callable, owner: Node = null) -> ReactiveListener:
 	return ReactiveCore.sync(fn, runtime.parent_of(owner, fn, true))
 
 
-## Like [method sync], for each item of a list: keeps one node in [param parent]
-## per item. [param build] receives an item and returns its node. The nodes are
-## added in the order of the list, and freed when their item leaves it.
-##
-## [param source] is a [ReactiveState] or [ReactiveDerived] that holds an array, or
-## a getter [Callable]. If [param build] itself reads state, a change builds that
-## one node again. To change only a part of it, read the state in a [method sync]
-## inside [param build].
-static func sync_each(
-	source: Variant, parent: Node, build: Callable, sort_key: Callable = Callable()
-) -> ReactiveScope:
-	return ReactiveEach.new(parent, build, sort_key).start(source)
-
-
 ## Calls [param callback] with the new and old value (it may take fewer
 ## arguments) each time [param source] changes, and not before. [param source] is
 ## a [ReactiveState], a [ReactiveDerived] or a getter [Callable]. The callback

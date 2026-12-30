@@ -71,6 +71,8 @@ Copy [`addons/xeno`](addons/xeno) into your project's `addons/` folder. The clas
 
 Requires Godot 4.5 or later.
 
+There is also an experimental [native version](native/README.md) with the same API and a faster core. Start with this one: it runs everywhere, and you can switch later without changing your code.
+
 ## The basics
 
 | | |
