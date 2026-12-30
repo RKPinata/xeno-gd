@@ -154,6 +154,8 @@ X.sync(func():
 
 What a cleanup reads is not tracked.
 
+A method such as `buff.undo` does not keep `buff` alive. If `buff` is a `RefCounted` object that only a local variable of the function holds, it is gone when the function ends, and the cleanup does nothing. Return a lambda instead, which does keep it: `return func(): buff.undo()`. A node is fine, because it stays until it is freed. So is the tween above, because Godot holds a tween while it runs.
+
 ## Stop a listener
 
 Normally you do not have to. A listener stops when its owner is freed, and the owner is usually the node whose script created it. [Lifetime and owners](./lifetime.md) has the exact rules, including when you need to pass `self` as the last argument.

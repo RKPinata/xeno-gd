@@ -138,14 +138,14 @@ func attached_script() -> void:
 	# A script put on a handle hears about its own end, when nothing may find the handle any more.
 	if not ClassDB.class_exists("ReactiveCore"): return
 	var script := GDScript.new()
-	script.source_code = "extends ReactiveScope\nstatic var seen = []\nfunc _notification(what):\n\tif what == NOTIFICATION_PREDELETE:\n\t\tseen.append(X.get_active_sub())\n\t\tid\n\t\tactive\n"
+	script.source_code = "extends ReactiveState\nstatic var seen = []\nfunc _notification(what):\n\tif what == NOTIFICATION_PREDELETE:\n\t\tseen.append(X.get_active_sub())\n\t\tid\n\t\tpending_value\n"
 	script.reload()
-	var scope := X.scope()
-	scope.set_script(script)
-	X.set_active_sub(scope)
-	scope = null
+	var state := X.state()
+	state.set_script(script)
+	X.set_active_sub(state)
+	state = null
 	check("nothing", script.seen, [null])
-	check("asked for again", X.get_active_sub() is ReactiveScope, true)
+	check("asked for again", X.get_active_sub() is ReactiveState, true)
 	X.set_active_sub(null)
 	healthy("a script on a handle")
 

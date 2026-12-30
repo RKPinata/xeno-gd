@@ -56,7 +56,7 @@ By hand means plain GDScript with signals. When a tower is added or upgraded, it
 
 An upgrade costs gold, and every row reads the gold to know whether its button is disabled. So an upgrade runs a listener in each of the 500 rows, which is most of its time with `X.sync_each`.
 
-A row took 17 KB of memory by hand, 21 KB with `X.sync_each` on the native core, and 34 KB in GDScript.
+A row took 17 KB of memory by hand, 22 KB with `X.sync_each` on the native core, and 34 KB in GDScript.
 
 This was measured with the same version and build of Godot, headless on a cloud machine. Drawing the rows and laying them out is not included. To measure it yourself, clone the repository and run this in its root folder. It takes about a minute, and also prints the times for 10 and 100 rows.
 

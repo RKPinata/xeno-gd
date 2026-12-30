@@ -40,7 +40,7 @@ The function runs once. A scope is not a listener, so reading a state directly i
 
 ## The owner of a scope
 
-A scope gets its owner by the same [three rules](./lifetime.md#the-three-owner-rules) as a listener. The difference is that a scope may have none. It then lives until you call `stop()`, even if you no longer keep a reference to it.
+A scope gets its owner by the same [three rules](./lifetime.md#the-three-owner-rules) as a listener. The difference is that a scope may have none. As long as something is in it, it then lives until you call `stop()`, even if you no longer keep a reference to it.
 
 An empty scope has no callback, so rule 3 finds no node. To have a node stop it, pass the node:
 

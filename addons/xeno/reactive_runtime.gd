@@ -125,9 +125,11 @@ func stop_listener(listener: ReactiveListener) -> void:
 	if not listener.active:
 		return
 	listener.active = false
-	listener.fn = Callable()  # It may capture the listener itself: a reference cycle.
 	_detach(listener)
 	_run_cleanup(listener)
+	# Not before the cleanup, which may belong to an object that only this holds. And
+	# not never: it may capture the listener itself, which is a reference cycle.
+	listener.fn = Callable()
 
 
 func start_scope(scope: ReactiveScope, fn: Callable, owner: Node) -> void:

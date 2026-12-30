@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A listener that writes to a state behind a derived value it has read no longer misses later changes of that state. This happened if its writes reached the derived value twice in one run, for example with two writes.
 - A listener that has nested listeners no longer runs again in the middle of its own run, possibly without end, when it writes to a state that a nested one reads. It also no longer stops reacting if it stops that nested listener in the same batch.
+- A cleanup that is a method, such as `return buff.undo`, also runs when the listener stops if only the listener's own function held the object.
+- Native version: `stop` of a listener or scope works from a signal or a cleanup when no variable holds the listener or scope any more, as in the GDScript version. Before, it did nothing.
 
 ## 0.1.0 - 2026-12-30
 
