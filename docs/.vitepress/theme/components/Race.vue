@@ -1,0 +1,177 @@
+<script setup lang="ts">
+// One frame of updates on both cores, side by side and 300 times slower. Every
+// update prints one mark, so what a core got done is what you can see of its strip.
+import { useData } from 'vitepress'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import Controls from './Controls.vue'
+import { engrave } from './engrave'
+import { FRONT, outlineOf, pathOf, project, type Place, type Point } from './outline'
+
+const FRAME = 30000 // updates that fit in 16.7 ms on the native core
+const TIMES = 13 // how much longer the same takes in GDScript
+const SECONDS = 5 // for one frame: 300 times as long as it is
+const { isDark } = useData()
+
+const lanes = [
+  { name: 'xeno, native', speed: 1, one: '0.5', hundred: '34' },
+  { name: 'xeno, in GDScript', speed: 1 / TIMES, one: '6.6', hundred: '390' },
+]
+const box = ref<HTMLElement>()
+const strips = ref<HTMLElement[]>([])
+const canvases = ref<HTMLCanvasElement[]>([])
+const size = ref<[number, number]>([1200, 190])
+/** How much of the frame has passed. Before the first run there is nothing. */
+const time = ref(0)
+const isRunning = ref(false)
+const isDone = computed(() => time.value === 1)
+const marks = computed(() => (size.value[0] < 700 ? FRAME / 10 : FRAME)) // a small strip has no room for all of them
+
+// They turn from one to the next, like the pictures of a film.
+const places = computed<Place[]>(() => {
+  const [width, height] = size.value
+  const high = height * 0.86
+  const count = Math.max(2, Math.round(width / (high * 1.24)))
+  return Array.from({ length: count }, (_, i) => ({ x: (width / count) * (i + 0.46), y: height * 0.51, size: high, turn: 0.75 - (1.5 * i) / (count - 1) }))
+})
+// Its eyes are two curves each, from the corner at its temple to the one at its nose.
+// They are shut until its marks are there.
+const eyesOf = (place: Place, wide: number) => [-1, 1].map((side) => {
+  const curve = (bend: number): Point[] => Array.from({ length: 17 }, (_, i) => {
+    const along = i / 16
+    const out = bend * 4 * along * (1 - along)
+    return project(place, [side * (21.5 - 15.5 * along + 0.67 * out), 18 - 14 * along - 0.742 * out, FRONT])
+  })
+  return `${pathOf([...curve(wide), ...curve(-wide).reverse()])}Z`
+})
+const outlines = computed(() => [0.3, 5.4].map((wide) => places.value.map((place) => [`${pathOf(outlineOf(place, 1.25).walk(0, 2 * Math.PI))}Z`, ...eyesOf(place, wide)].join('')).join('')))
+
+const holes = computed(() => places.value.flatMap((place) => eyesOf(place, 5.4)).join(''))
+
+let prints: HTMLCanvasElement[] = [] // the strip in ink, and in what is new
+let handle = 0
+const prepare = () => {
+  const style = getComputedStyle(box.value!)
+  prints = ['--print', '--x-signal'].map((name) => {
+    const print = document.createElement('canvas')
+    engrave(print, ...size.value, places.value, holes.value, marks.value, style.getPropertyValue(name).trim(), style.getPropertyValue('--print').trim() === style.getPropertyValue('--x-acid').trim())
+    return print
+  })
+}
+const draw = () => {
+  if (!prints.length) return
+  const [width] = size.value
+  canvases.value.forEach((canvas, i) => {
+    const [ink, fresh] = prints
+    if (canvas.width !== ink.width || canvas.height !== ink.height) Object.assign(canvas, { width: ink.width, height: ink.height })
+    const context = canvas.getContext('2d')!
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    const scale = canvas.width / width
+    const front = width * time.value * lanes[i].speed
+    // The marks of the last moment are still red.
+    const old = isRunning.value ? Math.max(0, front - Math.max(8, width * 0.05 * lanes[i].speed)) : front
+    const copy = (from: HTMLCanvasElement, a: number, b: number) => {
+      const [left, wide] = [Math.round(a * scale), Math.round((b - a) * scale)]
+      if (wide > 0) context.drawImage(from, left, 0, wide, canvas.height, left, 0, wide, canvas.height)
+    }
+    copy(ink, 0, old)
+    copy(fresh, old, front)
+  })
+}
+// On a small screen the strips and the button only just fit. Both come into view
+// before anything runs.
+const reveal = () => {
+  const boxes = box.value!.querySelectorAll('.lane, .controls')
+  const [top, bottom] = [boxes[0].getBoundingClientRect().top, Math.max(...[...boxes].map((one) => one.getBoundingClientRect().bottom))]
+  const by = Math.max(0, bottom + 16 - innerHeight) || Math.min(0, top - 16)
+  if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+}
+const run = () => {
+  cancelAnimationFrame(handle)
+  nextTick(reveal)
+  if (!prints.length) prepare()
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { time.value = 1; draw(); return }
+  isRunning.value = true
+  time.value = 0
+  let start = 0
+  const loop = (now: number) => {
+    start ||= now
+    time.value = Math.min(1, (now - start) / SECONDS / 1000)
+    if (time.value === 1) isRunning.value = false
+    else handle = requestAnimationFrame(loop)
+    draw()
+  }
+  handle = requestAnimationFrame(loop)
+}
+
+let watchers: { disconnect: () => void }[] = []
+onMounted(() => {
+  const measure = new ResizeObserver(() => { size.value = [strips.value[0].clientWidth, strips.value[0].clientHeight] })
+  measure.observe(strips.value[0])
+  // The print is made when the reader is nearly here, so that the button answers at once.
+  const near = new IntersectionObserver((entries) => {
+    if (!entries.at(-1)!.isIntersecting) return
+    near.disconnect()
+    if (!prints.length) prepare()
+  }, { rootMargin: '400px' })
+  near.observe(box.value!)
+  watchers = [measure, near]
+})
+watch([size, isDark], () => { if (prints.length) { prepare(); draw() } }, { flush: 'post' })
+onBeforeUnmount(() => {
+  cancelAnimationFrame(handle)
+  for (const watcher of watchers) watcher.disconnect()
+})
+
+const started = computed(() => isRunning.value || isDone.value)
+const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
+const each = computed(() => (marks.value === FRAME ? 'Each mark is one update.' : 'Each mark is ten updates.'))
+const sentence = computed(() => (isDone.value ? 'Native is done. GDScript needs twelve more frames for the same work.' : `${each.value} You watch one frame, 300 times slower than it is.`))
+</script>
+
+<template>
+  <div ref="box" class="race">
+    <h2><b>30,000</b> <span>updates in one frame</span></h2>
+    <div class="side">
+      <div class="text"><slot /></div>
+      <Controls class="controls" label="Run one frame on both cores" :sentence="sentence" :actions="[{ label: isRunning ? 'Running' : isDone ? 'Run it again' : 'Run one frame', run, off: isRunning }]" />
+    </div>
+    <div v-for="(lane, i) in lanes" :key="lane.name" class="lane">
+      <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}</span> <span class="fact">{{ lane.one }} µs <span class="less">each</span><span class="more">an update, {{ lane.hundred }} µs with 100 listeners</span></span></p>
+      <div ref="strips" class="strip" role="img" :aria-label="isDone ? `${lane.name}: ${done(lane.speed)} updates in one frame` : `${lane.name}, before the frame`">
+        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px -2px -2px ${time * lane.speed * 100}%)` }"><path :d="outlines[0]" /></svg>
+        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px ${100 - time * lane.speed * 100}% -2px -2px)` }"><path :d="outlines[1]" /></svg>
+        <canvas ref="canvases" />
+        <i v-if="started" class="front" :style="{ left: `${time * lane.speed * 100}%` }" />
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.race { display: grid; grid-template-columns: 520px minmax(0, 1fr); column-gap: 40px; align-items: end; }
+h2 b { display: block; font: 400 158px/0.8 var(--x-font-display); margin-left: -5px; white-space: nowrap; }
+h2 span { display: block; margin-top: 32px; font-size: 32px; line-height: 36px; font-weight: 700; }
+.controls { margin-top: 24px; }
+.lane { grid-column: 1 / -1; margin-top: 28px; }
+.head { display: flex; align-items: baseline; gap: 16px; font: 500 14px/24px var(--vp-font-family-mono); font-stretch: 80%; margin-bottom: 8px; white-space: nowrap; }
+.head b { font-weight: 800; }
+.count { font-weight: 800; padding: 0 5px; }
+.count.news { background: var(--x-signal); color: var(--x-ink); }
+.fact { margin-left: auto; }
+.less { display: none; }
+.strip { position: relative; height: clamp(120px, (100vh - 540px) / 2, 210px); }
+canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+svg { fill: none; stroke: var(--print); stroke-width: 2.5; }
+.front { position: absolute; top: 0; bottom: 0; width: 2.5px; margin-left: -1.25px; background: var(--x-signal); }
+@media (max-width: 999px) {
+  .race { grid-template-columns: minmax(0, 1fr); }
+  h2 b { font-size: min(158px, 25vw); margin-left: -0.03em; }
+  /* As everywhere else: the picture first, and then what you can do to it. */
+  .side { display: contents; }
+  .text { margin-top: 20px; }
+  .lane { order: 1; margin-top: 24px; }
+  .controls { order: 2; }
+  .strip { height: clamp(110px, 18vw, 180px); }
+}
+@media (max-width: 607px) { h2 span { font-size: 26px; line-height: 30px; margin-top: 20px; } .more { display: none; } .less { display: inline; } .head { gap: 8px; } }
+</style>

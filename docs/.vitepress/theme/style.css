@@ -128,5 +128,7 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 /* The page is one sheet, from the navigation bar to the footer. */
 .Layout:has(.home) .VPFooter { border: 0; background: var(--x-acid); }
 .dark .Layout:has(.home) .VPFooter { background: var(--x-ink); }
+.Layout:has(.home) .VPFooter { padding-inline: max(24px, calc((100vw - 1200px) / 2)); }
+.Layout:has(.home) .VPFooter .container { max-width: none; text-align: left; }
 .Layout:has(.home) .VPFooter .message { color: inherit; }
 .Layout:has(.home) .VPNavBarSearch .DocSearch-Button { background: transparent; }

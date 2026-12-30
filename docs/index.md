@@ -1,7 +1,8 @@
 ---
 layout: page
-title: xeno
-titleTemplate: Fine-grained reactivity for Godot 4
+title: xeno for Godot 4
+titleTemplate: Keep nodes in sync with game state
+description: xeno keeps Godot 4 nodes in sync with your game's state, without a setter and a signal for every value. You write GDScript. The core is native.
 sidebar: false
 aside: false
 ---
