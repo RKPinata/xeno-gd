@@ -17,16 +17,22 @@ func heavy(i: int) -> Variant:
 		3: return PackedByteArray([1, 2, 3, i % 256])
 		_: return Heavy.new()
 
+# A state that starts as text would keep that type.
+func any(value: Variant) -> ReactiveState:
+	var s := X.state()
+	s.value = value
+	return s
+
 func states() -> void:
 	for i in N:
-		var s := X.state(heavy(i))
+		var s := any(heavy(i))
 		s.value = heavy(i + 1)
 		s.value = heavy(i + 2)
 		var _v: Variant = s.value
 
 func deriveds() -> void:
 	for i in N:
-		var s := X.state(heavy(i))
+		var s := any(heavy(i))
 		var d := X.derived(func(): return [s.value])
 		var e := X.derived(func(): return [d.value])
 		var _v: Variant = e.value
@@ -55,7 +61,7 @@ func listeners() -> void:
 
 func scopes() -> void:
 	for i in N:
-		var s := X.state(heavy(i))
+		var s := any(heavy(i))
 		var scope := X.scope(func(): X.scope(func(): X.sync(func(): s.value)))
 		s.value = heavy(i + 1)
 		scope.stop()
@@ -67,7 +73,7 @@ func nested() -> void:
 	scope.run(func(): X.sync(func():
 		s.value
 		for i in 50:
-			var t := X.state(heavy(i))
+			var t := any(heavy(i))
 			var d := X.derived(func(): return t.value)
 			X.sync(func(): d.value)
 			t.value = heavy(i + 1)))
