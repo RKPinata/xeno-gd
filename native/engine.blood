@@ -32,30 +32,44 @@ pub fn Graph.write_state(mut g: Graph, n: u64, v: Var) needs { std.Unsafe, Gd } 
 
 pub fn Graph.read_derived(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     let flags = g.nodes[n].flags
+    // A callback may let go of the object that this is read through. That has to wait.
+    let runs = flags == 0 || flags & (DIRTY | PENDING) != 0
+    if runs {
+        g.pin(n)
+        g.nodes[n].runs += 1
+    }
     if flags & DIRTY != 0 || (flags & PENDING != 0 && g.check_dirty(g.nodes[n].deps, n)) {
         if g.update_derived(n) && g.nodes[n].subs != 0 { g.shallow_propagate(g.nodes[n].subs) }
     } else if flags & PENDING != 0 {
         g.nodes[n].flags = flags & without(PENDING)
     } else if flags == 0 {
         g.nodes[n].flags = MUTABLE | RECURSED_CHECK
-        g.pin(n)
         let before = g.enter(n)
         let result = g.evaluate(n)
         g.leave(before)
         g.trash(g.nodes[n].value)
         g.nodes[n].value = result
         g.nodes[n].flags = g.nodes[n].flags & without(RECURSED_CHECK)
-        g.unpin(n)
     }
     if g.active != 0 { g.link(n, g.active, g.cycle) }
-    g.nodes[n].value
+    let value = g.nodes[n].value
+    if runs {
+        g.nodes[n].runs -= 1
+        g.detach_unused(n)
+        g.unpin(n)
+    }
+    value
 }
 
 /// The object of a derived value is gone. Detaches it, now or once it loses its last subscriber.
 pub fn Graph.release_derived(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.pin(n)
-    if g.nodes[n].subs == 0 { g.unwatched(n) }
+    g.detach_unused(n)
     g.unpin(n)
+}
+
+priv fn Graph.detach_unused(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    if g.nodes[n].obj == 0 && g.nodes[n].subs == 0 && g.nodes[n].runs == 0 { g.unwatched(n) }
 }
 
 pub fn Graph.mark_changed(mut g: Graph, read: Fun) needs { std.Unsafe, Gd } {
@@ -97,12 +111,17 @@ pub fn Graph.stop_listener(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     if !g.nodes[n].active { return }
     g.pin(n)
     g.nodes[n].active = false
-    // It may capture the listener itself: a reference cycle.
-    g.trash_fun(g.nodes[n].fun)
-    g.nodes[n].fun = NO_FUN
+    if g.nodes[n].runs == 0 { g.free_callback(n) }
     g.detach(n)
     g.run_cleanup(n)
     g.unpin(n)
+}
+
+/// The callback may capture its own listener: a reference cycle.
+priv fn Graph.free_callback(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    let fun = g.nodes[n].fun
+    g.nodes[n].fun = NO_FUN
+    g.free_fun(fun)
 }
 
 pub fn Graph.stop_scope(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
@@ -142,7 +161,11 @@ pub fn Graph.end_batch(mut g: Graph) needs { std.Unsafe, Gd } {
 priv fn Graph.update(mut g: Graph, n: u64) -> bool needs { std.Unsafe, Gd } {
     match g.nodes[n].kind {
         .State => g.update_state(n),
-        .Derived => g.update_derived(n),
+        .Derived => {
+            let changed = g.update_derived(n)
+            g.detach_unused(n)
+            changed
+        },
         .Made => g.ask_system(n),
         _ => {
             g.nodes[n].flags = MUTABLE
@@ -181,13 +204,14 @@ priv fn Graph.update_derived(mut g: Graph, n: u64) -> bool needs { std.Unsafe, G
     g.nodes[n].flags = MUTABLE | RECURSED_CHECK
     let before = g.enter(n)
     g.cycle += 1
+    // From before the run, and owned: the getter may cause this same value to be updated.
+    let old = own(g.api, g.nodes[n].value)
     let result = g.evaluate(n)
-    let old = g.nodes[n].value
+    g.trash(g.nodes[n].value)
     g.nodes[n].value = result
     g.leave(before)
     g.nodes[n].flags = g.nodes[n].flags & without(RECURSED_CHECK)
     g.purge_deps(n)
-    if g.nodes[n].obj == 0 && g.nodes[n].subs == 0 { g.unwatched(n) }
     let changed = !same(g.api, old, g.nodes[n].value)
     g.trash(old)
     g.unpin(n)
@@ -195,7 +219,8 @@ priv fn Graph.update_derived(mut g: Graph, n: u64) -> bool needs { std.Unsafe, G
 }
 
 /// Walks upstream from a pending `sub`, updating stale dependencies in order. Returns whether
-/// `sub` really has to run.
+/// `sub` really has to run. The nodes it went through are pinned: an update can detach them, and
+/// they still get their turn.
 pub fn Graph.check_dirty(mut g: Graph, from: u64, subscriber: u64) -> bool needs { std.Unsafe, Gd } { g.pull(from, subscriber, false) }
 
 /// `made`: see `push` in graph.blood.
@@ -222,6 +247,7 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
             g.stack.push(current)
             current = g.nodes[dep].deps
             sub = dep
+            g.pin(sub)
             depth += 1
             continue
         }
@@ -235,11 +261,13 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
         while depth > 0 {
             depth -= 1
             current = g.stack.pop() ?? 0
+            let left = sub
             if dirty {
                 let subs = g.nodes[sub].subs
                 if g.update(sub) {
                     if subs != 0 && g.links[subs].next_sub != 0 { g.shallow_push(subs, made) }
                     sub = g.links[current].sub
+                    g.unpin(left)
                     continue
                 }
                 dirty = false
@@ -247,6 +275,7 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
                 g.nodes[sub].flags = g.nodes[sub].flags & without(PENDING)
             }
             sub = g.links[current].sub
+            g.unpin(left)
             if g.links[current].next_dep != 0 {
                 current = g.links[current].next_dep
                 descend = true
@@ -307,22 +336,25 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.pin(n)
     let before = g.enter(n)
     g.run_depth += 1
-    // A stop() from within only throws it away once nothing runs.
+    g.nodes[n].runs += 1
     let result = g.call(g.nodes[n].fun, [], g.nodes[n].fits)
+    g.nodes[n].runs -= 1
     g.run_depth -= 1
     g.leave(before)
     g.nodes[n].flags = g.nodes[n].flags & without(RECURSED_CHECK)
     if result.kind == T_CALLABLE {
-        g.trash_fun(g.nodes[n].cleanup)
+        let old = g.nodes[n].cleanup
         let cleanup = NO_FUN
         Gd.owned_var_to_fun(api(g.api).var_to_fun, mut cleanup, mut result)
         g.nodes[n].cleanup = cleanup
+        g.free_fun(old)
     }
     g.trash(result)
     if !g.nodes[n].active {
         // Stopped by its own run: let go of what it has read and created since.
         g.dispose_deps(n)
         g.run_cleanup(n)
+        if g.nodes[n].runs == 0 { g.free_callback(n) }
     }
     g.unpin(n)
 }
@@ -335,7 +367,7 @@ priv fn Graph.run_cleanup(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
         let result = g.untracked(cleanup)
         g.trash(result)
     }
-    g.trash_fun(cleanup)
+    g.free_fun(cleanup)
 }
 
 // ---- letting go

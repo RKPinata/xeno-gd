@@ -1,4 +1,4 @@
-/// The reactive graph and the parts of xeno's algorithm that never run user code, except
+/// The reactive graph and the parts of alien-signals' algorithm that never run user code, except
 /// for the nodes of a `ReactiveSystem`: see system.blood.
 ///
 /// Nodes and links live in two lists and point at each other by index. Index 0 means none.
@@ -50,6 +50,9 @@ pub struct Node {
     gen: u32,
     /// Running, queued or tracking reads right now. Keeps the node alive.
     pins: u32,
+    /// Listeners: how many runs of `fun` are in progress. Keeps `fun` alive.
+    /// Derived: how many reads through its object are in progress. Keeps it attached.
+    runs: u32,
     /// Listeners and scopes: not stopped yet.
     active: bool,
     /// `fun` takes exactly the arguments we pass, so calling it cannot fail.
@@ -93,7 +96,6 @@ pub const REMOVED: u64 = std.u64.MAX
 pub struct Bins {
     /// Let go of as soon as the graph is handed back: this can run destructors.
     vars: Vec<Var>,
-    /// Let go of when nothing runs, because one of them may be what is running.
     funs: Vec<Fun>,
     /// Objects of `Made` nodes. Let go of when nothing runs: a traversal may still ask about them.
     objects: Vec<Var>,
@@ -164,7 +166,7 @@ pub struct Graph {
 
 priv fn blank_node() -> Node {
     Node {
-        kind: .Free, flags: 0, gen: 0, pins: 0, active: false, fits: false, previous: false, dead: false,
+        kind: .Free, flags: 0, gen: 0, pins: 0, runs: 0, active: false, fits: false, previous: false, dead: false,
         deps: 0, deps_tail: 0, subs: 0, subs_tail: 0, obj: 0, value: NIL, other: NIL, fun: NO_FUN, cleanup: NO_FUN,
     }
 }
@@ -323,6 +325,17 @@ pub fn Graph.recycle(mut g: Graph) {
     while g.bins[0].links.len() > 0 {
         let l = g.bins[0].links.pop() ?? 0
         g.bins[0].free_links.push(l)
+    }
+}
+
+/// For tests. How many there are of: 0 nodes, 1 links, 2 queued listeners, and 3 everything else
+/// that has to be gone when nothing runs.
+pub fn Graph.usage(g: Graph, what: u64) -> u64 {
+    match what {
+        0 => g.nodes.len() - 1 - g.bins[0].free_nodes.len(),
+        1 => g.links.len() - 1 - g.bins[0].free_links.len(),
+        2 => g.queue.len() - g.head,
+        _ => g.head + g.stack.len() + g.run_depth + g.calls + g.bins[0].vars.len() + g.bins[0].funs.len() + g.bins[0].objects.len(),
     }
 }
 

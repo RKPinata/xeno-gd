@@ -23,7 +23,12 @@ runs:
         mkdir -p "$RUNNER_TEMP/godot"
         cd "$RUNNER_TEMP/godot"
         curl -fsSL --retry 3 -O "$release/Godot_v$VERSION-stable_$archive.zip"
-        unzip -q "Godot_v$VERSION-stable_$archive.zip"
+        # Windows runners have 7z but no unzip.
+        if [ "$RUNNER_OS" = Windows ]; then
+          7z x -y "Godot_v$VERSION-stable_$archive.zip" > /dev/null
+        else
+          unzip -q "Godot_v$VERSION-stable_$archive.zip"
+        fi
         # Not moved: on macOS and Windows it needs the files next to it.
         printf '#!/bin/sh\nexec "%s" "$@"\n' "$PWD/$binary" > godot
         chmod +x godot

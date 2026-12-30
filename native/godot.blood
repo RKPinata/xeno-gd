@@ -373,6 +373,19 @@ priv fn refuse_await(at: u64, mut result: Var) needs { std.Unsafe, Gd } {
     }
 }
 
+/// Lets go of a callback that is not running, at once, as GDScript would: it can hold the last
+/// reference to a derived value, whose listeners then stop. So this is a call of user code too.
+pub fn Graph.free_fun(mut g: Graph, f: Fun) needs { std.Unsafe, Gd } {
+    if f.is_empty() { return }
+    let (home, at) = (g.home, g.api)
+    g.calls += 1
+    g.hand_back()
+    let gone = f
+    Gd.free_fun(api(at).free_fun, mut gone)
+    g = take_back(at)
+    g.calls -= 1
+}
+
 /// Every call from Godot ends here. Hands the graph back and lets go of what was thrown away,
 /// which can run destructors that call us again.
 @inline
@@ -397,9 +410,8 @@ priv fn close_messy(move graph: Graph) needs { std.Unsafe, Gd } {
     while true {
         let idle = g.calls == 0
         let vars = std.mem.replace<Vec<Var>>(mut g.bins[0].vars, [])
-        let funs: Vec<Fun> = []
+        let funs = std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, [])
         if idle {
-            funs = std.mem.replace<Vec<Fun>>(mut g.bins[0].funs, [])
             for v in g.bins[0].objects { vars.push(v) }
             g.bins[0].objects.clear()
             g.recycle()

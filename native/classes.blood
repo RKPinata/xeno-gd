@@ -172,15 +172,15 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
     State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
-    GetActive, SetActive, MarkChanged,
+    GetActive, SetActive, MarkChanged, Usage,
     LinkNode, LinkNext, LinkVersion,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 32] = [
+priv const OPS: [Op; 33] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
     .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
-    .GetActive, .SetActive, .MarkChanged,
+    .GetActive, .SetActive, .MarkChanged, .Usage,
     .LinkNode, .LinkNext, .LinkVersion,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
@@ -198,7 +198,7 @@ const T_INT: u32 = 2
 priv fn arguments_of(op: Op) -> i64 {
     match op {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
-        .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
+        .Usage | .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
         .Sync | .Unlink | .Propagate | .CheckDirty => 2,
         .Link => 3,
         _ => 0,
@@ -331,7 +331,7 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
         .MarkChanged => g.mark_changed(fun),
         _ => (),
     }
-    g.trash_fun(fun)
+    g.free_fun(fun)
     result
 }
 
@@ -380,6 +380,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .BatchDepth => int(g.batch.to_u64()),
         .RunDepth => int(g.run_depth),
+        .Usage => int(g.usage(int_arg(args, 0))),
         .LinkNode => int(g.id(g.links[g.link_arg(args)].dep)),
         .LinkNext => link_or_null(g.links[g.link_arg(args)].next_dep),
         .LinkVersion => int(g.links[g.link_arg(args)].version),
@@ -693,6 +694,7 @@ pub fn start(at: u64, level: u32) {
         let _ = add_op(s, core, c"get_active", .GetActive, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
+        let _ = add_op(s, core, c"get_usage", .Usage, F_STATIC)
 
         let system = a.n_system
         add_class_with(s, system, a.n_ref_counted, Ours.free_cell().raw(), 0, Ours.new_system().raw())
