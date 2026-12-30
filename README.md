@@ -20,15 +20,15 @@
   <a href="https://rkpinata.github.io/xeno-gd/examples.html">Play the example</a>
 </p>
 
-xeno keeps your scene in step with your game's state. You hold values in **refs**, derive others with **computed**, and describe what follows from them in **effects**. When a value changes, the effects that read it run again, and nothing else does.
+xeno keeps your scene in step with your game's state. You hold values in `X.state`, and the nodes that show them listen. When a value changes, what depends on it updates, and nothing else does.
 
 ```gdscript
 # player.gd
 class_name Player
 extends Node2D
 
-var health := X.ref(100)
-var is_dead := X.computed(func(): return health.value <= 0)
+var health := X.state(100)
+var is_dead := X.derived(func(): return health.value <= 0)
 
 func take_damage(amount: int):
 	health.value -= amount
@@ -36,7 +36,7 @@ func take_damage(amount: int):
 
 The player does not know who shows its health. Each node that does listens for itself:
 
-<!-- given: class Player extends Node: var health := X.ref(100); var is_dead := X.ref(false) -->
+<!-- given: class Player extends Node: var health := X.state(100) -->
 ```gdscript
 # health_bar.gd
 extends ProgressBar
@@ -44,13 +44,13 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	# Runs now, and again whenever something it read changes.
-	X.effect(func(): value = player.health.value)
-	# Runs only when is_dead changes.
-	X.watch(player.is_dead, func(dead): visible = not dead)
+	# Keeps the bar in sync with the health, starting now.
+	X.sync(func(): value = player.health.value)
+	# Runs only when the health changes.
+	X.on_change(player.health, func(now, before): if now < before: $HurtSound.play())
 ```
 
-It is pure GDScript, with an API that Vue users will recognise.
+It is pure GDScript.
 
 <p align="center">
   <a href="examples/"><img src=".github/assets/example.gif" alt="The example game: shooting X-shaped enemies on the left, while the reactive graph of the game lights up on the right" width="800"></a>
@@ -59,10 +59,10 @@ It is pure GDScript, with an API that Vue users will recognise.
 
 ## Features
 
-- **Automatic tracking.** An effect depends on whatever its latest run read. There is nothing to connect or disconnect.
-- **Lazy, cached computed values.** They run when read, and only if a dependency changed. If the result is the same, nothing downstream runs.
-- **Synchronous updates.** Effects have run by the time a write returns. Group writes with `X.batch()`.
-- **Cleanup with the scene tree.** Effects stop when the node that owns them is freed.
+- **Automatic tracking.** A listener depends on whatever its latest run read. There is nothing to connect or disconnect.
+- **Lazy, cached derived values.** They run when read, and only if a dependency changed. If the result is the same, nothing downstream runs.
+- **Synchronous updates.** Listeners have run by the time a write returns. Group writes with `X.batch()`.
+- **Cleanup with the scene tree.** Listeners stop when the node that owns them is freed.
 - **Nothing to set up.** No autoload, no editor plugin, no dependencies.
 
 ## Install
@@ -75,19 +75,19 @@ Requires Godot 4.5 or later.
 
 | | |
 | --- | --- |
-| [`X.ref(value)`](docs/guide/refs.md) | A value to read and write through `.value` |
-| [`X.computed(getter)`](docs/guide/computed.md) | A value derived from others, read-only |
-| [`X.effect(fn)`](docs/guide/effects.md) | Runs now, and again when something it read changes |
-| [`X.watch(source, callback)`](docs/guide/watchers.md) | Calls back with the new and the old value |
-| [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |
-| [`X.effect_scope()`](docs/guide/scopes.md) | Groups effects, to stop them together |
+| [`X.state(value)`](docs/guide/state.md) | A value to read and write through `.value` |
+| [`X.derived(getter)`](docs/guide/derived.md) | A value derived from others, read-only |
+| [`X.sync(fn)`](docs/guide/sync.md) | Keeps something in sync: runs now, and again when something it read changes |
+| [`X.on_change(source, callback)`](docs/guide/on-change.md) | Does something when a value changes, with the new and the old value |
+| [`X.batch(fn)`](docs/guide/batching.md) | Holds listeners back until several writes are done |
+| [`X.scope()`](docs/guide/scopes.md) | Groups listeners, to stop them together |
 
 The [API reference](docs/reference/api.md) has the rest. It is also in the editor: press <kbd>F1</kbd> and search for `X`.
 
 Two things to know before you start:
 
-- **Effects need an owner**, which stops them when it is freed. An effect finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.effect(fn, self)`. See [Lifetime and owners](docs/guide/lifetime.md).
-- **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.trigger(ref)`. See [Refs](docs/guide/refs.md).
+- **Listeners need an owner**, which stops them when it is freed. A listener finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.sync(fn, self)`. See [Lifetime and owners](docs/guide/lifetime.md).
+- **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.mark_changed(state)`. See [State](docs/guide/state.md).
 
 ## When to use it
 
@@ -103,7 +103,7 @@ npm install
 npm run dev
 ```
 
-If you know Vue, start with [Coming from Vue](docs/guide/from-vue.md). To see how it works inside, read [How it works](docs/guide/how-it-works.md).
+If you know Vue, [Coming from Vue](docs/guide/from-vue.md) maps the names. To see how it works inside, read [How it works](docs/guide/how-it-works.md).
 
 ## Contributing
 

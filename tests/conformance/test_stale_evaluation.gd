@@ -7,15 +7,15 @@ extends ReactivityTest
 func test_94_stale_invocation_does_not_trigger_pending_computations() -> void:
 	# S(a) -> C(b) -> C(d)
 	# S(a) -> C(c) -> C(d)
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {b = 0, d = 0}
-	var b: ReactiveComputed = X.computed(func() -> int:
+	var b: ReactiveDerived = X.derived(func() -> int:
 		n.b += 1
 		return a.value)
-	var c: ReactiveComputed = X.computed(func() -> String:
+	var c: ReactiveDerived = X.derived(func() -> String:
 		a.value
 		return "c")
-	var d: ReactiveComputed = X.computed(func() -> String:
+	var d: ReactiveDerived = X.derived(func() -> String:
 		n.d += 1
 		return str(b.value) + " " + c.value)
 
@@ -32,11 +32,11 @@ func test_94_stale_invocation_does_not_trigger_pending_computations() -> void:
 func test_95_stale_computations_evaluated_before_their_dependees() -> void:
 	# S(a) -> C(b) -> C(c)
 	var order: Array[String] = []
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int:
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int:
 		order.push_back("b")
 		return a.value)
-	var c: ReactiveComputed = X.computed(func() -> int:
+	var c: ReactiveDerived = X.derived(func() -> int:
 		order.push_back("c")
 		return b.value)
 
@@ -51,10 +51,10 @@ func test_95_stale_computations_evaluated_before_their_dependees() -> void:
 func test_158_stale_chained_computed_accessed_after_update_values_fresh() -> void:
 	# S(a) -> C(b) -> C(c) -> C(d)
 	#          +1      +1      +1
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value + 1)
-	var c: ReactiveComputed = X.computed(func() -> int: return b.value + 1)
-	var d: ReactiveComputed = X.computed(func() -> int: return c.value + 1)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value + 1)
+	var c: ReactiveDerived = X.derived(func() -> int: return b.value + 1)
+	var d: ReactiveDerived = X.derived(func() -> int: return c.value + 1)
 
 	assert_eq(d.value, 3)
 
@@ -67,12 +67,12 @@ func test_158_stale_chained_computed_accessed_after_update_values_fresh() -> voi
 
 func test_159_pending_computation_created_after_dirty_signal_still_updates() -> void:
 	# S(a) -> C(b) -> C(c), where c is created after a was written
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 
 	a.value = 5
 
-	var c: ReactiveComputed = X.computed(func() -> int: return b.value + 1)
+	var c: ReactiveDerived = X.derived(func() -> int: return b.value + 1)
 	assert_eq(c.value, 11)
 
 	a.value = 10
@@ -82,10 +82,10 @@ func test_159_pending_computation_created_after_dirty_signal_still_updates() -> 
 func test_97_flags_indirectly_updated_during_dirty_checking() -> void:
 	# S(a) -> C(b) -> C(c) -> C(d)
 	# S(a) -----------------> C(d)
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value)
-	var c: ReactiveComputed = X.computed(func() -> int: return b.value)
-	var d: ReactiveComputed = X.computed(func() -> int:
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value)
+	var c: ReactiveDerived = X.derived(func() -> int: return b.value)
+	var d: ReactiveDerived = X.derived(func() -> int:
 		# d depends on both a and c
 		return a.value + c.value)
 

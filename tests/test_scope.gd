@@ -1,11 +1,11 @@
 extends ReactivityTest
-## X.effect_scope().
+## X.scope().
 
 
 func test_scope_dispose_runs_child_effect_cleanup() -> void:
 	var log: Array[String] = []
-	var scope: ReactiveEffectScope = X.effect_scope(func() -> void:
-		X.effect(func() -> Callable:
+	var scope: ReactiveScope = X.scope(func() -> void:
+		X.sync(func() -> Callable:
 			return func() -> void: log.push_back("inner:cleanup")))
 	scope.stop()
 	assert_eq(log, ["inner:cleanup"])
@@ -13,12 +13,12 @@ func test_scope_dispose_runs_child_effect_cleanup() -> void:
 
 func test_scope_dispose_sibling_effects_clean_up_in_reverse_creation() -> void:
 	var log: Array[String] = []
-	var scope: ReactiveEffectScope = X.effect_scope(func() -> void:
-		X.effect(func() -> Callable:
+	var scope: ReactiveScope = X.scope(func() -> void:
+		X.sync(func() -> Callable:
 			return func() -> void: log.push_back("e1:cleanup"))
-		X.effect(func() -> Callable:
+		X.sync(func() -> Callable:
 			return func() -> void: log.push_back("e2:cleanup"))
-		X.effect(func() -> Callable:
+		X.sync(func() -> Callable:
 			return func() -> void: log.push_back("e3:cleanup")))
 	scope.stop()
 	assert_eq(log, ["e3:cleanup", "e2:cleanup", "e1:cleanup"])
@@ -26,9 +26,9 @@ func test_scope_dispose_sibling_effects_clean_up_in_reverse_creation() -> void:
 
 func test_scope_dispose_nested_effect_cleanup_runs_depth_first_reverse() -> void:
 	var log: Array[String] = []
-	var scope: ReactiveEffectScope = X.effect_scope(func() -> void:
-		X.effect(func() -> Callable:
-			X.effect(func() -> Callable:
+	var scope: ReactiveScope = X.scope(func() -> void:
+		X.sync(func() -> Callable:
+			X.sync(func() -> Callable:
 				return func() -> void: log.push_back("grandchild:cleanup"))
 			return func() -> void: log.push_back("child:cleanup")))
 	scope.stop()
@@ -39,14 +39,14 @@ func test_scope_as_intermediate_parent_cleanup_order_respects_nesting() -> void:
 	# When an effect scope is used as an intermediate scope inside an outer
 	# effect, the outer's re-run must still dispose the scope (and its
 	# effects) before running the outer's own cleanup.
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var log: Array[String] = []
 
-	X.effect(func() -> Callable:
+	X.sync(func() -> Callable:
 		a.value
 		log.push_back("outer:run")
-		X.effect_scope(func() -> void:
-			X.effect(func() -> Callable:
+		X.scope(func() -> void:
+			X.sync(func() -> Callable:
 				log.push_back("inner:run")
 				return func() -> void: log.push_back("inner:cleanup")))
 		return func() -> void: log.push_back("outer:cleanup"))

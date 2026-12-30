@@ -1,6 +1,6 @@
 extends Control
-## Draws a live reactive graph. Circles are refs, squares are computed values,
-## hexagons are effects, and a node lights up when it is written, recomputed or
+## Draws a live reactive graph. Circles are state, squares are derived values,
+## hexagons are listeners, and a node lights up when it is written, recomputed or
 ## run.
 ##
 ## This reads the library's internals ([member ReactiveNode.deps]), which are not
@@ -28,13 +28,13 @@ class Entry:
 var _entries: Array[Entry] = []
 
 
-## Shows a ref, computed or effect under a name, until [param until] leaves the
+## Shows state, a derived value or a listener under a name, until [param until] leaves the
 ## tree.
 func track(title: String, source: RefCounted, until: Node = null) -> void:
 	var entry := Entry.new()
 	entry.title = title
-	entry.node = (source as ReactiveComputed).node if source is ReactiveComputed else source as ReactiveNode
-	entry.column = 0 if source is ReactiveRef else 1 if source is ReactiveComputed else 2
+	entry.node = (source as ReactiveDerived).node if source is ReactiveDerived else source as ReactiveNode
+	entry.column = 0 if source is ReactiveState else 1 if source is ReactiveDerived else 2
 	_entries.append(entry)
 	if until != null:
 		until.tree_exited.connect(func(): _entries.erase(entry))
@@ -58,9 +58,9 @@ func _process(delta: float) -> void:
 
 
 func _has_run(entry: Entry) -> bool:
-	if entry.node is ReactiveRef:
-		# Not current_value, which is only updated once something reads the ref.
-		var value: Variant = (entry.node as ReactiveRef).pending_value
+	if entry.node is ReactiveState:
+		# Not current_value, which is only updated once something reads the state.
+		var value: Variant = (entry.node as ReactiveState).pending_value
 		var changed := not is_same(value, entry.value)
 		entry.value = value
 		return changed
@@ -68,8 +68,8 @@ func _has_run(entry: Entry) -> bool:
 	var stamp := entry.node.deps.version if entry.node.deps != null else 0
 	var ran := stamp != entry.stamp
 	entry.stamp = stamp
-	if entry.node is ReactiveComputed.ComputedNode:
-		entry.value = (entry.node as ReactiveComputed.ComputedNode).value
+	if entry.node is ReactiveDerived.DerivedNode:
+		entry.value = (entry.node as ReactiveDerived.DerivedNode).value
 	return ran
 
 

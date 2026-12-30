@@ -17,8 +17,9 @@ func _ready() -> void:
 		%Graph.track(property, state.get(property))
 	%Hud.setup(state, %Graph)
 
-	# Every wave adds an enemy. With `immediate`, this also starts the first one.
-	X.watch(state.wave, func(wave): _spawn_up_to(wave + 1), true)
+	# Every wave adds an enemy. The first wave starts now.
+	_start_wave(state.wave.value)
+	X.on_change(state.wave, _start_wave)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -36,6 +37,10 @@ func _shoot(at: Vector2) -> void:
 			enemy.hit()
 			return
 	state.shoot(false)
+
+
+func _start_wave(wave: int) -> void:
+	_spawn_up_to(wave + 1)
 
 
 func _spawn_up_to(count: int) -> void:

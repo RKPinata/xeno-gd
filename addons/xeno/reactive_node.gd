@@ -1,6 +1,6 @@
 class_name ReactiveNode
 extends RefCounted
-## A vertex of the reactive graph: a ref, computed, effect or scope.
+## A vertex of the reactive graph: a state, derived value, listener or scope.
 ##
 ## [member deps] and [member subs] are the heads of two intrusive doubly linked
 ## lists of [ReactiveLink]; the graph never allocates arrays or dictionaries.
@@ -9,7 +9,7 @@ enum Flags {
 	NONE = 0,
 	## Holds a value that others can depend on.
 	MUTABLE = 1,
-	## Is an effect that wants to be notified.
+	## Is a listener that wants to be notified.
 	WATCHING = 2,
 	## Is currently collecting dependencies.
 	RECURSED_CHECK = 4,

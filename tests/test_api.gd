@@ -3,39 +3,56 @@ extends ReactivityTest
 ## only exist in this port.
 
 
-func test_refs_and_computeds_are_read_and_written_through_value() -> void:
-	var count: ReactiveRef = X.ref(1)
-	var double: ReactiveComputed = X.computed(func() -> int: return count.value * 2)
+func test_state_and_derived_values_are_read_and_written_through_value() -> void:
+	var count: ReactiveState = X.state(1)
+	var double: ReactiveDerived = X.derived(func() -> int: return count.value * 2)
 	assert_eq(double.value, 2)
 	count.value += 1
 	assert_eq(double.value, 4)
-	assert_null(X.ref().value, "A ref starts as null")
+	assert_null(X.state().value, "State starts as null")
 
 
-func test_computed_getter_receives_its_previous_value() -> void:
-	var a: ReactiveRef = X.ref(1)
-	var sum: ReactiveComputed = X.computed(func(previous: Variant) -> int:
+func test_derived_value_getter_receives_its_previous_value() -> void:
+	var a: ReactiveState = X.state(1)
+	var sum: ReactiveDerived = X.derived(func(previous: Variant) -> int:
 		return a.value + (previous if previous != null else 0))
 	assert_eq(sum.value, 1)
 	a.value = 5
 	assert_eq(sum.value, 6)
 
 
-func test_computed_is_read_only() -> void:
-	var c: ReactiveComputed = X.computed(func() -> int: return 1)
+func test_derived_value_is_read_only() -> void:
+	var c: ReactiveDerived = X.derived(func() -> int: return 1)
 	Engine.print_error_messages = false
 	c.value = 2
 	Engine.print_error_messages = true
 	assert_eq(c.value, 1)
 
 
+func test_printing_shows_that_value_was_forgotten() -> void:
+	var a: ReactiveState = X.state(100)
+	var n: Dictionary = {computed = 0, runs = 0}
+	var double: ReactiveDerived = X.derived(func() -> int:
+		n.computed += 1
+		return a.value * 2)
+	assert_eq(str(a), "<ReactiveState: 100>")
+	assert_eq(str(double), "<ReactiveDerived: read it with .value>")
+	assert_eq(n.computed, 0, "Printing does not run the getter")
+	X.sync(func() -> void:
+		str(a)
+		n.runs += 1)
+	a.value = 50
+	assert_eq(str(a), "<ReactiveState: 50>")
+	assert_eq(n.runs, 1, "Printing is not a read")
+
+
 func test_type_checks() -> void:
-	var a: ReactiveRef = X.ref(1)
-	var c: ReactiveComputed = X.computed(func() -> int: return 1)
-	var e: ReactiveEffect = X.effect(func() -> void: pass)
-	var s: ReactiveEffectScope = X.effect_scope()
+	var a: ReactiveState = X.state(1)
+	var c: ReactiveDerived = X.derived(func() -> int: return 1)
+	var e: ReactiveListener = X.sync(func() -> void: pass)
+	var s: ReactiveScope = X.scope()
 	var checks: Array[Callable] = [
-		X.is_ref, X.is_computed, X.is_effect, X.is_effect_scope]
+		X.is_state, X.is_derived, X.is_listener, X.is_scope]
 	var values: Array = [a, c, e, s]
 	for i: int in checks.size():
 		for j: int in values.size():
@@ -50,9 +67,9 @@ func test_batch_and_untracked_return_the_result() -> void:
 
 
 func test_start_and_end_batch() -> void:
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var seen: Array[int] = []
-	X.effect(func() -> void: seen.push_back(a.value))
+	X.sync(func() -> void: seen.push_back(a.value))
 	X.start_batch()
 	X.start_batch()
 	assert_eq(X.get_batch_depth(), 2)
@@ -64,9 +81,9 @@ func test_start_and_end_batch() -> void:
 
 
 func test_set_active_sub_pauses_tracking() -> void:
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		n.runs += 1
 		var previous: ReactiveNode = X.set_active_sub(null)
 		a.value
@@ -76,9 +93,9 @@ func test_set_active_sub_pauses_tracking() -> void:
 
 
 func test_arrays_are_compared_by_reference() -> void:
-	var a: ReactiveRef = X.ref([1])
+	var a: ReactiveState = X.state([1])
 	var n: Dictionary = {runs = 0}
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		a.value
 		n.runs += 1)
 	a.value = a.value
@@ -88,28 +105,28 @@ func test_arrays_are_compared_by_reference() -> void:
 
 
 func test_values_of_different_types_can_replace_each_other() -> void:
-	var a: ReactiveRef = X.ref(1)
+	var a: ReactiveState = X.state(1)
 	var seen: Array = []
-	X.effect(func() -> void: seen.push_back(a.value))
+	X.sync(func() -> void: seen.push_back(a.value))
 	a.value = "one"
 	a.value = null
 	a.value = Vector2.ONE
 	assert_eq(seen, [1, "one", null, Vector2.ONE])
 
 
-# --- effect scopes ---------------------------------------------------------
+# --- scopes ----------------------------------------------------------------
 
 
 func test_a_scope_can_run_more_than_once() -> void:
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {first = 0, second = 0}
-	var scope: ReactiveEffectScope = X.effect_scope()
+	var scope: ReactiveScope = X.scope()
 	scope.run(func() -> void:
-		X.effect(func() -> void:
+		X.sync(func() -> void:
 			a.value
 			n.first += 1))
 	var result: Variant = scope.run(func() -> int:
-		X.effect(func() -> void:
+		X.sync(func() -> void:
 			a.value
 			n.second += 1)
 		return 7)
@@ -123,12 +140,12 @@ func test_a_scope_can_run_more_than_once() -> void:
 
 func test_a_stopped_scope_does_not_run() -> void:
 	var n: Dictionary = {runs = 0}
-	var scope: ReactiveEffectScope = X.effect_scope()
+	var scope: ReactiveScope = X.scope()
 	scope.stop()
 	assert_false(scope.active)
 	scope.run(func() -> void: n.runs += 1)
 	assert_eq(n.runs, 0)
-	assert_push_warning("stopped effect scope")
+	assert_push_warning("stopped scope")
 
 
 # --- the algorithm on its own ----------------------------------------------

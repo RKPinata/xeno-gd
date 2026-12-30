@@ -60,9 +60,9 @@ The Example page shows a recording of the example game. Run `npm run demo` befor
 GDScript examples must compile. If one takes a name for granted, declare it in a comment above, which readers do not see:
 
 ````md
-<!-- given: var health := X.ref(100) -->
+<!-- given: var health := X.state(100) -->
 ```gdscript
-X.effect(func(): $Bar.value = health.value)
+X.sync(func(): $Bar.value = health.value)
 ```
 ````
 

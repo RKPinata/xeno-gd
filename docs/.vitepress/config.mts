@@ -11,7 +11,7 @@ const GITHUB_ICON = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
 
 export default defineConfig({
   title: 'xeno',
-  description: 'Fine-grained reactivity for Godot 4. Refs, computed values and effects in pure GDScript.',
+  description: 'Fine-grained reactivity for Godot 4. State that your nodes stay in sync with, in pure GDScript.',
   lang: 'en',
   // A placeholder that scripts/relocate.mjs replaces, so that one build works
   // under any path. `vitepress dev` serves from the root.
@@ -21,7 +21,7 @@ export default defineConfig({
   head: [
     // Inline, so that it does not depend on the page's own path.
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `data:image/svg+xml,${encodeURIComponent(readFileSync(local('../public/icon.svg'), 'utf8'))}` }],
-    ['meta', { name: 'claude:search', content: 'Documentation for xeno, a GDScript addon that brings refs, computed values and effects to Godot 4. The home page is a 3D machine to play with: drag a ball to change a value and watch what depends on it follow. Guides, recipes, an API reference, live diagrams and a small example game.' }],
+    ['meta', { name: 'claude:search', content: 'Documentation for xeno, a GDScript addon that keeps Godot 4 nodes in sync with game state. The home page is a 3D machine to play with: drag a ball to change a value and watch what depends on it follow. Guides, recipes, an API reference, live diagrams and a small example game.' }],
     ['meta', { name: 'theme-color', content: '#d7f04a' }],
   ],
   markdown: {
@@ -46,10 +46,10 @@ export default defineConfig({
       {
         text: 'Essentials',
         items: [
-          { text: 'Refs', link: '/guide/refs' },
-          { text: 'Computed values', link: '/guide/computed' },
-          { text: 'Effects', link: '/guide/effects' },
-          { text: 'Watchers', link: '/guide/watchers' },
+          { text: 'State', link: '/guide/state' },
+          { text: 'Derived values', link: '/guide/derived' },
+          { text: 'Sync', link: '/guide/sync' },
+          { text: 'On change', link: '/guide/on-change' },
           { text: 'Lifetime and owners', link: '/guide/lifetime' },
         ],
       },
@@ -57,7 +57,7 @@ export default defineConfig({
         text: 'Going further',
         items: [
           { text: 'Recipes', link: '/guide/recipes' },
-          { text: 'Effect scopes', link: '/guide/scopes' },
+          { text: 'Scopes', link: '/guide/scopes' },
           { text: 'Batching and tracking', link: '/guide/batching' },
           { text: 'Errors and limits', link: '/guide/errors-and-limits' },
           { text: 'Performance', link: '/guide/performance' },

@@ -2,7 +2,7 @@
 
 xeno keeps your scene in step with your game state. You hold state in values that xeno tracks and write functions that use them. When a value changes, the functions that read it run again.
 
-## Replace setters with an effect
+## Replace setters with sync
 
 Take a health bar that shows `health` as a percentage of `max_health`. Kept in sync by hand, every value that affects the bar needs a setter that updates it, and the bar needs a first update when the scene starts:
 
@@ -38,13 +38,13 @@ With xeno, the player only holds its state:
 class_name Player
 extends Node2D
 
-var health := X.ref(100)
-var max_health := X.ref(100)
+var health := X.state(100)
+var max_health := X.state(100)
 ```
 
 The bar listens, and you write the assignment once:
 
-<!-- given: class Player extends Node: var health := X.ref(100); var max_health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.state(100); var max_health := X.state(100) -->
 ```gdscript
 # health_bar.gd
 extends ProgressBar
@@ -52,29 +52,31 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = 100.0 * player.health.value / player.max_health.value)
+	X.sync(func(): value = 100.0 * player.health.value / player.max_health.value)
 ```
 
-The effect runs immediately, which sets the bar. While it runs, xeno records that it read `health` and `max_health`. Writing to either one runs it again:
+`X.sync` runs the function immediately, which sets the bar. While it runs, xeno records that it read `health` and `max_health`. Writing to either one runs it again:
 
-<!-- given: class Player extends Node: var health := X.ref(100); var max_health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.state(100); var max_health := X.state(100) -->
 <!-- given: var player := Player.new() -->
 ```gdscript
 player.health.value -= 30     # the bar shows 70
 player.max_health.value = 140 # the bar shows 50
 ```
 
-A label that shows the same health is one more script with its own effect. `player.gd` stays as it is.
+A label that shows the same health is one more script with its own `X.sync`. `player.gd` stays as it is.
 
-## Refs, computeds and effects
+## State, derived, sync and on_change
 
-**A ref** holds a value. You read and write it through `.value`. See [Refs](./refs.md).
+**`X.state`** holds a value. You read and write it through `.value`. See [State](./state.md).
 
-**A computed** derives a value from refs and other computeds. It is calculated when first read, then cached until something it read changes. See [Computed values](./computed.md).
+**`X.derived`** works out a value from states and other derived values. It is calculated when first read, then cached until something it read changes. See [Derived values](./derived.md).
 
-**An effect** is a function that runs now, and again whenever something it read changes. Use it to pass state on to nodes. See [Effects](./effects.md).
+**`X.sync`** keeps a node in sync with the state. It runs a function now, and again whenever something it read changes. See [Sync](./sync.md).
 
-A [watcher](./watchers.md) is a kind of effect that skips the first run and calls you back with the new and the old value.
+**`X.on_change`** does something when a value changes, such as playing a sound. It does nothing until then. See [On change](./on-change.md).
+
+What `X.sync` and `X.on_change` create is called a **listener**.
 
 Together they look like this:
 
@@ -83,14 +85,14 @@ Together they look like this:
 class_name Player
 extends Node2D
 
-var health := X.ref(100)
-var is_dead := X.computed(func(): return health.value <= 0)
+var health := X.state(100)
+var is_dead := X.derived(func(): return health.value <= 0)
 
 func take_damage(amount: int):
 	health.value -= amount
 ```
 
-<!-- given: class Player extends Node: var health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.state(100) -->
 ```gdscript
 # health_bar.gd
 extends ProgressBar
@@ -98,10 +100,10 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = player.health.value)
+	X.sync(func(): value = player.health.value)
 ```
 
-<!-- given: class Player extends Node: var is_dead := X.ref(false) -->
+<!-- given: class Player extends Node: var is_dead := X.state(false) -->
 ```gdscript
 # corpse.gd
 extends Sprite2D
@@ -109,10 +111,11 @@ extends Sprite2D
 @export var player: Player
 
 func _ready():
-	X.watch(player.is_dead, func(dead): visible = dead)
+	X.sync(func(): visible = player.is_dead.value)
+	X.on_change(player.is_dead, func(dead): if dead: $DeathSound.play())
 ```
 
-The corpse has to be hidden in the scene, because the watcher does nothing until `is_dead` changes.
+The corpse is hidden from the start, because `X.sync` runs immediately. The sound is not played at the start, because `X.on_change` waits for a change.
 
 The diagram is a small model of the same algorithm that runs in your browser. Take damage until health runs out, and watch which parts run: the bar updates on every hit, the corpse only when `is_dead` changes.
 
@@ -128,20 +131,20 @@ xeno suits state that several things depend on and that changes in response to e
 - values calculated from other values, such as total armor or whether an item is affordable
 - game state that several nodes display or react to
 
-All effects that depend on a value have run by the time the write to it returns, so the next line of your code sees an updated scene. [Batching](./batching.md) groups several writes into one update.
+All listeners that depend on a value have run by the time the write to it returns, so the next line of your code sees an updated scene. [Batching](./batching.md) groups several writes into one update.
 
 ## When not to use xeno
 
-- **Work on hundreds of entities every frame.** xeno is written in GDScript, and re-running an effect takes several microseconds. See [Performance](./performance.md).
+- **Work on hundreds of entities every frame.** xeno is written in GDScript, and re-running a listener takes several microseconds. See [Performance](./performance.md).
 - **Values that change every frame and have one reader.** Set the property in `_process()`. Tracking adds cost and saves nothing.
-- **Events.** A ref holds the current value. For something that happens at a moment and leaves no state behind, such as a footstep or an explosion, use a Godot signal. The two [work together](./recipes.md#use-refs-for-state-and-signals-for-events).
+- **Events.** A state holds the current value. For something that happens at a moment and leaves no state behind, such as a footstep or an explosion, use a Godot signal. The two [work together](./recipes.md#use-state-for-values-and-signals-for-events).
 - **A value with one reader that rarely changes.** A setter is enough.
 - **Threads.** xeno works on the [main thread only](./errors-and-limits.md#main-thread-only).
 
 GDScript itself adds some limits:
 
-- `.value` is a `Variant`, so the editor and the compiler [do not know the type](./refs.md#give-the-value-a-type) of what a ref holds.
-- Changes made inside an array, dictionary or object [go unnoticed](./refs.md#change-arrays-and-dictionaries) unless you announce them.
-- Effects and other callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
+- `.value` is a `Variant`, so the editor and the compiler [do not know the type](./state.md#give-the-value-a-type) of what a state holds.
+- Changes made inside an array, dictionary or object [go unnoticed](./state.md#change-arrays-and-dictionaries) unless you announce them.
+- Callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
 
 xeno has no plugin to enable, no autoload and no dependencies. You can use it in one scene and leave the rest of the project as it is.

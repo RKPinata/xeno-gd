@@ -7,7 +7,7 @@ extends SceneTree
 ## script, any other as the body of a function. Names that an example takes for
 ## granted are declared in a comment above it, which readers do not see:
 ## [codeblock lang=text]
-## <!-- given: var health := X.ref(100) -->
+## <!-- given: var health := X.state(100) -->
 ## [/codeblock]
 ## [code]<!-- no-check: reason -->[/code] skips the example below it.
 

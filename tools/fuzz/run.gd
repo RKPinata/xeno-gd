@@ -13,8 +13,8 @@ var _log: PackedStringArray
 var _fuel: int
 var _starved: bool
 var _effects: int
-var _refs: Array[ReactiveRef]
-var _computeds: Array[ReactiveComputed]
+var _refs: Array[ReactiveState]
+var _computeds: Array[ReactiveDerived]
 var _handles: Array
 
 
@@ -40,7 +40,7 @@ func _trace(program: Dictionary) -> Dictionary:
 	_starved = false
 	_effects = 0
 	for i: int in int(program.refs):
-		_refs.push_back(X.ref(0))
+		_refs.push_back(X.state(0))
 	for i: int in (program.computeds as Array).size():
 		_computeds.push_back(_create_computed(program.computeds[i], i))
 
@@ -82,8 +82,8 @@ func _value_of(index: int) -> int:
 	return value if value != null else 0
 
 
-func _create_computed(definition: Dictionary, index: int) -> ReactiveComputed:
-	return X.computed(func(previous: Variant) -> int:
+func _create_computed(definition: Dictionary, index: int) -> ReactiveDerived:
+	return X.derived(func(previous: Variant) -> int:
 		var sum: Array[int] = [previous if definition.previous and previous != null else 0]
 		_log.push_back("<c%d" % index)
 		_run(definition.body, sum)
@@ -91,10 +91,10 @@ func _create_computed(definition: Dictionary, index: int) -> ReactiveComputed:
 		return sum[0] % int(definition.modulo))
 
 
-func _create_effect(body: Array, cleanup: Variant) -> ReactiveEffect:
+func _create_effect(body: Array, cleanup: Variant) -> ReactiveListener:
 	var id: int = _effects
 	_effects += 1
-	return X.effect(func() -> Variant:
+	return X.sync(func() -> Variant:
 		var sum: Array[int] = [0]
 		_log.push_back("<e%d" % id)
 		_run(body, sum)
@@ -128,13 +128,13 @@ func _act(action: Array, sum: Array[int]) -> void:
 		"effect":
 			_handles.push_back(_create_effect(action[1], action[2]))
 		"scope":
-			_handles.push_back(X.effect_scope(_run.bind(action[1], sum)))
+			_handles.push_back(X.scope(_run.bind(action[1], sum)))
 		"batch":
 			X.batch(_run.bind(action[1], sum))
 		"untracked":
 			X.untracked(_run.bind(action[1], sum))
 		"trigger":
-			X.trigger(func() -> void:
+			X.mark_changed(func() -> void:
 				for index: float in action[1]:
 					_refs[int(index)].value)
 		"recurse":

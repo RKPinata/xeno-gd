@@ -15,11 +15,11 @@ func test_99_computed_collectable_by_gc_if_nothing_listening() -> void:
 	# is still valid right after the function returns. Godot counts references,
 	# so the handle is valid while held and must be gone by then. The node behind
 	# it lives until the scope around the test stops, because that scope read c.
-	var a: ReactiveRef = X.ref(0)
+	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {weak = null}
 
 	(func() -> void:
-		var c: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+		var c: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 		c.value
 		n.weak = weakref(c)
 		assert_not_null((n.weak as WeakRef).get_ref())).call()
@@ -40,14 +40,14 @@ func test_160_consumer_links_cleaned_after_losing_all_listeners() -> void:
 	#
 	# After disposing both effects, writes to a must not trigger the disposed
 	# callbacks. b should still be readable on demand.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var n: Dictionary = {runs = 0}
 
-	var effect1: ReactiveEffect = X.effect(func() -> void:
+	var effect1: ReactiveListener = X.sync(func() -> void:
 		b.value
 		n.runs += 1)
-	var effect2: ReactiveEffect = X.effect(func() -> void: b.value)
+	var effect2: ReactiveListener = X.sync(func() -> void: b.value)
 
 	assert_eq(n.runs, 1)
 
@@ -71,13 +71,13 @@ func test_161_multi_level_computed_cleanup_after_all_listeners_removed() -> void
 	# Disposing the sole effect at the end of a multi-level computed chain must
 	# clean up all intermediate links so that writes to a no longer propagate.
 	# The computeds should still be readable on demand.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value + 1)
-	var c: ReactiveComputed = X.computed(func() -> int: return b.value + 1)
-	var d: ReactiveComputed = X.computed(func() -> int: return c.value + 1)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value + 1)
+	var c: ReactiveDerived = X.derived(func() -> int: return b.value + 1)
+	var d: ReactiveDerived = X.derived(func() -> int: return c.value + 1)
 	var n: Dictionary = {runs = 0}
 
-	var effect: ReactiveEffect = X.effect(func() -> void:
+	var effect: ReactiveListener = X.sync(func() -> void:
 		d.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -99,14 +99,14 @@ func test_215_partial_dispose_sibling_effect_still_notified() -> void:
 	#
 	# Two effects share a computed. Disposing one must keep the other's
 	# subscription intact: writes still trigger eff2 but never eff1.
-	var a: ReactiveRef = X.ref(0)
-	var b: ReactiveComputed = X.computed(func() -> int: return a.value * 2)
+	var a: ReactiveState = X.state(0)
+	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var n: Dictionary = {e1 = 0, e2 = 0}
 
-	var effect1: ReactiveEffect = X.effect(func() -> void:
+	var effect1: ReactiveListener = X.sync(func() -> void:
 		b.value
 		n.e1 += 1)
-	X.effect(func() -> void:
+	X.sync(func() -> void:
 		b.value
 		n.e2 += 1)
 	assert_eq(n.e1, 1)
