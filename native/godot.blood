@@ -421,13 +421,22 @@ pub fn Graph.free_now(mut g: Graph, v: Var) needs { std.Unsafe, Gd } {
     g.it.calls -= 1
 }
 
-/// Does so for the callbacks of nodes that are gone.
+/// Does so for the callbacks of nodes that are gone. A getter can hold the next derived value of a
+/// long chain, which takes some of the machine's stack for each, so from some depth on the outer
+/// one does the rest.
 @inline
 pub fn Graph.free_getters(mut g: Graph) needs { std.Unsafe, Gd } {
+    if g.it.bins[0].funs.len() > 0 && g.it.bins[0].freeing < 128 { free_all_getters(mut g) }
+}
+
+@inline(never)
+priv fn free_all_getters(mut g: Graph) needs { std.Unsafe, Gd } {
+    g.it.bins[0].freeing += 1
     while g.it.bins[0].funs.len() > 0 {
         let f = g.it.bins[0].funs.pop() ?? NO_FUN
         g.free_fun(f)
     }
+    g.it.bins[0].freeing -= 1
 }
 
 /// Every call from Godot ends here. Hands the graph back and lets go of what was thrown away,

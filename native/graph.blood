@@ -123,6 +123,8 @@ pub struct Bins {
     /// How many `unwatched` are inside each other, and what has to wait because that got too deep.
     depth: u64,
     deeper: Vec<u64>,
+    /// The same for `free_getters`.
+    freeing: u64,
     /// The states whose text is being made. Their values can contain themselves.
     printing: Vec<u64>,
     /// The turns of threads that do not have the graph. The first is the main thread's place.
@@ -144,6 +146,7 @@ pub struct Turn {
     letting_go: bool,
     depth: u64,
     deeper: Vec<u64>,
+    freeing: u64,
     vars: Vec<Var>,
     funs: Vec<Fun>,
 }
@@ -189,7 +192,7 @@ priv fn blank_node() -> Node {
 priv const NO_LINK: Link = Link { version: REMOVED, dep: 0, sub: 0, prev_sub: 0, next_sub: 0, prev_dep: 0, next_dep: 0 }
 
 priv fn blank_turn(thread: u64) -> Turn {
-    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], vars: [], funs: [] }
+    Turn { thread, stack: [], queue: [], head: 0, active: 0, batch: 0, run_depth: 0, messy: false, letting_go: false, depth: 0, deeper: [], freeing: 0, vars: [], funs: [] }
 }
 
 /// The thread that makes it is the main thread.
@@ -202,7 +205,7 @@ pub fn Kept.new(api: u64) -> Kept {
     let links: Vec<Link> = []
     links.push(NO_LINK)
     let bins: Vec<Bins> = []
-    bins.push(Bins { guest: false, vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], printing: [], away })
+    bins.push(Bins { guest: false, vars: [], funs: [], objects: [], nodes: [], links: [], free_nodes: [], free_links: [], scratch: [], cells: [], letting_go: false, depth: 0, deeper: [], freeing: 0, printing: [], away })
     Kept {
         api, nodes, links, stack: [], queue: [], head: 0, active: 0, cycle: 0, batch: 0,
         run_depth: 0, calls: 0, messy: false,
@@ -217,7 +220,7 @@ pub fn Kept.new(api: u64) -> Kept {
 pub fn Graph.change_thread(mut g: Graph, last: u64, thread: u64) {
     let old = Turn {
         thread: last, head: g.it.head, active: g.it.active, batch: g.it.batch, run_depth: g.it.run_depth, messy: g.it.messy,
-        letting_go: g.it.bins[0].letting_go, depth: g.it.bins[0].depth,
+        letting_go: g.it.bins[0].letting_go, depth: g.it.bins[0].depth, freeing: g.it.bins[0].freeing,
         deeper: std.mem.replace<Vec<u64>>(mut g.it.bins[0].deeper, []),
         stack: std.mem.replace<Vec<u64>>(mut g.it.stack, []),
         queue: std.mem.replace<Vec<u64>>(mut g.it.queue, []),
@@ -227,7 +230,7 @@ pub fn Graph.change_thread(mut g: Graph, last: u64, thread: u64) {
     let main = g.it.bins[0].away[0].thread
     if !g.it.bins[0].guest {
         g.it.bins[0].away[0] = move old
-    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
+    } else if old.active != 0 || old.batch != 0 || old.run_depth != 0 || old.letting_go || old.depth + old.freeing != 0 || old.stack.len() + old.queue.len() + old.vars.len() + old.funs.len() > 0 {
         g.it.bins[0].away.push(move old)
     } else {
         // The thread may never come back. The main one makes the slots available.
@@ -244,7 +247,7 @@ pub fn Graph.change_thread(mut g: Graph, last: u64, thread: u64) {
             }
         }
     }
-    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, vars, funs, .. } = move next
+    let Turn { stack, queue, head, active, batch, run_depth, messy, letting_go, depth, deeper, freeing, vars, funs, .. } = move next
     g.it.bins[0].guest = thread != main
     g.it.stack = move stack
     g.it.queue = move queue
@@ -255,6 +258,7 @@ pub fn Graph.change_thread(mut g: Graph, last: u64, thread: u64) {
     g.it.messy = messy
     g.it.bins[0].letting_go = letting_go
     g.it.bins[0].depth = depth
+    g.it.bins[0].freeing = freeing
     g.it.bins[0].deeper = move deeper
     g.it.bins[0].vars = move vars
     g.it.bins[0].funs = move funs
