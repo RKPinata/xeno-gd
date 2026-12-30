@@ -117,14 +117,15 @@ Two things to know before you start:
 
 ## Speed
 
-One update is a write, finding what reads it, and running that. Your own code comes on top.
+A HUD shows 100 values, and one of them changes. How long until its label is right?
 
-| | Native core | GDScript |
+| | Time | You write |
 | --- | --- | --- |
-| A change with 1 listener | 0.5 µs | 6.6 µs |
-| A change with 100 listeners | 34 µs | 390 µs |
+| **xeno, native core** | **0.7 µs** | one `X.sync` for each label |
+| A signal for each value | 0.7 µs | a setter, a signal and a connection for each label |
+| One signal that refreshes the HUD | 18 µs | one signal, and a function that writes all 100 labels |
 
-That is about 30,000 updates in one frame at 60 frames per second. The setter and signal you would write by hand take 0.3 µs. [Performance](docs/guide/performance.md) has the other measurements.
+It is as fast as wiring every label by hand, and 25 times faster than refreshing all of them. In pure GDScript, xeno takes 7 µs. [Performance](docs/guide/performance.md) has the other measurements, and how to run them yourself.
 
 xeno suits UI and game state: HUDs, menus, inventories, settings. A value that changes on every frame, such as a position, gains nothing from it, so keep that in a plain variable. [Errors and limits](docs/guide/errors-and-limits.md) lists what xeno cannot do.
 

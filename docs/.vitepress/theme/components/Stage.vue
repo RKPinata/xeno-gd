@@ -26,7 +26,7 @@ const isNow = (name: string) => steps.shown[name]?.now
 const isDown = computed(() => steps.values.fall)
 const place = (width: number, height: number) => {
   const isNarrow = width < NARROW
-  const beside = BAR + 2 * GAP + LINE + (isNarrow ? 72 : 108)
+  const beside = BAR + 2 * GAP + LINE + (isNarrow ? 60 : 108)
   const above = isNarrow ? 12 : 0 // for the label of its eyes, which has no room between its arms there
   const size = Math.min((width - beside) / 0.961, (height - above - 2 * GAP - LINE) / 1.023)
   return { x: GAP + LINE / 2 + size * 0.4805, y: (height + above) / 2, size, turn: TURN }
@@ -121,7 +121,7 @@ const point = (name?: string) => { pointed.value = name }
         <template v-for="link in at.links" :key="link.name">
           <i v-if="steps.marks[link.name]" class="dot" :class="{ moving: steps.isMoving && steps.marks[link.name].now, same: steps.shown[link.name]?.changed === false }" :style="{ offsetPath: `path('${link.path}')` }" />
         </template>
-        <p class="name health" :class="{ above: steps.values.health < 10, narrow: width < NARROW }" :style="{ left: `${at.right + 13}px`, top: `${at.y}px` }" @pointerenter="point('health')" @pointerleave="point()"><span :class="look('health')">health <b>{{ steps.values.health }}</b></span></p>
+        <p class="name health" :class="{ above: steps.values.health < 10, narrow: width < NARROW }" :style="{ left: `${at.right + (width < NARROW ? 9 : 13)}px`, top: `${at.y}px` }" @pointerenter="point('health')" @pointerleave="point()"><span :class="look('health')">health <b>{{ steps.values.health }}</b></span></p>
         <p class="name bar-name" :style="{ top: `${at.row}px` }" @pointerenter="point('$Bar')" @pointerleave="point()"><span :class="look('$Bar')">$Bar <b>{{ steps.values.$Bar }}</b></span></p>
         <p class="name mid" :style="{ left: `${at.eyes}px`, top: `${at.row}px` }" @pointerenter="point('is_dead')" @pointerleave="point()"><span :class="look('is_dead')">is_dead <b>{{ steps.values.is_dead }}</b></span></p>
         <p class="name mid" :style="{ left: `${at.feet[0]}px`, top: `${at.feet[1]}px` }" @pointerenter="point('fall')" @pointerleave="point()"><span :class="look('fall')">fall</span></p>
@@ -132,7 +132,6 @@ const point = (name?: string) => { pointed.value = name }
 
 <style scoped>
 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--print); stroke-width: 2.5; pointer-events: none; }
-.under { z-index: -1; }
 .link { stroke-dasharray: 2.5 5.5; }
 .gone { stroke: var(--x-signal); }
 .moving.gone { stroke-dasharray: 1; animation: draw 0.48s cubic-bezier(0.5, 0, 0.3, 1); }

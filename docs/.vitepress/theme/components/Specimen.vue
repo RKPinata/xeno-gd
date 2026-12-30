@@ -131,7 +131,7 @@ const draw = () => {
   const style = getComputedStyle(box.value!)
   const ink = (name: string) => style.getPropertyValue(name).trim()
   const [width, height] = size.value
-  press.value!.print(canvas.value!, width, height, actors.map((actor) => actor.pose), { ink: ink('--print'), ground: ink('--ground'), shade: ink('--shade'), signal: ink('--x-signal'), night: isDark.value })
+  press.value!.print(canvas.value!, width, height, actors.map((actor) => actor.pose), { ink: ink('--print'), ground: ink('--skin'), shade: ink('--shade'), deep: ink('--deep'), thin: ink('--thin'), signal: ink('--x-signal'), night: isDark.value })
   printed.value = true
 }
 const loop = (time: number) => {
@@ -214,13 +214,13 @@ onBeforeUnmount(() => {
 canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 svg { overflow: visible; fill: none; stroke-linecap: round; }
 .edge { stroke: var(--print); stroke-width: 21.9; }
-.bare { stroke: var(--ground); stroke-width: 21; }
+.bare { stroke: var(--skin); stroke-width: 21; }
 .ink { stroke: var(--print); stroke-width: 21; }
 .fresh { stroke: var(--x-signal); stroke-width: 21; }
 .around { stroke: none; stroke-width: 1.7; }
 .asked .around { stroke: var(--x-signal); }
-.pointed .around { stroke: var(--ground); }
-.eye { fill: var(--ground); stroke: var(--print); stroke-width: 0.9; }
+.pointed .around { stroke: var(--skin); }
+.eye { fill: var(--skin); stroke: var(--print); stroke-width: 0.9; }
 /* Where there is no ink left to cut them out of, they are drawn with it. */
 .drawn .eye { fill: var(--print); }
 .lit .eye { fill: var(--x-signal); stroke: var(--x-signal); }
