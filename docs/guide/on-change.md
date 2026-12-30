@@ -118,4 +118,4 @@ Use a member variable for this. A lambda copies local variables when it is creat
 
 A write that the callback makes to its own source does not call it again at once. If other code then reads the source, a later update can call it with the written value, even an update of an unrelated state. Otherwise the written value is not recorded, and the next call passes the value from the previous call as the old one.
 
-Do not rely on either. To limit a value, do so where it is written, for example in a [property setter](./state.md#give-the-value-a-type).
+Do not rely on either. To limit a value, do so where it is written, for example in a [property setter](./state.md#limit-a-value).

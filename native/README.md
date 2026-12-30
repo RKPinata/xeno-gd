@@ -9,7 +9,12 @@ The same xeno with a compiled core. You write the same GDScript; xeno's own work
 | Runs on | Everything Godot runs on | 64-bit Windows and Linux, Linux on ARM, macOS 15 or later on Apple silicon |
 | Godot | 4.5 or later | 4.5 or later |
 
-Not on the web, phones or Macs with an Intel processor. Everything that works through `X` and the objects it returns behaves the same. Code that looks inside xeno does not: there is no `ReactiveLink` or `DerivedNode`, and links are numbers.
+Not on the web, phones or Macs with an Intel processor. Everything that works through `X` and the objects it returns behaves the same, except that the native version is stricter about the [type of a state](../docs/guide/state.md#give-the-value-a-type):
+
+- Text written to a state that holds a number is an error. In the GDScript version, Godot has turned it into a number before xeno sees it.
+- The editor completes `.value` for every state. In the GDScript version, it only does if you wrote the class down, as in `var health: ReactiveInt = X.state(100)`.
+
+Code that looks inside xeno does not work the same: there is no `ReactiveLink` or `DerivedNode`, and links are numbers.
 
 ## Work on it
 

@@ -1,7 +1,9 @@
 /// The classes that scripts see, and what their methods do.
 ///
 /// ReactiveNode                 flags, deps, subs, id. Scripts make these for a ReactiveSystem
-///   ReactiveState              value, pending_value
+///   ReactiveState              read(), write(), pending_value. Scripts extend this for types of their own
+///     ReactiveAny              value
+///       ReactiveBool, ReactiveInt, ReactiveFloat, ReactiveString: the same `value`, with a type
 ///   ReactiveListener           active, stop()
 ///   ReactiveScope              active, stop(), run(fn)
 ///   ReactiveDerivedNode        what `get_active()` returns inside a getter
@@ -23,6 +25,7 @@ priv extern service Ours {
     @c_symbol("xeno_get_derived") fn get_derived() -> std.ffi.CFn<u64>
     @c_symbol("xeno_get_derived_ptr") fn get_derived_ptr() -> std.ffi.CFn<u64>
     @c_symbol("xeno_new_node") fn new_node() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_new_state") fn new_state() -> std.ffi.CFn<u64>
     @c_symbol("xeno_new_system") fn new_system() -> std.ffi.CFn<u64>
     @c_symbol("xeno_free_object") fn free_object() -> std.ffi.CFn<u64>
     @c_symbol("xeno_free_cell") fn free_cell() -> std.ffi.CFn<u64>
@@ -81,7 +84,13 @@ pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     }
     if g.it.nodes[n].obj == 0 {
         let class = match g.it.nodes[n].kind {
-            .State => api(at).n_state,
+            .State => match g.it.nodes[n].holds.to_u32() {
+                T_BOOL => api(at).n_bool,
+                T_INT => api(at).n_int,
+                T_FLOAT => api(at).n_float,
+                T_STRING => api(at).n_string,
+                _ => api(at).n_any,
+            },
             .Listener => api(at).n_listener,
             .Scope => api(at).n_scope,
             _ => api(at).n_node,
@@ -131,18 +140,84 @@ priv fn read_state_to(at: u64, me: u64, to: u64) needs { std.Unsafe, Gd } {
 
 @export("xeno_set_state")
 pub fn set_state(at: u64, me: u64, args: u64, count: i64, result: u64, error: u64) {
-    provide { std.Unsafe } { provide { Gd } { if counted(count, 1, error) { write_state_from(at, me, word(args)) } } }
+    provide { std.Unsafe } { provide { Gd } {
+        if !counted(count, 1, error) { return }
+        let refused = write_state_from(at, me, var_at(word(args)))
+        if refused != 0 {
+            // GDScript then stops the function that wrote it, with an error that names the line.
+            put32(error, 2)
+            put32(error + 4, 0)
+            put32(error + 8, refused)
+        }
+    } }
 }
 @export("xeno_set_state_ptr")
 pub fn set_state_ptr(at: u64, me: u64, args: u64, result: u64) {
-    provide { std.Unsafe } { provide { Gd } { write_state_from(at, me, word(args)) } }
+    provide { std.Unsafe } { provide { Gd } {
+        if write_state_from(at, me, var_at(word(args))) != 0 { complain(at, c"A state keeps the type it started with. This value does not fit, so it was not written.") }
+    } }
 }
+/// Every write comes through here. If `v` does not fit a state that holds one type, returns that
+/// type and changes nothing. Scripts are told the type of `value` and do not check it again, so
+/// nothing else may ever get in, also not through a method of the base class.
 @inline
-priv fn write_state_from(at: u64, me: u64, from: u64) needs { std.Unsafe, Gd } {
-    let .Some(ticket) = open(at) else { return }
+priv fn write_state_from(at: u64, me: u64, v: Var) -> u32 needs { std.Unsafe, Gd } {
+    let .Some(ticket) = open(at) else { return 0 }
     let g = Graph.wake(at, move ticket)
-    g.write_state(node_at(me), var_at(from))
+    let n = node_at(me)
+    let holds = g.it.nodes[n].holds.to_u32()
+    if holds == 0 || holds == v.kind {
+        g.write_state(n, v)
+        close(move g)
+        return 0
+    }
     close(move g)
+    write_converted(at, me, v, holds)
+}
+
+@inline(never)
+priv fn write_converted(at: u64, me: u64, v: Var, holds: u32) -> u32 needs { std.Unsafe, Gd } {
+    let converted = convert(at, v, holds)
+    if converted.kind != holds { return holds }
+    let refused = write_state_from(at, me, converted)
+    if !converted.is_plain() { Gd.free_var(api(at).free_var, mut converted) }
+    refused
+}
+
+/// `v` as another type, if GDScript would convert it in `var x: int = v`. Null if not. It is ours to free.
+@inline(never)
+priv fn convert(at: u64, v: Var, to: u32) -> Var needs { std.Unsafe, Gd } {
+    if v.kind == T_STRING_NAME || v.kind == T_NODE_PATH {
+        if to != T_STRING { return NIL }
+        let (text, made) = (Word { w: 0 }, NIL)
+        Gd.stringify(api(at).stringify, v, mut text)
+        Gd.text_to_var(api(at).text_to_var, mut made, text)
+        Gd.free_word(api(at).free_text, mut text)
+        return made
+    }
+    let whole = 0i64
+    let real = 0.0f64
+    match v.kind {
+        T_BOOL => {
+            whole = (v.a & 1).to_i64()
+            real = whole.to_f64()
+        },
+        T_INT => {
+            whole = v.a.to_i64()
+            real = whole.to_f64()
+        },
+        T_FLOAT => {
+            real = std.f64.from_bits(v.a)
+            whole = real.to_i64()
+        },
+        _ => { return NIL },
+    }
+    match to {
+        T_BOOL => truth(real != 0.0),
+        T_INT => int(whole.to_u64()),
+        T_FLOAT => Var { kind: T_FLOAT, pad: 0, a: real.to_bits(), b: 0 },
+        _ => NIL,
+    }
 }
 
 @export("xeno_get_derived")
@@ -203,6 +278,10 @@ priv fn number(op: Op) -> u64 {
 const T_NIL: u32 = 0
 const T_BOOL: u32 = 1
 const T_INT: u32 = 2
+const T_FLOAT: u32 = 3
+const T_STRING: u32 = 4
+const T_STRING_NAME: u32 = 21
+const T_NODE_PATH: u32 = 22
 
 priv fn arguments_of(op: Op) -> i64 {
     match op {
@@ -400,7 +479,9 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .State => {
             let made = g.add_node(.State, MUTABLE)
-            g.it.nodes[made].value = own(at, var_at(word(args)))
+            let first = var_at(word(args))
+            g.it.nodes[made].value = own(at, first)
+            g.it.nodes[made].holds = if first.kind <= T_STRING { first.kind.to_u8() } else { 0 }
             g.object_of(made)
         },
         .Scope => {
@@ -448,6 +529,20 @@ pub fn new_node(at: u64, notify: u8) -> u64 {
         let g = Graph.wake(at, move ticket)
         let n = g.add_node(.Made, 0)
         let made = new_object(at, api(at).n_node, g.cell_of(n)).w
+        g.it.nodes[n].obj = made
+        close(move g)
+        made
+    } }
+}
+
+/// `new()` of a script that extends ReactiveState, for a type of its own. Starts as null.
+@export("xeno_new_state")
+pub fn new_state(at: u64, notify: u8) -> u64 {
+    provide { std.Unsafe } { provide { Gd } {
+        let .Some(ticket) = open(at) else { return 0 }
+        let g = Graph.wake(at, move ticket)
+        let n = g.add_node(.State, MUTABLE)
+        let made = new_object(at, api(at).n_state, g.cell_of(n)).w
         g.it.nodes[n].obj = made
         close(move g)
         made
@@ -692,13 +787,26 @@ pub fn start(at: u64, level: u32) {
         Gd.constant(constant, a.lib, a.n_node, group, name(find, c"DIRTY"), 16, 0)
         Gd.constant(constant, a.lib, a.n_node, group, name(find, c"PENDING"), 32, 0)
 
-        add_class(s, a.n_state, a.n_node, free, Ours.state_text().raw())
+        let state_text = Ours.state_text().raw()
+        add_class_with(s, a.n_state, a.n_node, free, state_text, Ours.new_state().raw())
+        add_method(s, a.n_state, name(find, c"read"), at, Ours.get_state().raw(), Ours.get_state_ptr().raw(), F_NORMAL, NOTHING, 0, T_NIL)
+        add_method(s, a.n_state, name(find, c"write"), at, Ours.set_state().raw(), Ours.set_state_ptr().raw(), F_NORMAL, T_NIL, s.a_value, NOTHING)
+        let _ = add_getter(s, a.n_state, c"pending_value", c"get_pending_value", T_NIL, .Pending)
+
+        add_class(s, a.n_any, a.n_state, free, state_text)
         let get_value = name(find, c"get_value")
         let set_value = name(find, c"set_value")
-        add_method(s, a.n_state, get_value, at, Ours.get_state().raw(), Ours.get_state_ptr().raw(), F_NORMAL, NOTHING, 0, T_NIL)
-        add_method(s, a.n_state, set_value, at, Ours.set_state().raw(), Ours.set_state_ptr().raw(), F_NORMAL, T_NIL, s.a_value, NOTHING)
-        add_property(s, a.n_state, c"value", T_NIL, get_value, set_value)
-        let _ = add_getter(s, a.n_state, c"pending_value", c"get_pending_value", T_NIL, .Pending)
+        add_method(s, a.n_any, get_value, at, Ours.get_state().raw(), Ours.get_state_ptr().raw(), F_NORMAL, NOTHING, 0, T_NIL)
+        add_method(s, a.n_any, set_value, at, Ours.set_state().raw(), Ours.set_state_ptr().raw(), F_NORMAL, T_NIL, s.a_value, NOTHING)
+        add_property(s, a.n_any, c"value", T_NIL, get_value, set_value)
+        // Godot looks for `value` in these first, so scripts see its real type.
+        for (class, holds) in [(a.n_bool, T_BOOL), (a.n_int, T_INT), (a.n_float, T_FLOAT), (a.n_string, T_STRING)] {
+            add_class(s, class, a.n_any, free, state_text)
+            // Only ever called with Variants: see `add_op`.
+            add_method(s, class, get_value, at, Ours.get_state().raw(), 0, F_VARARG | F_NORMAL, NOTHING, 0, holds)
+            add_method(s, class, set_value, at, Ours.set_state().raw(), 0, F_VARARG | F_NORMAL, holds, s.a_value, NOTHING)
+            add_property(s, class, c"value", holds, get_value, set_value)
+        }
 
         add_class(s, a.n_listener, a.n_node, free, 0)
         let _ = add_getter(s, a.n_listener, c"active", c"is_active", T_BOOL, .Active)
@@ -766,7 +874,7 @@ pub fn finish(at: u64, level: u32) {
     provide { std.Unsafe } { provide { Gd } {
         let a = api(at)
         let drop_class = Gd.find(a.find, c"classdb_unregister_extension_class")
-        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_state, a.n_node] {
+        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
             Gd.two(drop_class, a.lib, class)
         }
     } }
@@ -823,6 +931,7 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             var_to_fun: Gd.tool(from_var, T_CALLABLE),
             fun_to_var: Gd.tool(to_var, T_CALLABLE),
             object_to_var: Gd.tool(to_var, T_OBJECT),
+            text_to_var: Gd.tool(to_var, T_STRING),
             ref_set: Gd.find(find, c"ref_set_object"),
             make_object: Gd.find(find, c"classdb_construct_object2"),
             set_instance: Gd.find(find, c"object_set_instance"),
@@ -847,6 +956,11 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             n_ref_counted: name(find, c"RefCounted"),
             n_node: name(find, c"ReactiveNode"),
             n_state: name(find, c"ReactiveState"),
+            n_any: name(find, c"ReactiveAny"),
+            n_bool: name(find, c"ReactiveBool"),
+            n_int: name(find, c"ReactiveInt"),
+            n_float: name(find, c"ReactiveFloat"),
+            n_string: name(find, c"ReactiveString"),
             n_derived: name(find, c"ReactiveDerived"),
             n_derived_node: name(find, c"ReactiveDerivedNode"),
             n_listener: name(find, c"ReactiveListener"),

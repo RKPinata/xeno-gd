@@ -43,7 +43,8 @@ func _init() -> void:
 		if not is_same(s.get("value"), v): bad.append(["get", shown(v)])
 		scope.stop()
 	for a in all: for b in all:
-		var s := X.state(a)
+		var s := X.state()  # Holds anything, whatever `a` is.
+		s.value = a
 		var runs := [0]
 		var scope := X.scope(func(): X.sync(func(): s.value; runs[0] += 1))
 		s.value = b

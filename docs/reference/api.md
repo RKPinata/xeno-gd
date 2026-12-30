@@ -22,7 +22,13 @@ func hit(damage: int):
 	health.value -= damage
 ```
 
-A state can hold any type, and later values may have a different type than the first. Without an argument it holds `null`.
+A state that starts as an `int`, `float`, `bool` or `String` [keeps that type](../guide/state.md#give-the-value-a-type). It is a `ReactiveInt`, `ReactiveFloat`, `ReactiveBool` or `ReactiveString`, which you can write down for the editor to check:
+
+```gdscript
+var health: ReactiveInt = X.state(100)
+```
+
+Every other state is a `ReactiveAny`, which can hold anything. Without an argument it holds `null`.
 
 Guide: [State](../guide/state.md)
 
@@ -258,7 +264,7 @@ Each of these accepts any value, including `null`.
 static func is_state(value: Variant) -> bool
 ```
 
-Whether `value` is a `ReactiveState`. A derived value is not.
+Whether `value` is a `ReactiveState`, including one of a class of your own. A derived value is not.
 
 ### is_derived
 
@@ -289,7 +295,16 @@ Whether `value` is a `ReactiveScope`.
 
 ## ReactiveState
 
-Returned by [`X.state`](#state).
+Returned by [`X.state`](#state). This is the base class of all states:
+
+| Class | Type of `value` |
+| --- | --- |
+| `ReactiveInt` | `int` |
+| `ReactiveFloat` | `float` |
+| `ReactiveBool` | `bool` |
+| `ReactiveString` | `String` |
+| `ReactiveAny` | `Variant` |
+| [One of your own](../guide/state.md#a-type-of-your-own) | Any |
 
 ### value {#state-value}
 
@@ -303,7 +318,7 @@ Printing a state without `.value` shows `<ReactiveState: 100>`, and does not cou
 
 Values are compared with `is_same()`. Writing the same value does nothing, and arrays, dictionaries and objects count as changed only when replaced.
 
-`value` is a `Variant`, so give a variable you read it into an explicit type:
+If the editor does not know the class of the state, `value` is a `Variant`. Give a variable you read it into an explicit type:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
@@ -311,6 +326,16 @@ var hp: int = health.value
 ```
 
 Guide: [State](../guide/state.md)
+
+### read and write {#state-read}
+
+<!-- no-check: signature -->
+```gdscript
+func read() -> Variant
+func write(value: Variant) -> void
+```
+
+What `value` does when you read it and write to it, for the getter and setter of [a class of your own](../guide/state.md#a-type-of-your-own). Elsewhere, use `value`.
 
 ## ReactiveDerived
 

@@ -142,7 +142,7 @@ All listeners that depend on a value have run by the time the write to it return
 
 GDScript itself adds some limits:
 
-- `.value` is a `Variant`, so the editor and the compiler [do not know the type](./state.md#give-the-value-a-type) of what a state holds.
+- There are no generics, so the editor knows what a state holds only if you [write its class down](./state.md#give-the-value-a-type). The value of a derived value is always a `Variant`.
 - Changes made inside an array, dictionary or object [go unnoticed](./state.md#change-arrays-and-dictionaries) unless you announce them.
 - Callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
 

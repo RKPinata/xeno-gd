@@ -22,7 +22,7 @@ func _ready():
 	X.sync(func(): visible = player.is_dead.value)
 ```
 
-The function you pass is the getter. Whatever it reads becomes a dependency, including reads in functions that it calls. Read the result with `.value`, which is a `Variant` as it is for a [state](./state.md#give-the-value-a-type). Assigning to it reports an error and changes nothing.
+The function you pass is the getter. Whatever it reads becomes a dependency, including reads in functions that it calls. Read the result with `.value`, which is a `Variant`: write `var dead: bool = is_dead.value`. Assigning to it reports an error and changes nothing.
 
 ## When the getter runs
 

@@ -4,28 +4,132 @@ namespace xeno_core
 
 pub fn load_help(find: u64) needs { std.Unsafe, Gd } {
     let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len")
-    for xml in [STATE, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
+    for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
 }
 
 priv const STATE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveState" inherits="ReactiveNode">
 	<brief_description>State that listeners can follow. Create one with [method X.state].</brief_description>
 	<description>
+		This is what all states have in common. The class that [method X.state] picks adds [code]value[/code]: [ReactiveInt], [ReactiveFloat], [ReactiveBool] and [ReactiveString] hold one type, [ReactiveAny] holds anything.
+		For a type of your own, extend this class:
 		[codeblock]
-		var health := X.state(100)
+		class EnemyState extends ReactiveState:
+			var value: Enemy:
+				get: return read()
+				set(new_value): write(new_value)
 
-		func hit(damage: int):
-			health.value -= damage
+		var target := EnemyState.new()
 		[/codeblock]
-		A state can hold any type. Printing one shows [code]&lt;ReactiveState: 100&gt;[/code], which makes a forgotten [code].value[/code] easy to spot.
+		Printing a state shows [code]&lt;ReactiveState: 100&gt;[/code], which makes a forgotten [code].value[/code] easy to spot.
+	</description>
+	<methods>
+		<method name="read">
+			<return type="Variant" />
+			<description>
+				Returns the value and tracks it in the listener or derived value that is running. For the getter of [code]value[/code] in a class of your own.
+			</description>
+		</method>
+		<method name="write">
+			<return type="void" />
+			<param index="0" name="value" type="Variant" />
+			<description>
+				Changes the value and updates everything that depends on it. For the setter of [code]value[/code] in a class of your own.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="pending_value" type="Variant" setter="" getter="get_pending_value">
+			The value, without tracking the read. For debugging tools; use [method X.untracked] in a game.
+		</member>
+	</members>
+</class>
+"#
+
+priv const ANYTHING: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveAny" inherits="ReactiveState">
+	<brief_description>State that can hold anything. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var items := X.state([])
+
+		func take(item: String):
+			items.value += [item]
+		[/codeblock]
+		[method X.state] makes one for every type without a class of its own, and for [code]X.state()[/code].
 	</description>
 	<members>
 		<member name="value" type="Variant" setter="set_value" getter="get_value">
 			Reading tracks the state in the listener or derived value that is running. Writing a different value updates everything that depends on it, before the next line runs, unless you are in a [method X.batch].
 			Values are compared with [method @GlobalScope.is_same]. Arrays, dictionaries and objects only count as changed when replaced; see [method X.mark_changed] for changes made in place.
 		</member>
-		<member name="pending_value" type="Variant" setter="" getter="get_pending_value">
-			The value, without tracking the read. For debugging tools; use [method X.untracked] in a game.
+	</members>
+</class>
+"#
+
+priv const INT: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveInt" inherits="ReactiveAny">
+	<brief_description>State that only holds whole numbers. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var health: ReactiveInt = X.state(100)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Numbers and booleans are converted when you write them. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="int" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const FLOAT: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveFloat" inherits="ReactiveAny">
+	<brief_description>State that only holds numbers with a fraction. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var volume: ReactiveFloat = X.state(0.8)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Numbers and booleans are converted when you write them. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="float" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const BOOL: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveBool" inherits="ReactiveAny">
+	<brief_description>State that only holds true or false. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var is_open: ReactiveBool = X.state(false)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Numbers and booleans are converted when you write them. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="bool" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const STRING: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveString" inherits="ReactiveAny">
+	<brief_description>State that only holds text. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var title: ReactiveString = X.state("Slime")
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Numbers and booleans are converted when you write them. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="String" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
 		</member>
 	</members>
 </class>

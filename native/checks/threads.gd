@@ -76,7 +76,7 @@ func not_tracked() -> void:
 	check("nothing active here", X.get_active_sub(), null)
 	mine.value
 	mine.value = 1
-	for i in 100: X.state("garbage %d" % i).value = i
+	for i in 100: X.state("garbage %d" % i).value = "more %d" % i
 	go.post()
 	thread.wait_to_finish()
 	mine.value = 2
@@ -153,7 +153,7 @@ func busy() -> void:
 	var scope := X.scope(func(): X.sync(func():
 		tick.value
 		runs[0] += 1
-		for i in 20: X.state(str(i)).value = [i]
+		for i in 20: X.state([str(i)]).value = [i]
 		X.derived(func(): return tick.value).value))
 	for i in ROUNDS / 4: tick.value += 1
 	var wrong := work.call(9) as int

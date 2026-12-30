@@ -36,8 +36,24 @@ static var runtime: ReactiveRuntime = ReactiveRuntime.new()
 ## Creates state that listeners can follow. Values are compared with [method
 ## @GlobalScope.is_same], so arrays, dictionaries and objects only count as
 ## changed when replaced; see [method mark_changed] for changes made in place.
+##
+## A state that starts as an [int], [float], [bool] or [String] keeps that type.
+## Write the class down, and the editor knows it too:
+## [codeblock]
+## var health: ReactiveInt = X.state(100)
+## [/codeblock]
+## Any other state can hold anything. For a class of your own, see [ReactiveState].
 static func state(initial_value: Variant = null) -> ReactiveState:
-	return ReactiveState.new(initial_value)
+	var made: ReactiveState
+	match typeof(initial_value):
+		TYPE_INT: made = ReactiveInt.new()
+		TYPE_FLOAT: made = ReactiveFloat.new()
+		TYPE_BOOL: made = ReactiveBool.new()
+		TYPE_STRING: made = ReactiveString.new()
+		_: made = ReactiveAny.new()
+	made.current_value = initial_value
+	made.pending_value = initial_value
+	return made
 
 
 ## Creates a value derived by [param getter], which runs on the first read and
@@ -175,7 +191,7 @@ static func is_scope(value: Variant) -> bool:
 
 static func _read(source: Variant) -> Variant:
 	if source is ReactiveState:
-		return (source as ReactiveState).value
+		return (source as ReactiveState).read()
 	if source is ReactiveDerived:
 		return (source as ReactiveDerived).value
 	assert(false, "Expected a ReactiveState, a ReactiveDerived or a Callable.")

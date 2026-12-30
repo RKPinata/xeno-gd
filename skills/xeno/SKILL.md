@@ -120,7 +120,8 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **A listener needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.sync(fn, self)`. If it changes a node created in the same function, pass that node.
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
 - **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
-- **`.value` has no type.** Write `var hp: int = health.value`. With `:=` it is a parse error.
+- **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
+- **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
 - **Spawn nodes in `X.on_change`, not in `X.sync`.** Listeners made while a sync runs stop the next time it runs.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
 - **Main thread only.** From another thread, use `state.set_deferred("value", result)`.

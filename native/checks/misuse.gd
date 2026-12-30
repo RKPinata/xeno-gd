@@ -207,12 +207,12 @@ func raw() -> void:
 	healthy("wrong arguments")
 	var s := X.state(0)
 	var l := X.scope()
-	for m in ["get_flags", "set_flags", "get_deps", "get_subs", "get_id", "get_value", "set_value", "get_pending_value"]:
+	for m in ["get_flags", "set_flags", "get_deps", "get_subs", "get_id", "get_value", "set_value", "read", "write", "get_pending_value"]:
 		for args: Array in [[], [null], ["x"], [1, 2], [self]]: s.callv(m, args)
 	for m in ["run", "stop", "is_active"]:
 		for args: Array in [[], [null], ["x"], [1, 2], [self], [Callable()]]: l.callv(m, args)
 	healthy("wrong arguments to methods")
-	for c in ["ReactiveState", "ReactiveDerived", "ReactiveListener", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
+	for c in ["ReactiveAny", "ReactiveInt", "ReactiveFloat", "ReactiveBool", "ReactiveString", "ReactiveDerived", "ReactiveListener", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
 		check(c + " cannot be made", ClassDB.can_instantiate(c), false)
 		check(c + " gives null", ClassDB.instantiate(c), null)
 

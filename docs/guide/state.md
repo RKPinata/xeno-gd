@@ -32,7 +32,7 @@ You can read and write a state anywhere. Outside a listener or derived value, re
 
 Three habits prevent most mistakes:
 
-- **Declare it with `:=`**, as in `var health := X.state(100)`. The editor then knows that it is a `ReactiveState`, and reports `health -= 10` before the game runs.
+- **Declare it with `:=` or [its class](#give-the-value-a-type)**, as in `var health := X.state(100)`. The editor then knows that it is a state, and reports `health -= 10` before the game runs.
 - **Name it after what it holds**, such as `health` or `is_open`. A prefix is not needed, because `.value` already shows that it is a state.
 - **Use the type when you pass it on**, as in `func bind_to(health: ReactiveState)`.
 
@@ -57,7 +57,28 @@ func bind_to(health: ReactiveState):
 
 ## Give the value a type
 
-A state can hold any type, so `.value` is a `Variant`. Under Godot's default settings, inferring a variable's type from it is a parse error. Name the type instead:
+A state that starts as a number, a boolean or text keeps that type. Write its class down, and the editor finds mistakes before the game runs:
+
+<!-- no-check: the last lines are the errors being shown -->
+```gdscript
+var health: ReactiveInt = X.state(100)
+
+var hp := health.value  # Known to be an int.
+health.value = "full"   # Parse error.
+health -= 10            # Parse error: .value is missing.
+```
+
+`X.state` picks the class from the first value:
+
+| First value | Class | `.value` |
+| --- | --- | --- |
+| `X.state(100)` | `ReactiveInt` | `int` |
+| `X.state(1.5)` | `ReactiveFloat` | `float` |
+| `X.state(false)` | `ReactiveBool` | `bool` |
+| `X.state("")` | `ReactiveString` | `String` |
+| `X.state()` and every other type | `ReactiveAny` | `Variant`: it can hold anything |
+
+With `:=`, the state is the same but the editor does not know its class. `.value` is then a `Variant`, so name the type when you read it. Under Godot's default settings, inferring it is a parse error:
 
 <!-- given: var health := X.state(100) -->
 <!-- no-check: the second line is the error being shown -->
@@ -66,7 +87,59 @@ var hp: int = health.value  # Works.
 var hp := health.value      # Parse error: the type is inferred from a Variant.
 ```
 
-To give the rest of your code a typed value, wrap the state in a property. Reads and writes through the property are tracked like any other, and the setter is a good place for limits:
+### When another type is written
+
+Numbers and booleans are converted, as in any typed variable. Other values are an error, and the state keeps what it had:
+
+| Written to `X.state(100)` | Result |
+| --- | --- |
+| `90.0`, which is how JSON reads `90` | `90` |
+| `62.5` | `62` |
+| `true` | `1` |
+| `null`, an array, an object | An error |
+| `"80"` | An error. The GDScript version of xeno gets `80` from Godot, and `0` for text that is not a number |
+
+- **Start with `100.0` if the value can have a fraction.** With `X.state(100)`, `health.value *= 0.5` loses it.
+- **Start with `X.state()` if the value can be missing.** It holds `null` until you write to it, and takes any type.
+
+### A type of your own
+
+`X.state(enemy)` can hold anything, because it cannot know which class you mean. For a class that you use in many places, extend `ReactiveState`:
+
+<!-- given: class Enemy extends Node: var title := "" -->
+```gdscript
+extends CanvasLayer
+
+class EnemyState extends ReactiveState:
+	var value: Enemy:
+		get: return read()
+		set(new_value): write(new_value)
+
+var target := EnemyState.new()
+
+func _ready():
+	X.sync(func(): $Target.text = target.value.title if target.value else "")
+```
+
+It starts as `null` and works wherever a state does. The editor completes `target.value.` and knows what it returns.
+
+A typed array or an enum cannot be `null`, so give it a first value in `_init`:
+
+```gdscript
+class NamesState extends ReactiveState:
+	var value: Array[String]:
+		get: return read()
+		set(new_value): write(new_value)
+
+	func _init():
+		value = []
+```
+
+A function that takes any kind of state has a parameter of type `ReactiveState`.
+
+## Limit a value
+
+Wrap the state in a property, and put the limits in its setter. Reads and writes through the property are tracked like any other:
 
 ```gdscript
 extends CharacterBody2D
@@ -85,7 +158,7 @@ A write counts as a change only if [`is_same()`](https://docs.godotengine.org/en
 | Old value | Written value | Change? |
 | --- | --- | --- |
 | `1` | `1` | No |
-| `1` | `1.0` | Yes, the type differs |
+| `1` | `1.0` | No in `X.state(1)`, which [converts it](#when-another-type-is-written). Yes in `X.state()`, where the type differs |
 | `"a"` | `"a"` | No |
 | `Vector2(1, 1)` | `Vector2(1, 1)` | No |
 | `NAN` | `NAN` | No |

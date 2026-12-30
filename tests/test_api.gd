@@ -105,13 +105,14 @@ func test_arrays_are_compared_by_reference() -> void:
 
 
 func test_values_of_different_types_can_replace_each_other() -> void:
-	var a: ReactiveState = X.state(1)
+	var a: ReactiveState = X.state()
 	var seen: Array = []
 	X.sync(func() -> void: seen.push_back(a.value))
+	a.value = 1
 	a.value = "one"
 	a.value = null
 	a.value = Vector2.ONE
-	assert_eq(seen, [1, "one", null, Vector2.ONE])
+	assert_eq(seen, [null, 1, "one", null, Vector2.ONE])
 
 
 # --- scopes ----------------------------------------------------------------
