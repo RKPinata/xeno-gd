@@ -3,16 +3,37 @@
 An effect is a function that runs once when you create it, and again whenever something it read has changed. Use effects to keep nodes in line with your state.
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 var max_health := X.ref(100)
+```
+
+<!-- given: class Player extends Node: var health := X.ref(100); var max_health := X.ref(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
 
 func _ready():
 	X.effect(func():
-		$Bar.max_value = max_health.value
-		$Bar.value = health.value)
+		max_value = player.max_health.value
+		value = player.health.value)
 ```
 
 You do not list the dependencies. Every `.value` that the function reads while it runs is one, including reads in functions that it calls. You can also pass a method: `X.effect(update_bar)`.
+
+## Put the effect in the node that listens
+
+The bar above listens to the player. The player does not update the bar, and does not know that there is one. This has two advantages:
+
+- **New listeners do not change the player.** A label or a low-health warning gets an effect in its own script.
+- **The effect stops at the right time.** It belongs to the bar, so it stops when the bar is freed, even if the player lives on.
+
+A script can also have effects for the child nodes of its own scene, such as `$Score` in a HUD. They come and go together.
 
 ## Choose between a computed and an effect
 
@@ -21,20 +42,37 @@ A computed works out a value. An effect does something, such as changing a node.
 A bar that shows health as a percentage uses both. The percentage is a value, so it is a [computed](./computed.md). Showing it changes a node, so that takes an effect:
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 var max_health := X.ref(150)
 var percent := X.computed(func(): return 100.0 * health.value / max_health.value)
+```
+
+<!-- given: class Player extends Node: var percent := X.ref(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
 
 func _ready():
-	X.effect(func(): $Bar.value = percent.value)
+	X.effect(func(): value = player.percent.value)
 ```
 
 A computed cannot do the effect's part. It runs only when something reads it, and nodes do not read it:
 
-<!-- given: var health := X.ref(100) -->
+<!-- given: class Player extends Node: var percent := X.ref(100) -->
 ```gdscript
-# Wrong: nothing reads bar, so $Bar never changes.
-var bar := X.computed(func(): $Bar.value = health.value)
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
+
+# Wrong: nothing reads shown, so the bar never changes.
+var shown := X.computed(func(): value = player.percent.value)
 ```
 
 In the first example on this page there is nothing to work out, so an effect is enough. An effect can also do a calculation itself, as in the [introduction](./introduction.md#replace-setters-with-an-effect). Use a computed when more than one place needs the result.
@@ -43,10 +81,12 @@ In the first example on this page there is nothing to work out, so an effect is 
 
 Effects are synchronous. A write runs the effects that depend on it before the next line of your code:
 
-<!-- given: var health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.ref(100) -->
+<!-- given: var player := Player.new() -->
+<!-- given: var health_bar := ProgressBar.new() -->
 ```gdscript
-health.value = 50
-print($Bar.value)  # Prints 50.
+player.health.value = 50
+print(health_bar.value)  # Prints 50.
 ```
 
 Two writes therefore run an effect twice, even if they are on consecutive lines. Use [`X.batch()`](./batching.md#group-writes) to make several writes and run each effect once.
@@ -107,15 +147,20 @@ Normally you do not have to. An effect stops when its owner is freed, and the ow
 
 To stop one earlier, keep the object that `X.effect()` returns:
 
-<!-- given: var health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.ref(100) -->
 ```gdscript
-var bar_effect: ReactiveEffect
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
+
+var follow_health: ReactiveEffect
 
 func _ready():
-	bar_effect = X.effect(func(): $Bar.value = health.value)
+	follow_health = X.effect(func(): value = player.health.value)
 
-func freeze_bar():
-	bar_effect.stop()
+func freeze():
+	follow_health.stop()
 ```
 
 `stop()` runs the pending cleanup. It is final, and calling it twice is safe. `active` tells whether the effect is still going. Dropping the returned object does not stop the effect.

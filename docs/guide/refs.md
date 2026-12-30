@@ -3,13 +3,25 @@
 A ref is an object that holds one value. An effect or a [computed](./computed.md) that reads the value depends on it, and is updated when you write a different value.
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 
-func _ready():
-	X.effect(func(): $Bar.value = health.value)
+func take_damage(amount: int):
+	health.value -= amount
+```
 
-func hit(damage):
-	health.value -= damage
+<!-- given: class Player extends Node: var health := X.ref(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
+
+func _ready():
+	X.effect(func(): value = player.health.value)
 ```
 
 `X.ref(value)` creates the ref. `.value` reads and writes what it holds, and the usual operators such as `-=` work on it. Without an argument, `X.ref()` starts as `null`.

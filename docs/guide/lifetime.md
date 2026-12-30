@@ -4,14 +4,18 @@ An effect keeps running until something stops it. That is the job of its owner: 
 
 Most of the time the owner is the node whose script creates the effect, and there is nothing to do:
 
+<!-- given: class Player extends Node: var health := X.ref(100) -->
 ```gdscript
-var health := X.ref(100)
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
 
 func _ready():
-	X.effect(func(): $Bar.value = health.value)
+	X.effect(func(): value = player.health.value)
 ```
 
-The lambda uses `$Bar`, so it belongs to this node. When the node is freed, the effect stops.
+The lambda uses `value` and `player`, which are members of the bar, so it belongs to the bar. When the bar is freed, the effect stops. The player and its `health` are not affected.
 
 `X.watch` creates an effect too, so everything on this page applies to watchers. Refs and computeds need no owner. For how a computed is freed, see [Computed values](./computed.md#how-long-a-computed-lives).
 

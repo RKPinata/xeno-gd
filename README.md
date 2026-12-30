@@ -23,19 +23,31 @@
 xeno keeps your scene in step with your game's state. You hold values in **refs**, derive others with **computed**, and describe what follows from them in **effects**. When a value changes, the effects that read it run again, and nothing else does.
 
 ```gdscript
+# player.gd
+class_name Player
 extends Node2D
 
 var health := X.ref(100)
 var is_dead := X.computed(func(): return health.value <= 0)
 
+func take_damage(amount: int):
+	health.value -= amount
+```
+
+The player does not know who shows its health. Each node that does listens for itself:
+
+<!-- given: class Player extends Node: var health := X.ref(100); var is_dead := X.ref(false) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
+
 func _ready():
 	# Runs now, and again whenever something it read changes.
-	X.effect(func(): $Bar.value = health.value)
-	# Runs only when it changes, so $Corpse starts out hidden.
-	X.watch(is_dead, func(dead): $Corpse.visible = dead)
-
-func hit(damage: int):
-	health.value -= damage
+	X.effect(func(): value = player.health.value)
+	# Runs only when is_dead changes.
+	X.watch(player.is_dead, func(dead): visible = not dead)
 ```
 
 It is pure GDScript, with an API that Vue users will recognise.

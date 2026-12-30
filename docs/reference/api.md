@@ -87,11 +87,15 @@ Without `owner`, the effect belongs to the effect, scope or computed that is run
 
 You do not need to keep the returned [`ReactiveEffect`](#reactiveeffect) unless you want to stop the effect yourself.
 
+<!-- given: class Player extends Node: var health := X.ref(100) -->
 ```gdscript
-var health := X.ref(100)
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
 
 func _ready():
-	X.effect(func(): $Bar.value = health.value)
+	X.effect(func(): value = player.health.value)
 ```
 
 Guide: [Effects](../guide/effects.md), [Lifetime and owners](../guide/lifetime.md)

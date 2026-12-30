@@ -5,12 +5,16 @@ extends RefCounted
 ##
 ## The API follows Vue's.
 ## [codeblock]
+## # player.gd
 ## var health := X.ref(100)
 ## var is_dead := X.computed(func(): return health.value <= 0)
 ##
+## # health_bar.gd
+## @export var player: Player
+##
 ## func _ready():
-##     X.effect(func(): $Bar.value = health.value)
-##     X.watch(is_dead, func(dead): $Corpse.visible = dead)
+##     X.effect(func(): value = player.health.value)
+##     X.watch(player.is_dead, func(dead): visible = not dead)
 ## [/codeblock]
 ## Effects run synchronously, as soon as the write (or the outermost batch) that
 ## caused them completes. Use from the main thread only.

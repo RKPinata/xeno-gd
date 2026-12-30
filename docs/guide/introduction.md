@@ -7,6 +7,9 @@ xeno keeps your scene in step with your game state. You hold state in values tha
 Take a health bar that shows `health` as a percentage of `max_health`. Kept in sync by hand, every value that affects the bar needs a setter that updates it, and the bar needs a first update when the scene starts:
 
 ```gdscript
+# player.gd
+extends Node2D
+
 var health := 100:
 	set(value):
 		health = value
@@ -24,26 +27,44 @@ func _update_bar():
 	$Bar.value = 100.0 * health / max_health
 ```
 
-If the bar later depends on a third value, that value needs a setter too. If you forget it, the bar shows a stale number until something else updates it. With Godot signals the calls move into `emit` and `connect`, and you still maintain the connections yourself.
+The player has to know everything that shows its health. A label or a low-health warning means another change to `player.gd`. If the bar later depends on a third value, that value needs a setter too, and if you forget it, the bar shows a stale number until something else updates it.
 
-With xeno, you write the assignment once:
+Godot signals turn this around: the player emits, and the bar connects. You still declare and emit a signal for each value, connect to each one, and make the first update yourself.
+
+With xeno, the player only holds its state:
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 var max_health := X.ref(100)
+```
+
+The bar listens, and you write the assignment once:
+
+<!-- given: class Player extends Node: var health := X.ref(100); var max_health := X.ref(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
 
 func _ready():
-	X.effect(func(): $Bar.value = 100.0 * health.value / max_health.value)
+	X.effect(func(): value = 100.0 * player.health.value / player.max_health.value)
 ```
 
 The effect runs immediately, which sets the bar. While it runs, xeno records that it read `health` and `max_health`. Writing to either one runs it again:
 
-<!-- given: var health := X.ref(100) -->
-<!-- given: var max_health := X.ref(100) -->
+<!-- given: class Player extends Node: var health := X.ref(100); var max_health := X.ref(100) -->
+<!-- given: var player := Player.new() -->
 ```gdscript
-health.value -= 30     # the bar shows 70
-max_health.value = 140 # the bar shows 50
+player.health.value -= 30     # the bar shows 70
+player.max_health.value = 140 # the bar shows 50
 ```
+
+A label that shows the same health is one more script with its own effect. `player.gd` stays as it is.
 
 ## Refs, computeds and effects
 
@@ -58,18 +79,40 @@ A [watcher](./watchers.md) is a kind of effect that skips the first run and call
 Together they look like this:
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 var is_dead := X.computed(func(): return health.value <= 0)
-
-func _ready():
-	X.effect(func(): $Bar.value = health.value)
-	X.watch(is_dead, func(dead): $Corpse.visible = dead)
 
 func take_damage(amount: int):
 	health.value -= amount
 ```
 
-`$Corpse` has to be hidden in the scene, because the watcher does nothing until `is_dead` changes.
+<!-- given: class Player extends Node: var health := X.ref(100) -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
+
+@export var player: Player
+
+func _ready():
+	X.effect(func(): value = player.health.value)
+```
+
+<!-- given: class Player extends Node: var is_dead := X.ref(false) -->
+```gdscript
+# corpse.gd
+extends Sprite2D
+
+@export var player: Player
+
+func _ready():
+	X.watch(player.is_dead, func(dead): visible = dead)
+```
+
+The corpse has to be hidden in the scene, because the watcher does nothing until `is_dead` changes.
 
 The diagram is a small model of the same algorithm that runs in your browser. Take damage until health runs out, and watch which parts run: the bar updates on every hit, the corpse only when `is_dead` changes.
 

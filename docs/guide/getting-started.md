@@ -118,3 +118,43 @@ Pressing **Take 30 damage** four times and then **Heal 20** gives:
 | Heal 20 | 20 | 20 HP | enabled |
 
 The script does not have to stop its effects. The three callbacks use `$Bar`, `$Status` and `$Hit`, so the `HUD` node owns their effects, and they stop when it is freed. If a callback uses nothing from its node, you pass the owner yourself. [Lifetime and owners](./lifetime.md) has the rules.
+
+## Move the health to the player
+
+One script is enough to try things out. In a game, health belongs to the player, and the HUD only listens to it. The refs and computeds move to the player, along with the functions that change them:
+
+```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
+var health := X.ref(100)
+var is_dead := X.computed(func(): return health.value <= 0)
+
+func take_damage(amount: int):
+	health.value = maxi(health.value - amount, 0)
+
+func heal(amount: int):
+	health.value = mini(health.value + amount, 100)
+```
+
+The effects stay with the nodes that they change:
+
+<!-- given: class Healable extends Node: func heal(_amount): pass -->
+<!-- given: class Player extends Healable: var health := X.ref(100); var is_dead := X.ref(false); func take_damage(_amount): pass -->
+```gdscript
+# hud.gd
+extends VBoxContainer
+
+@export var player: Player
+
+func _ready():
+	X.effect(func(): $Bar.value = player.health.value)
+	X.effect(func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value)
+	X.watch(player.is_dead, func(dead): $Hit.disabled = dead)
+
+	$Hit.pressed.connect(func(): player.take_damage(30))
+	$Heal.pressed.connect(func(): player.heal(20))
+```
+
+Put a `Player` node and the HUD in the same scene, select the HUD, and assign the player in the inspector. It works as before, but the player no longer needs a HUD. Another node that shows health, such as a bar above the player's head, gets [an effect of its own](./effects.md#put-the-effect-in-the-node-that-listens), and `player.gd` does not change.

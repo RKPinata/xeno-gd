@@ -3,11 +3,23 @@
 A computed is a value derived from refs and other computeds. It keeps its result and works it out again only after something it read has changed.
 
 ```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
 var health := X.ref(100)
 var is_dead := X.computed(func(): return health.value <= 0)
+```
+
+<!-- given: class Player extends Node: var is_dead := X.ref(false) -->
+```gdscript
+# corpse.gd
+extends Sprite2D
+
+@export var player: Player
 
 func _ready():
-	X.effect(func(): $Corpse.visible = is_dead.value)
+	X.effect(func(): visible = player.is_dead.value)
 ```
 
 The function you pass is the getter. Whatever it reads becomes a dependency, including reads in functions that it calls. Read the result with `.value`, which is a `Variant` as it is for [refs](./refs.md#give-the-value-a-type). Assigning to it reports an error and changes nothing.
