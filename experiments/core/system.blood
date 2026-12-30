@@ -19,7 +19,7 @@ pub fn system_method(at: u64, op: Op, me: u64, args: u64) -> Var needs { std.Uns
     }
     close(move g)
     let .Some(result) = done else {
-        fail_call(at, if op == .Link {
+        complain(at, if op == .Link {
             c"Can only link nodes made with ReactiveNode.new() that are not linked in another system."
         } else {
             c"This is not a link of this node in this system."

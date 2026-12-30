@@ -15,6 +15,7 @@ priv extern service Ours {
     @c_symbol("xeno_finish") fn finish() -> std.ffi.CFn<u64>
     @c_symbol("xeno_method") fn method() -> std.ffi.CFn<u64>
     @c_symbol("xeno_setter_ptr") fn setter_ptr() -> std.ffi.CFn<u64>
+    @c_symbol("xeno_run_ptr") fn run_ptr() -> std.ffi.CFn<u64>
     @c_symbol("xeno_get_state") fn get_state() -> std.ffi.CFn<u64>
     @c_symbol("xeno_get_state_ptr") fn get_state_ptr() -> std.ffi.CFn<u64>
     @c_symbol("xeno_set_state") fn set_state() -> std.ffi.CFn<u64>
@@ -88,20 +89,21 @@ pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
         g.nodes[n].obj = new_object(at, class, g.cell_of(n)).w
     }
     Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.nodes[n].obj })
-    held
+    // Godot refuses while the object is being freed.
+    if held.b == 0 { NIL } else { held }
 }
 
-/// Takes the graph. `None` if an earlier check failed inside the core, or on another thread.
+/// Takes the graph, or says that there is none.
 @inline
 priv fn open(at: u64) -> Option<Graph> needs { std.Unsafe, Gd } {
-    let g = std.hot.try_box_take<Graph>(api(at).home)
+    let g = take(at)
     if g is .None { closed(at) }
     g
 }
 
 @inline(never)
 priv fn closed(at: u64) needs { std.Unsafe, Gd } {
-    fail_call(at, c"xeno can only be used from the main thread. If this is the main thread, xeno itself has failed; please report it.")
+    complain(at, c"xeno itself has failed and does nothing any more. Please report it.")
 }
 
 // ---- reading and writing. Godot has two ways to call: with Variants, or with pointers to plain values.
@@ -203,7 +205,7 @@ priv fn arguments_of(op: Op) -> i64 {
     }
 }
 
-priv fn int(n: u64) -> Var { Var { kind: T_INT, pad: 0, a: n, b: 0 } }
+pub fn int(n: u64) -> Var { Var { kind: T_INT, pad: 0, a: n, b: 0 } }
 priv fn truth(b: bool) -> Var { Var { kind: T_BOOL, pad: 0, a: if b { 1 } else { 0 }, b: 0 } }
 priv fn link_or_null(l: u64) -> Var { if l == 0 { NIL } else { int(l) } }
 
@@ -225,6 +227,12 @@ priv fn fun_arg(at: u64, args: u64, i: u64, error: u64) -> (bool, Fun) needs { s
 priv fn int_arg(args: u64, i: u64) -> u64 needs { std.Unsafe } {
     let v = var_at(word(args + i * 8))
     if v.kind == T_INT { v.a } else { 0 }
+}
+
+/// The link in the first argument. 0, which is a link too, if there is none with that number.
+priv fn Graph.link_arg(g: Graph, args: u64) -> u64 needs { std.Unsafe } {
+    let l = int_arg(args, 0)
+    if l < g.links.len() { l } else { 0 }
 }
 
 /// `info` is the address of the Api and the number of the operation. `me` is 0 for static functions.
@@ -253,13 +261,26 @@ pub fn method(info: u64, me: u64, args: u64, count: i64, result: u64, error: u64
     } }
 }
 
-/// Setters have to declare their argument, so Godot may call them this way too. The argument is
-/// declared as a Variant, which makes it the same thing.
+/// For setters and `stop()`. They declare what they take, so Godot may call them this way too. A
+/// setter's argument is declared as a Variant, which makes it the same thing.
 @export("xeno_setter_ptr")
 pub fn setter_ptr(info: u64, me: u64, args: u64, result: u64) {
     provide { std.Unsafe } { provide { Gd } {
         let .Some(g) = open(word(info)) else { return }
         let _ = plain_method(mut g, OPS[word(info + 8)], me, args)
+        close(move g)
+    } }
+}
+
+/// `ReactiveScope.run`, called with a pointer to the Callable itself.
+@export("xeno_run_ptr")
+pub fn run_ptr(info: u64, me: u64, args: u64, result: u64) {
+    provide { std.Unsafe } { provide { Gd } {
+        let at = word(info)
+        let fun = NO_FUN
+        Gd.own_fun(api(at).own_fun, mut fun, Word { w: word(args) })
+        let .Some(g) = open(at) else { return }
+        put_var(result, with_callback(mut g, .Run, me, fun, args))
         close(move g)
     } }
 }
@@ -298,7 +319,7 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
             if g.nodes[n].active {
                 result = g.run_in_scope(n, fun)
             } else {
-                Gd.print(api(at).print_warning, c"Cannot run in a stopped scope.", c"push_warning", c"xeno", 0, 0)
+                g.report(api(at).print_warning, c"push_warning", c"Cannot run in a stopped scope.")
             }
         },
         .Batch => {
@@ -335,7 +356,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .Node => g.object_of(n),
         .SetDerived => {
-            Gd.print(api(at).print_error, c"A derived value is read-only.", c"push_error", c"xeno", 0, 0)
+            g.report(api(at).print_error, c"push_error", c"A derived value is read-only.")
             NIL
         },
         .State => {
@@ -359,9 +380,9 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         },
         .BatchDepth => int(g.batch.to_u64()),
         .RunDepth => int(g.run_depth),
-        .LinkNode => int(g.id(g.links[int_arg(args, 0)].dep)),
-        .LinkNext => link_or_null(g.links[int_arg(args, 0)].next_dep),
-        .LinkVersion => int(g.links[int_arg(args, 0)].version),
+        .LinkNode => int(g.id(g.links[g.link_arg(args)].dep)),
+        .LinkNext => link_or_null(g.links[g.link_arg(args)].next_dep),
+        .LinkVersion => int(g.links[g.link_arg(args)].version),
         .GetActive => g.object_of(g.active),
         .SetActive => {
             let next = g.find(int_arg(args, 0))
@@ -426,11 +447,26 @@ pub fn state_text(me: u64, valid: u64, to: u64) {
     provide { std.Unsafe } { provide { Gd } {
         let at = word(me)
         let .Some(g) = open(at) else { return }
-        let v = own(at, g.nodes[node_at(me)].value)
+        let n = node_at(me)
+        let again = g.bins[0].printing.len() == 100
+        for other in g.bins[0].printing { again = again || other == n }
+        if again {
+            close(move g)
+            Gd.add_cstr(api(at).add_cstr, to, c"<ReactiveState: ...>")
+            put8(valid, 1)
+            return
+        }
+        g.bins[0].printing.push(n)
+        let v = own(at, g.nodes[n].value)
         close(move g)
         // Can run a script's _to_string().
         let text = Word { w: 0 }
         Gd.stringify(api(at).stringify, v, mut text)
+        if take(at) is .Some(after) {
+            let g = move after
+            g.bins[0].printing.retain(|other| other != n)
+            close(move g)
+        }
         Gd.add_cstr(api(at).add_cstr, to, c"<ReactiveState: ")
         Gd.add_text(api(at).add_text, to, text)
         Gd.add_cstr(api(at).add_cstr, to, c">")
@@ -487,19 +523,23 @@ priv fn info_of(s: Setup, kind: u32, label: u64) -> u64 needs { std.Unsafe, Gd }
     at
 }
 
-/// GDExtensionClassMethodInfo
-priv fn add_method(s: Setup, class: u64, label: u64, userdata: u64, call: u64, ptr: u64, flags: u32, arguments: u64) needs { std.Unsafe, Gd } {
+const NOTHING: u32 = 99
+
+/// GDExtensionClassMethodInfo. `takes` and `gives` are types of Variant, or NOTHING.
+priv fn add_method(s: Setup, class: u64, label: u64, userdata: u64, call: u64, ptr: u64, flags: u32, takes: u32, argument: u64, gives: u32) needs { std.Unsafe, Gd } {
     let info = block(s.find, 88)
     put(info, label)
     put(info + 8, userdata)
     put(info + 16, call)
     put(info + 24, ptr)
     put32(info + 32, flags)
-    put8(info + 36, 1)
-    put(info + 40, info_of(s, T_NIL, s.no_name))
-    if arguments > 0 {
+    if gives != NOTHING {
+        put8(info + 36, 1)
+        put(info + 40, info_of(s, gives, s.no_name))
+    }
+    if takes != NOTHING {
         put32(info + 52, 1)
-        put(info + 56, info_of(s, T_NIL, s.a_value))
+        put(info + 56, info_of(s, takes, argument))
         put(info + 64, block(s.find, 8))
     }
     Gd.three(Gd.find(s.find, c"classdb_register_extension_class_method"), s.lib, class, info)
@@ -509,14 +549,26 @@ priv fn add_method(s: Setup, class: u64, label: u64, userdata: u64, call: u64, p
 /// only ever calls it with Variants.
 priv fn add_op(s: Setup, class: u64, label: std.ffi.CStr, op: Op, flags: u32) -> u64 needs { std.Unsafe, Gd } {
     let method_name = name(s.find, label)
-    add_method(s, class, method_name, op_info(s, op), s.method, 0, F_VARARG | flags, 0)
+    add_method(s, class, method_name, op_info(s, op), s.method, 0, F_VARARG | flags, NOTHING, 0, T_NIL)
+    method_name
+}
+
+/// A property that can only be read. Its type is what `listener.active` and such have in scripts.
+priv fn add_getter(s: Setup, class: u64, label: std.ffi.CStr, getter: std.ffi.CStr, kind: u32, op: Op) -> u64 needs { std.Unsafe, Gd } {
+    let method_name = name(s.find, getter)
+    add_method(s, class, method_name, op_info(s, op), s.method, 0, F_VARARG | F_NORMAL, NOTHING, 0, kind)
+    if op != .Flags { add_property(s, class, label, kind, method_name, s.no_name) }
     method_name
 }
 
 priv fn add_setter(s: Setup, class: u64, label: std.ffi.CStr, op: Op) -> u64 needs { std.Unsafe, Gd } {
     let method_name = name(s.find, label)
-    add_method(s, class, method_name, op_info(s, op), s.method, s.setter, F_NORMAL, 1)
+    add_method(s, class, method_name, op_info(s, op), s.method, s.setter, F_NORMAL, T_NIL, s.a_value, NOTHING)
     method_name
+}
+
+priv fn add_stop(s: Setup, class: u64) needs { std.Unsafe, Gd } {
+    add_method(s, class, name(s.find, c"stop"), op_info(s, .Stop), s.method, s.setter, F_NORMAL, NOTHING, 0, NOTHING)
 }
 
 priv fn op_info(s: Setup, op: Op) -> u64 needs { std.Unsafe, Gd } {
@@ -568,6 +620,7 @@ priv fn add_class_with(s: Setup, label: u64, parent: u64, free: u64, text: u64, 
 
 @export("xeno_start")
 pub fn start(at: u64, level: u32) {
+    if level == 3 { provide { std.Unsafe } { provide { Gd } { load_help(api(at).find) } } }
     if level != 2 { return }
     provide { std.Unsafe } { provide { Gd, Ours } {
         let a = api(at)
@@ -579,12 +632,12 @@ pub fn start(at: u64, level: u32) {
         let free = Ours.free_object().raw()
 
         add_class_with(s, a.n_node, a.n_ref_counted, free, 0, Ours.new_node().raw())
-        let flags = add_op(s, a.n_node, c"get_flags", .Flags, F_NORMAL)
+        let flags = add_getter(s, a.n_node, c"flags", c"get_flags", T_INT, .Flags)
         let set_flags = add_setter(s, a.n_node, c"set_flags", .SetFlags)
         add_property(s, a.n_node, c"flags", T_INT, flags, set_flags)
-        add_property(s, a.n_node, c"deps", T_NIL, add_op(s, a.n_node, c"get_deps", .Deps, F_NORMAL), none)
-        add_property(s, a.n_node, c"subs", T_NIL, add_op(s, a.n_node, c"get_subs", .Subs, F_NORMAL), none)
-        add_property(s, a.n_node, c"id", T_INT, add_op(s, a.n_node, c"get_id", .Id, F_NORMAL), none)
+        let _ = add_getter(s, a.n_node, c"deps", c"get_deps", T_NIL, .Deps)
+        let _ = add_getter(s, a.n_node, c"subs", c"get_subs", T_NIL, .Subs)
+        let _ = add_getter(s, a.n_node, c"id", c"get_id", T_INT, .Id)
         let group = name(find, c"Flags")
         let constant = Gd.find(find, c"classdb_register_extension_class_integer_constant")
         Gd.constant(constant, a.lib, a.n_node, group, name(find, c"NONE"), 0, 0)
@@ -598,29 +651,29 @@ pub fn start(at: u64, level: u32) {
         add_class(s, a.n_state, a.n_node, free, Ours.state_text().raw())
         let get_value = name(find, c"get_value")
         let set_value = name(find, c"set_value")
-        add_method(s, a.n_state, get_value, at, Ours.get_state().raw(), Ours.get_state_ptr().raw(), F_NORMAL, 0)
-        add_method(s, a.n_state, set_value, at, Ours.set_state().raw(), Ours.set_state_ptr().raw(), F_NORMAL, 1)
+        add_method(s, a.n_state, get_value, at, Ours.get_state().raw(), Ours.get_state_ptr().raw(), F_NORMAL, NOTHING, 0, T_NIL)
+        add_method(s, a.n_state, set_value, at, Ours.set_state().raw(), Ours.set_state_ptr().raw(), F_NORMAL, T_NIL, s.a_value, NOTHING)
         add_property(s, a.n_state, c"value", T_NIL, get_value, set_value)
-        add_property(s, a.n_state, c"pending_value", T_NIL, add_op(s, a.n_state, c"get_pending_value", .Pending, F_NORMAL), none)
+        let _ = add_getter(s, a.n_state, c"pending_value", c"get_pending_value", T_NIL, .Pending)
 
         add_class(s, a.n_listener, a.n_node, free, 0)
-        add_property(s, a.n_listener, c"active", T_BOOL, add_op(s, a.n_listener, c"is_active", .Active, F_NORMAL), none)
-        let _ = add_op(s, a.n_listener, c"stop", .Stop, F_NORMAL)
+        let _ = add_getter(s, a.n_listener, c"active", c"is_active", T_BOOL, .Active)
+        add_stop(s, a.n_listener)
 
         add_class(s, a.n_scope, a.n_node, free, 0)
-        add_property(s, a.n_scope, c"active", T_BOOL, add_op(s, a.n_scope, c"is_active", .Active, F_NORMAL), none)
-        let _ = add_op(s, a.n_scope, c"stop", .Stop, F_NORMAL)
-        let _ = add_op(s, a.n_scope, c"run", .Run, F_NORMAL)
+        let _ = add_getter(s, a.n_scope, c"active", c"is_active", T_BOOL, .Active)
+        add_stop(s, a.n_scope)
+        add_method(s, a.n_scope, name(find, c"run"), op_info(s, .Run), s.method, Ours.run_ptr().raw(), F_NORMAL, T_CALLABLE, name(find, c"fn"), T_NIL)
 
         add_class(s, a.n_derived_node, a.n_node, Ours.free_cell().raw(), 0)
-        add_property(s, a.n_derived_node, c"pending_value", T_NIL, add_op(s, a.n_derived_node, c"get_pending_value", .Pending, F_NORMAL), none)
+        let _ = add_getter(s, a.n_derived_node, c"pending_value", c"get_pending_value", T_NIL, .Pending)
 
         add_class(s, a.n_derived, a.n_ref_counted, free, Ours.derived_text().raw())
-        add_method(s, a.n_derived, get_value, at, Ours.get_derived().raw(), Ours.get_derived_ptr().raw(), F_NORMAL, 0)
+        add_method(s, a.n_derived, get_value, at, Ours.get_derived().raw(), Ours.get_derived_ptr().raw(), F_NORMAL, NOTHING, 0, T_NIL)
         let refuse = add_setter(s, a.n_derived, c"set_value", .SetDerived)
         add_property(s, a.n_derived, c"value", T_NIL, get_value, refuse)
-        add_property(s, a.n_derived, c"node", T_NIL, add_op(s, a.n_derived, c"get_node", .Node, F_NORMAL), none)
-        add_property(s, a.n_derived, c"id", T_INT, add_op(s, a.n_derived, c"get_id", .Id, F_NORMAL), none)
+        let _ = add_getter(s, a.n_derived, c"node", c"get_node", T_NIL, .Node)
+        let _ = add_getter(s, a.n_derived, c"id", c"get_id", T_INT, .Id)
 
         let core = a.n_core
         add_class(s, core, a.n_ref_counted, free, 0)
@@ -682,8 +735,17 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
         let from_var = Gd.find(find, c"get_variant_to_type_constructor")
         let to_var = Gd.find(find, c"get_variant_from_type_constructor")
         let destructor = Gd.find(find, c"variant_get_ptr_destructor")
+        let function_state = block(find, 8)
+        Gd.new_text(Gd.find(find, c"string_new_with_latin1_chars"), function_state, c"GDScriptFunctionState")
+        let function_state_args = block(find, 8)
+        put(function_state_args, function_state)
+        let delay_args = block(find, 8)
+        let microseconds = block(find, 8)
+        put(microseconds, 100)
+        put(delay_args, microseconds)
         std.ffi.MutPtr.from_raw<Api>(at).write(Api {
-            home: std.hot.box_new<Graph>(Graph.new(0, at)),
+            home: std.hot.box_new_shared<Graph>(Graph.new(0, at)),
+            failed: block(find, 8),
             find, lib,
             copy_var: Gd.find(find, c"variant_new_copy"),
             free_var: Gd.find(find, c"variant_destroy"),
@@ -702,17 +764,22 @@ pub fn init(find: u64, lib: u64, out: u64) -> u8 {
             make_object: Gd.find(find, c"classdb_construct_object2"),
             set_instance: Gd.find(find, c"object_set_instance"),
             instance_id: Gd.find(find, c"object_get_instance_id"),
-            class_name: Gd.find(find, c"object_get_class_name"),
-            free_name: Gd.tool(destructor, 21),
+            ask_object: Gd.find(find, c"object_method_bind_ptrcall"),
+            is_class: Gd.bound(Gd.find(find, c"classdb_get_method_bind"), name(find, c"Object"), name(find, c"is_class"), 3927539163),
+            function_state_args,
             free_text: Gd.tool(destructor, 4),
             add_text: Gd.find(find, c"string_operator_plus_eq_string"),
             add_cstr: Gd.find(find, c"string_operator_plus_eq_cstr"),
+            os: Gd.singleton(Gd.find(find, c"global_get_singleton"), name(find, c"OS")),
+            delay: Gd.bound(Gd.find(find, c"classdb_get_method_bind"), name(find, c"OS"), name(find, c"delay_usec"), 998575451),
+            delay_args,
+            to_utf8: Gd.find(find, c"string_to_utf8_chars"),
             print_error: Gd.find(find, c"print_error"),
+            print_script_error: Gd.find(find, c"print_script_error"),
             print_warning: Gd.find(find, c"print_warning"),
             alloc: Gd.find(find, c"mem_alloc"),
             free: Gd.find(find, c"mem_free"),
             n_call,
-            n_function_state: name(find, c"GDScriptFunctionState"),
             n_ref_counted: name(find, c"RefCounted"),
             n_node: name(find, c"ReactiveNode"),
             n_state: name(find, c"ReactiveState"),

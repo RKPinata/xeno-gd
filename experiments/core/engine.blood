@@ -262,6 +262,10 @@ pub fn Graph.pull(mut g: Graph, from: u64, subscriber: u64, made: bool) -> bool 
 // ---- running what is queued
 
 pub fn Graph.flush(mut g: Graph) needs { std.Unsafe, Gd } {
+    if g.guest {
+        leave_to_main(mut g)
+        return
+    }
     while g.head < g.queue.len() {
         let n = g.queue[g.head]
         g.head += 1
@@ -270,6 +274,15 @@ pub fn Graph.flush(mut g: Graph) needs { std.Unsafe, Gd } {
     }
     g.head = 0
     g.queue.clear()
+}
+
+/// Listeners may touch the scene tree, so they only rerun on the main thread. They are next in its queue.
+@inline(never)
+priv fn leave_to_main(mut g: Graph) needs { std.Unsafe, Gd } {
+    if g.queue.len() == 0 { return }
+    for n in g.queue { g.bins[0].away[0].queue.push(n) }
+    g.queue.clear()
+    g.report(api(g.api).print_error, c"push_error", c"A state that has listeners was changed on another thread. They will not run until the next change on the main thread. Use set_deferred(\"value\", ...) instead.")
 }
 
 priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
@@ -340,8 +353,31 @@ pub fn Graph.unlink(mut g: Graph, l: u64, sub: u64) -> u64 needs { std.Unsafe, G
     next_dep
 }
 
-/// `n` has lost its last subscriber.
+/// Each level of these takes some of the machine's stack. GDScript could not go this deep.
+priv const TOO_DEEP: u64 = 256
+
+/// `n` has lost its last subscriber. What only it used is let go of in turn, to any depth.
 priv fn Graph.unwatched(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
+    match g.nodes[n].kind { .Derived | .Listener | .Scope | .Made => (), _ => return }
+    if g.bins[0].depth == TOO_DEEP {
+        g.pin(n)
+        g.bins[0].deeper.push(n)
+        return
+    }
+    g.bins[0].depth += 1
+    let_go_of_deps(mut g, n)
+    if g.bins[0].depth == 1 {
+        while g.bins[0].deeper.len() > 0 {
+            let next = g.bins[0].deeper.pop() ?? 0
+            // A cleanup may have found a use for it meanwhile.
+            if g.nodes[next].subs == 0 { let_go_of_deps(mut g, next) }
+            g.unpin(next)
+        }
+    }
+    g.bins[0].depth -= 1
+}
+
+priv fn let_go_of_deps(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     match g.nodes[n].kind {
         .Derived => if g.nodes[n].deps_tail != 0 {
             g.pin(n)

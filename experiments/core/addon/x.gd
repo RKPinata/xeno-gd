@@ -143,10 +143,12 @@ static func start_batch() -> void:
 	ReactiveCore.start_batch()
 
 
+## Closes a [method start_batch]. Closing the outermost one runs what was held back.
 static func end_batch() -> void:
 	ReactiveCore.end_batch()
 
 
+## How many batches are open right now. 0 outside of any.
 static func get_batch_depth() -> int:
 	return ReactiveCore.get_batch_depth()
 
@@ -169,14 +171,17 @@ static func is_state(value: Variant) -> bool:
 	return value is ReactiveState
 
 
+## Whether [param value] is a [ReactiveDerived].
 static func is_derived(value: Variant) -> bool:
 	return value is ReactiveDerived
 
 
+## Whether [param value] is a [ReactiveListener], from [method sync] or [method on_change].
 static func is_listener(value: Variant) -> bool:
 	return value is ReactiveListener
 
 
+## Whether [param value] is a [ReactiveScope].
 static func is_scope(value: Variant) -> bool:
 	return value is ReactiveScope
 

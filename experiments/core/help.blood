@@ -1,0 +1,184 @@
+/// The built-in help of the native classes, which Godot shows with F1 and on hover. `X` has its help
+/// in x.gd. Keep the two alike. The format is that of Godot's own doc/classes.
+namespace xeno_core
+
+pub fn load_help(find: u64) needs { std.Unsafe, Gd } {
+    let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len")
+    for xml in [STATE, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
+}
+
+priv const STATE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveState" inherits="ReactiveNode">
+	<brief_description>State that listeners can follow. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var health := X.state(100)
+
+		func hit(damage: int):
+			health.value -= damage
+		[/codeblock]
+		A state can hold any type. Printing one shows [code]&lt;ReactiveState: 100&gt;[/code], which makes a forgotten [code].value[/code] easy to spot.
+	</description>
+	<members>
+		<member name="value" type="Variant" setter="set_value" getter="get_value">
+			Reading tracks the state in the listener or derived value that is running. Writing a different value updates everything that depends on it, before the next line runs, unless you are in a [method X.batch].
+			Values are compared with [method @GlobalScope.is_same]. Arrays, dictionaries and objects only count as changed when replaced; see [method X.mark_changed] for changes made in place.
+		</member>
+		<member name="pending_value" type="Variant" setter="" getter="get_pending_value">
+			The value, without tracking the read. For debugging tools; use [method X.untracked] in a game.
+		</member>
+	</members>
+</class>
+"#
+
+priv const DERIVED: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveDerived" inherits="RefCounted">
+	<brief_description>A value worked out from other reactive values. Create one with [method X.derived].</brief_description>
+	<description>
+		[codeblock]
+		var health := X.state(100)
+		var is_dead := X.derived(func(): return health.value &lt;= 0)
+		[/codeblock]
+		The getter runs on the first read, and after that only when something it read has changed. A derived value needs no owner: it lets go of what it reads once nobody uses it.
+	</description>
+	<members>
+		<member name="value" type="Variant" setter="set_value" getter="get_value">
+			Runs the getter if something it read has changed since the last time, and tracks the result in the listener or derived value that is running. Read-only: writing prints an error.
+		</member>
+		<member name="node" type="Variant" setter="" getter="get_node">
+			The [ReactiveDerivedNode] behind this value. For debugging tools.
+		</member>
+		<member name="id" type="int" setter="" getter="get_id">
+			Internal. See [member ReactiveNode.id].
+		</member>
+	</members>
+</class>
+"#
+
+priv const LISTENER: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveListener" inherits="ReactiveNode">
+	<brief_description>A callback that runs again when something it read changes. Create one with [method X.sync] or [method X.on_change].</brief_description>
+	<description>
+		A listener runs until it is stopped, whether or not you keep this object. Its owner stops it, usually the node that created it, so most code never needs [method stop].
+		[codeblock]
+		var tutorial := X.sync(func(): $Hint.visible = gold.value &gt;= 50)
+
+		func skip_tutorial():
+			tutorial.stop()
+		[/codeblock]
+	</description>
+	<methods>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Stops the listener for good, stops the listeners it created, and runs its cleanup. Safe to call twice, and from inside the listener itself.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="active" type="bool" setter="" getter="is_active">
+			False once the listener has been stopped. Read-only.
+		</member>
+	</members>
+</class>
+"#
+
+priv const SCOPE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveScope" inherits="ReactiveNode">
+	<brief_description>Owns the listeners created inside it and stops them together. Create one with [method X.scope].</brief_description>
+	<description>
+		[codeblock]
+		var shop := X.scope(func():
+			X.sync(func(): $Buy.disabled = gold.value &lt; 100)
+			X.sync(func(): $Gold.text = str(gold.value)))
+
+		func close_shop():
+			shop.stop()
+		[/codeblock]
+	</description>
+	<methods>
+		<method name="run">
+			<return type="Variant" />
+			<param index="0" name="fn" type="Callable" />
+			<description>
+				Runs [param fn] so that the listeners it creates belong to this scope, and returns its result. In a stopped scope it does nothing but print a warning.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Stops every listener in this scope, newest first. Safe to call twice.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="active" type="bool" setter="" getter="is_active">
+			False once the scope has been stopped. Read-only.
+		</member>
+	</members>
+</class>
+"#
+
+priv const NODE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveNode" inherits="RefCounted">
+	<brief_description>Internal. A part of the reactive graph: a state, derived value, listener or scope.</brief_description>
+	<description>
+		You only need this class for debugging tools, and for your own primitives on top of [ReactiveSystem].
+	</description>
+	<members>
+		<member name="flags" type="int" setter="set_flags" getter="get_flags">
+			What is going on with this node, as a combination of [enum Flags].
+		</member>
+		<member name="deps" type="Variant" setter="" getter="get_deps">
+			The first link to what this node reads, or [code]null[/code]. A link is a number.
+		</member>
+		<member name="subs" type="Variant" setter="" getter="get_subs">
+			The first link to what reads this node, or [code]null[/code].
+		</member>
+		<member name="id" type="int" setter="" getter="get_id">
+			Tells nodes apart. Not used again after the node is gone.
+		</member>
+	</members>
+	<constants>
+		<constant name="NONE" value="0" enum="Flags"></constant>
+		<constant name="MUTABLE" value="1" enum="Flags">Holds a value that others can depend on.</constant>
+		<constant name="WATCHING" value="2" enum="Flags">Is a listener that wants to be notified.</constant>
+		<constant name="RECURSED_CHECK" value="4" enum="Flags">Is currently collecting dependencies.</constant>
+		<constant name="RECURSED" value="8" enum="Flags">Was invalidated by its own run.</constant>
+		<constant name="DIRTY" value="16" enum="Flags">Is known to be stale.</constant>
+		<constant name="PENDING" value="32" enum="Flags">May be stale: something upstream changed.</constant>
+	</constants>
+</class>
+"#
+
+priv const DERIVED_NODE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveDerivedNode" inherits="ReactiveNode">
+	<brief_description>Internal. What [method X.get_active_sub] returns while a derived value is being worked out.</brief_description>
+	<description>
+		Separate from [ReactiveDerived], so that a derived value can live on while something depends on it.
+	</description>
+	<members>
+		<member name="pending_value" type="Variant" setter="" getter="get_pending_value">
+			The latest result, without running the getter or tracking the read.
+		</member>
+	</members>
+</class>
+"#
+
+priv const CORE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveCore" inherits="RefCounted">
+	<brief_description>Internal. The native side of [X].</brief_description>
+	<description>
+		Use [X] instead, which has the same functions with types, documentation and owners.
+	</description>
+</class>
+"#
+
+priv const SYSTEM: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveSystem" inherits="RefCounted">
+	<brief_description>The algorithm behind xeno, without values or listeners.</brief_description>
+	<description>
+		Extend this class only to build a different set of primitives. Make nodes with [code]ReactiveNode.new()[/code], connect them with [code]link()[/code], and override [code]_update()[/code], [code]_notify()[/code] and [code]_unwatched()[/code] to say what they mean. A node can only be linked in one system at a time.
+	</description>
+</class>
+"#
