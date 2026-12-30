@@ -1,12 +1,12 @@
-# Install and first scene
+# Quick Start
 
-This page installs xeno and builds a small health display with two buttons. It uses `X.state`, `X.derived`, `X.sync` and `X.on_change`.
+In this section, we will install xeno and build a small health display with two buttons, one that hurts the player and one that heals it. We start with a single value, and add `X.state`, `X.sync`, `X.derived`, and `X.on_change` one at a time.
 
 ## Install
 
-xeno needs Godot 4.5 or later.
+xeno needs Godot 4.5 or later. You can let a coding agent install it, or do it by hand. Either way, you end up with one folder in your project, `addons/xeno/`. There is nothing to enable in the project settings: the class `X` is available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveListener`.
 
-### With a coding agent
+### With a Coding Agent
 
 Open your agent in the folder of your Godot project, and paste this:
 
@@ -14,33 +14,31 @@ Open your agent in the folder of your Godot project, and paste this:
 Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd, following its skills/xeno/SKILL.md.
 ```
 
-It adds one folder, `addons/xeno/`, and checks that it works. You get the native version, or the GDScript one if your game also runs [where native does not](#two-versions). [The instructions it follows](https://github.com/RKPinata/xeno-gd/blob/main/skills/xeno/SKILL.md) also hold the rules for writing code with xeno, so you can ask for a first change right after: "Keep the health bar in sync with the player's health."
+The agent adds the folder and checks that xeno works. You get the native version, or the GDScript version if your game also runs [where native does not](#two-versions).
 
-### By hand
+[The instructions it follows](https://github.com/RKPinata/xeno-gd/blob/main/skills/xeno/SKILL.md) also hold the rules for writing code with xeno, so you can ask for a first change right after: "Keep the health bar in sync with the player's health."
+
+### By Hand
 
 1. Download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip).
 2. Unpack it in the folder of your project, so that you have `addons/xeno/`.
 
-::: tip
-If a command-line or CI run reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once.
-:::
+If a command-line or CI run then reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once.
 
-Either way, there is nothing to enable in the project settings. The class `X` is now available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveListener`.
+### Two Versions
 
-### Two versions
-
-xeno comes with a native core or in pure GDScript. You write the same code for both.
+xeno comes with a native core or in pure GDScript. You write the same code for both. The native version is [faster](./performance.md#measurements), but it does not run everywhere:
 
 | | Native | GDScript |
 | --- | --- | --- |
-| Runs on | 64-bit Windows and Linux, macOS 15 or later on Apple silicon | Everything Godot runs on, including the web, phones and Macs with an Intel processor |
+| Runs on | 64-bit Windows and Linux, macOS 15 or later on Apple silicon | Everything Godot runs on, including the web, phones, and Macs with an Intel processor |
 | Download | [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) | [`xeno-gdscript.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-gdscript.zip) |
 
 To change from one to the other, close the project and replace the folder `addons/xeno/`. Do not keep both, because they define the same classes.
 
-## Build the scene
+## Build the Scene
 
-Create a scene with these nodes and save it as `hud.tscn`:
+Now that xeno is installed, let's build the health display. Create a scene with these nodes and save it as `hud.tscn`:
 
 ```text
 HUD (VBoxContainer)
@@ -50,11 +48,11 @@ HUD (VBoxContainer)
 └── Heal (Button)      text: "Heal 20"
 ```
 
-Leave the other properties at their defaults. A `ProgressBar` already goes from 0 to 100. Attach a new script, `hud.gd`, to the `HUD` node.
+Leave the other properties at their defaults. A `ProgressBar` already goes from 0 to 100, which is the range we need. Then attach a new script, `hud.gd`, to the `HUD` node.
 
-## Show a value
+## Show a Value
 
-Put the health in a state, and keep the bar in sync with it:
+Let's start with the bar. We put the health in a **state**, which is an object that holds a value, and use `X.sync` to keep the bar in sync with it:
 
 ```gdscript
 extends VBoxContainer
@@ -65,13 +63,13 @@ func _ready():
 	X.sync(func(): $Bar.value = health.value)
 ```
 
-Run the scene. The bar is full, because `X.sync` runs its function once right away. The function read `health.value`, so it now depends on `health`.
+Run the scene. The bar is full, because `X.sync` runs its function once right away. While the function ran, it read `health.value`, so it now depends on `health`. We call what `X.sync` creates a **listener**.
 
-Call `X.sync` in `_ready()` or later, when the nodes they use exist. State and derived values do not need nodes, so you can create them where you declare the variable.
+Notice that we call `X.sync` in `_ready()`. Because it runs the function right away, the nodes that the function uses have to exist by then, so call it in `_ready()` or later. States and derived values don't need nodes, so you can create them where you declare the variable.
 
-## Change the value
+## Change the Value
 
-Connect the buttons at the end of `_ready()`:
+Next, let's make the buttons work. Connect them at the end of `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
@@ -79,18 +77,18 @@ $Hit.pressed.connect(func(): health.value = maxi(health.value - 30, 0))
 $Heal.pressed.connect(func(): health.value = mini(health.value + 20, 100))
 ```
 
-Run the scene and press the buttons. The bar follows. Neither button knows about the bar: they write to `health`, and the write updates the bar.
+Run the scene and press the buttons. The bar follows, although neither button knows about it. They only write to `health`. Because the function in `X.sync` depends on `health`, the write runs it again, and that updates the bar.
 
-## Derive a value
+## Derive a Value
 
-Add a derived value below `health`. It works out a value from states and other derived values:
+Let's also show the health as a number, and the word "Dead" when there is none left. For this we need to know whether the player is dead. We could store that in a second state, but then we would have to update it every time the health changes. Instead, we can derive it from the health. Add this below `health`:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
 var is_dead := X.derived(func(): return health.value <= 0)
 ```
 
-Then show it with a second `X.sync`, in `_ready()`:
+`X.derived` computes a value from states and other derived values. We can now use it in a second `X.sync`, in `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
@@ -98,11 +96,15 @@ Then show it with a second `X.sync`, in `_ready()`:
 X.sync(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
 ```
 
-You read a derived value through `.value`, like a state, but you cannot write to it. The label shows "100 HP", counts down as you take damage, and shows "Dead" at zero.
+Run the scene. The label shows "100 HP", counts down as you take damage, and shows "Dead" at zero.
 
-## Disable a button
+You read a derived value through `.value`, like a state, but you cannot write to it, because it always follows from the values that it was computed from.
 
-The hit button should be disabled whenever the player is dead. That has to hold at all times, so it takes `X.sync` too. Add this to `_ready()`:
+## Disable a Button
+
+A dead player cannot take more damage, so the hit button should be disabled. If we did this where the damage is dealt, the heal button would have to enable it again, and so would everything else that heals the player.
+
+However, the rule itself is short: the button is disabled whenever the player is dead. That has to hold at all times, so it is a job for `X.sync` too. Add this to `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
@@ -110,11 +112,11 @@ The hit button should be disabled whenever the player is dead. That has to hold 
 X.sync(func(): $Hit.disabled = is_dead.value)
 ```
 
-It runs when `is_dead` becomes true, and again when healing makes it false. Hits that leave `is_dead` unchanged do not run it.
+After its first run, this function runs when `is_dead` becomes true, and again when healing makes it false. Hits that leave `is_dead` unchanged do not run it.
 
-## React to a change
+## React to a Change
 
-Some things belong to the moment a value changes, and should not happen when the scene starts. Use `X.on_change` for those. Add this to `_ready()`:
+So far, we have described how things should be for the current health. But some things belong to the moment a value changes, and should not happen when the scene starts. For example, we may want the bar to flash red when the player takes damage. For this, use `X.on_change`. Add it to `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
@@ -123,9 +125,13 @@ X.on_change(health, func(now, before):
 		create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
 ```
 
-The bar flashes red when you take damage. It does not flash at the start, because nothing has changed yet, and not when you heal. In a game, this is also the place to play a sound or shake the screen.
+The first argument is what to follow. The second is a function that receives the new and the old value, which tells us whether the health went down.
 
-## The complete script
+Run the scene. The bar flashes when you take damage. It does not flash at the start, because nothing has changed yet, and not when you heal. In a game, this is also the place to play a sound or shake the screen.
+
+## The Complete Script
+
+Here is everything we have built so far:
 
 ```gdscript
 extends VBoxContainer
@@ -145,7 +151,7 @@ func _ready():
 	$Heal.pressed.connect(func(): health.value = mini(health.value + 20, 100))
 ```
 
-Pressing **Take 30 damage** four times and then **Heal 20** gives:
+If you press **Take 30 damage** four times and then **Heal 20**, you should see this:
 
 | Press | Bar | Status | Hit button |
 | --- | --- | --- | --- |
@@ -156,11 +162,11 @@ Pressing **Take 30 damage** four times and then **Heal 20** gives:
 | Take 30 damage | 0 | Dead | disabled |
 | Heal 20 | 20 | 20 HP | enabled |
 
-The script does not have to stop its listeners. Their callbacks use `$Bar`, `$Hit` and other members of the `HUD` node, so it owns them, and they stop when it is freed. If a callback uses nothing from its node, you pass the owner yourself. [Lifetime and owners](./lifetime.md) has the rules.
+What happens to our listeners when the HUD is freed? The script does not have to stop them: their callbacks use `$Bar`, `$Hit`, and other members of the `HUD` node, so the node owns them, and they stop when it is freed. If a callback uses nothing from its node, you pass the owner yourself. The rules are explained in [Lifetime and Owners](./lifetime.md).
 
-## Move the health to the player
+## Move the Health to the Player
 
-One script is enough to try things out. In a game, health belongs to the player, and the HUD only listens to it. The state and derived values move to the player, along with the functions that change them:
+One script is enough to try things out. In a game, however, health belongs to the player, and the HUD only listens to it. So let's move the state and the derived value to the player, along with the functions that change the health:
 
 ```gdscript
 # player.gd
@@ -177,7 +183,7 @@ func heal(amount: int):
 	health.value = mini(health.value + amount, 100)
 ```
 
-The listeners stay with the nodes that they change:
+The listeners stay with the nodes that they change. They now read the health of the player:
 
 <!-- given: class Healable extends Node: func heal(_amount): pass -->
 <!-- given: class Player extends Healable: var health := X.state(100); var is_dead := X.state(false); func take_damage(_amount): pass -->
@@ -199,4 +205,6 @@ func _ready():
 	$Heal.pressed.connect(func(): player.heal(20))
 ```
 
-Put a `Player` node and the HUD in the same scene, select the HUD, and assign the player in the inspector. It works as before, but the player no longer needs a HUD. Another node that shows health, such as a bar above the player's head, gets [a listener of its own](./sync.md#let-the-node-listen), and `player.gd` does not change.
+Put a `Player` node and the HUD in the same scene, select the HUD, and assign the player in the inspector.
+
+It works as before, but the player no longer needs a HUD. If another node should show the health, such as a bar above the player's head, it gets [a listener of its own](./sync.md#let-the-node-listen), and `player.gd` does not change.

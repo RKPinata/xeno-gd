@@ -1,6 +1,10 @@
-# Derived values
+# Derived Values
 
-A derived value is worked out from states and other derived values. It keeps its result and works it out again only after something it read has changed.
+## Basic Example
+
+A function in `X.sync` can compute what it shows. That is convenient for something small, but the same computation is often needed in more than one place. A player is dead when its health runs out, and a corpse, a game over screen, and a disabled button may all want to know.
+
+If each of them checks `player.health.value <= 0`, the rule is repeated in three scripts, and all three run on every hit, even though the answer is almost always the same. Instead, we can write the rule once, as a **derived value**, which is a value that is computed from states and other derived values:
 
 ```gdscript
 # player.gd
@@ -10,6 +14,8 @@ extends Node2D
 var health := X.state(100)
 var is_dead := X.derived(func(): return health.value <= 0)
 ```
+
+The corpse only needs the result:
 
 <!-- given: class Player extends Node: var is_dead := X.state(false) -->
 ```gdscript
@@ -22,11 +28,30 @@ func _ready():
 	X.sync(func(): visible = player.is_dead.value)
 ```
 
-The function you pass is the getter. Whatever it reads becomes a dependency, including reads in functions that it calls. Read the result with `.value`, which is a `Variant`: write `var dead: bool = is_dead.value`. Assigning to it reports an error and changes nothing.
+`X.derived` takes a function, which we call the **getter**, and returns an object whose `.value` is what the getter returned. The getter is not the `get` of a property, but it has a similar job: to provide the value when it is read.
 
-## When the getter runs
+This getter reads `health.value`, so `is_dead` depends on `health`, in the same way as a listener would. Reads in functions that the getter calls count too. When the result changes, everything that depends on `is_dead` is updated.
 
-A derived value is lazy. The getter runs on the first read, and later only on a read that follows a change:
+Because a getter can return anything, `.value` is a `Variant`. To store it in a variable, name the type:
+
+<!-- given: var is_dead := X.derived(func(): return false) -->
+```gdscript
+var dead: bool = is_dead.value
+```
+
+A derived value is read-only. If you assign to its `.value`, xeno reports an error and nothing changes. To change the result, change the state that it is derived from.
+
+## When the Getter Runs
+
+Could an ordinary function do the same job?
+
+<!-- given: var health := X.state(100) -->
+```gdscript
+func get_is_dead():
+	return health.value <= 0
+```
+
+It could. Reads are tracked inside functions too, so this also works in `X.sync`. The difference is that **a derived value is cached**. An ordinary function does its work on every call. A derived value runs its getter on the first read, and after that only on a read that follows a change:
 
 ```gdscript
 var score := X.state(0)
@@ -41,35 +66,39 @@ func _ready():
 	print(rank.value)  # Prints "computing", then 2.
 ```
 
-When a listener reads the derived value, the listener needs the value after each change, so the getter runs then.
+Writing to `score` did not run the getter, because nobody had asked for the new rank yet. If a listener reads `rank`, the listener needs the new value after each change, so the getter runs then.
 
-The result is kept between reads whether or not a listener uses it. One exception: when the last listener or derived value that was reading it stops doing so, the derived value lets go of its dependencies, and its next read runs the getter again.
+The cache does not need a listener to work: the result is kept between reads either way. There is one exception. When the last listener or derived value that was reading it stops doing so, the derived value lets go of its dependencies, and its next read runs the getter again.
 
-## An unchanged result stops the update
+## An Unchanged Result Stops the Update
 
-If the getter returns the same value as before, nothing that depends on the derived value runs. Add 10 points at a time below: the rank is recomputed each time, but the label updates only when the rank goes up.
+Caching has another benefit. If the getter returns the same value as before, nothing that depends on the derived value runs. In the diagram below, add 10 points at a time. The rank is computed each time, but the label updates only when the rank goes up:
 
 <ReactiveGraph scenario="equality"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
-Results are compared [the same way as the values of states](./state.md#what-counts-as-a-change). A getter that builds a new array or dictionary therefore returns a changed value every time it runs, even if the contents are equal.
+This also means that the corpse in our first example does nothing while the player only takes damage. Its listener runs once at the start, and again when `is_dead` becomes `true`.
 
-## Only work out a value
+Results are compared in [the same way as the values of states](./state.md#what-counts-as-a-change). A getter that builds a new array or dictionary therefore returns a changed value every time it runs, even if the contents are equal.
 
-You do not control when a getter runs, or whether it does. Use it only to work out a value. Put anything that acts on the game, such as changing a node, playing a sound or writing to a state, in [`X.sync`](./sync.md) or [`X.on_change`](./on-change.md).
+## Getters Should Only Compute
 
-A derived value also sees changes only in state and derived values. Ordinary variables, node properties and the clock are not tracked:
+You don't control when a getter runs, or whether it runs at all: it waits until something reads the value. So **do not change a node, play a sound, or write to a state in a getter.** A getter is like a formula in a spreadsheet: it describes how to get one value from others, and does nothing else.
+
+To act on the game when a value changes, use [`X.sync`](./sync.md) or [`X.on_change`](./on-change.md).
+
+A formula also has to know its inputs. Only states and other derived values are tracked. Ordinary variables, node properties, and the clock are not, so the following derived value never updates:
 
 ```gdscript
 var is_offscreen := X.derived(func(): return $Player.position.x < 0)
 ```
 
-This getter runs once, and the result never updates. Either store the position in a state, or use an ordinary function.
+The getter runs once, finds nothing to track, and keeps its first result. To fix this, store the position in a state. If you don't need caching, an ordinary function works as well.
 
-## Use the previous result
+## Getting the Previous Result
 
-A getter that takes a parameter receives its previous result, or `null` the first time. Leave the parameter untyped, because `null` does not fit types such as `int`.
+Sometimes the new result depends on the old one. Let's say we want a warning that turns on below 20 health, but turns off only above 30, so that it doesn't flicker while health hovers around a single number.
 
-This one keeps some slack, so that a warning does not flicker while health hovers around one value. It turns on below 20 and off above 30:
+If the getter takes a parameter, it receives its previous result:
 
 ```gdscript
 var health := X.state(100)
@@ -79,19 +108,23 @@ var is_critical := X.derived(func(was_critical):
 	return health.value < 20)
 ```
 
+The first time there is no previous result, so `was_critical` is `null`. This is why we leave the parameter untyped: `null` does not fit types such as `int`.
+
 An optional parameter counts too. If you pass a method such as `func get_rank(detailed = false)`, `detailed` receives the previous result.
 
 ::: warning
-The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. Use a state and [`X.on_change`](./on-change.md) to record something on every change.
+The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. To record something on every change, use a state and [`X.on_change`](./on-change.md) instead.
 :::
 
-If the getter changes the previous array in place and returns it, the result is the same array, so nothing downstream updates. Return a new one.
+If the previous result is an array, do not change it in place and return it. The result is then the same array as before, so nothing that depends on it updates. Return a new array instead.
 
-## How long a derived value lives
+## How Long a Derived Value Lives
 
-A derived value needs no owner and has no `stop()`. Keep it in a variable, like any other object. When the last reference to it is dropped, it detaches from what it reads. If a listener or another derived value still depends on it, it keeps working for them until they are done with it.
+You never have to stop or free a derived value. Keep it in a variable, like any other object. When the last reference to it is dropped, it detaches from what it reads. If a listener or another derived value still depends on it at that point, it keeps working for them until they are done with it.
 
-In a node, any getter will do. In a class that is itself reference counted, such as a `RefCounted` or a `Resource`, pass a method:
+In a script that extends a node, you don't need to think about this. There is one case to watch out for: a class that is itself reference counted, such as a `RefCounted` or a `Resource`. If its getter is a lambda that uses `self` or a member, the object holds the derived value, the derived value holds the lambda, and the lambda holds the object. As a result, none of them is ever freed.
+
+To avoid this, pass a method instead. A `Callable` made from a method does not keep its object alive:
 
 ```gdscript
 class_name Stats
@@ -103,5 +136,3 @@ var is_dead := X.derived(_get_is_dead)
 func _get_is_dead():
 	return health.value <= 0
 ```
-
-A lambda that uses `self` or a member keeps its object alive. Here the object would hold the derived value, the derived value would hold the lambda, and the lambda would hold the object, so none of them would ever be freed. A `Callable` made from a method does not keep its object alive.

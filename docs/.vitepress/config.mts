@@ -48,33 +48,33 @@ export default defineConfig({
     ],
     sidebar: [
       {
-        text: 'Getting started',
+        text: 'Getting Started',
         items: [
           { text: 'Introduction', link: '/guide/introduction' },
-          { text: 'Install and first scene', link: '/guide/getting-started' },
-          { text: 'Example game', link: '/examples' },
+          { text: 'Quick Start', link: '/guide/getting-started' },
+          { text: 'Example Game', link: '/examples' },
         ],
       },
       {
         text: 'Essentials',
         items: [
           { text: 'State', link: '/guide/state' },
-          { text: 'Derived values', link: '/guide/derived' },
+          { text: 'Derived Values', link: '/guide/derived' },
           { text: 'Sync', link: '/guide/sync' },
-          { text: 'On change', link: '/guide/on-change' },
+          { text: 'On Change', link: '/guide/on-change' },
           { text: 'Lists', link: '/guide/lists' },
-          { text: 'Lifetime and owners', link: '/guide/lifetime' },
+          { text: 'Lifetime and Owners', link: '/guide/lifetime' },
         ],
       },
       {
-        text: 'Going further',
+        text: 'Going Further',
         items: [
           { text: 'Recipes', link: '/guide/recipes' },
           { text: 'Scopes', link: '/guide/scopes' },
-          { text: 'Batching and tracking', link: '/guide/batching' },
-          { text: 'Errors and limits', link: '/guide/errors-and-limits' },
+          { text: 'Batching and Tracking', link: '/guide/batching' },
+          { text: 'Errors and Limits', link: '/guide/errors-and-limits' },
           { text: 'Performance', link: '/guide/performance' },
-          { text: 'How it works', link: '/guide/how-it-works' },
+          { text: 'How It Works', link: '/guide/how-it-works' },
         ],
       },
       {

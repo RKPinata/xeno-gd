@@ -1,14 +1,16 @@
-# How it works
+# How It Works
 
-xeno keeps a graph of what reads what. A write marks everything that may be affected, then each marked listener checks whether it has to run. This is called push-pull. You do not need this page to use xeno; it explains why listeners run when they do.
+You never tell xeno what depends on what. You read a value in a function, and the function runs again when the value changes. This page explains how xeno finds that out, and why listeners run when they do.
+
+You don't need this page to use xeno. It is here for when you are curious, or when you want to know why a listener ran, or didn't.
 
 ## Links
 
-The graph consists of states, derived values and listeners, joined by links. A link says that one of them reads another.
+Internally, xeno keeps a graph of what reads what. It consists of states, derived values, and listeners, joined by **links**. A link says that one of them reads another.
 
-You do not create links yourself. While a listener or a getter runs, xeno remembers it as the active subscriber. Reading `.value` returns the value and links the state or derived value to that subscriber. When nothing is running, a read only returns the value.
+You do not create links yourself. While a listener or a getter runs, xeno remembers it as the **active subscriber**. Reading `.value` then does two things: it returns the value, and it links the state or derived value to that subscriber. When nothing is running, a read only returns the value.
 
-Take this script:
+Let's take this script as an example:
 
 ```gdscript
 extends Control
@@ -22,27 +24,31 @@ func _ready():
 	X.sync(func(): $Info.text = "%d, %d" % [area.value, perimeter.value])
 ```
 
-The listener reads `area`, whose getter then runs for the first time and reads `width` and `height`. The same happens for `perimeter`. After that first run there are six links: two into `area`, two into `perimeter` and two into the listener. This shape, where one source reaches the same listener by two routes, is known as a diamond.
+When the listener runs, it reads `area`. This is the first time that anyone asks for `area`, so its getter runs, and reads `width` and `height`. The same happens for `perimeter`. After that first run there are six links: two into `area`, two into `perimeter`, and two into the listener.
 
-Press a button to write to one of the states, and watch the marks spread before anything is recomputed.
+`width` reaches the listener by two routes, once through `area` and once through `perimeter`. This shape is known as a **diamond**, and it is where simpler approaches go wrong. If `width` changes, does the listener run twice? Could it see the new area next to the old perimeter?
+
+To avoid both, xeno updates the graph in two phases. This approach is called **push-pull**. Press a button in the diagram to write to one of the states, and watch the marks spread before anything is computed again:
 
 <ReactiveGraph scenario="diamond"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
-## Push: mark what may be stale
+## Push: Mark What May Be Stale
 
 A write to a state first compares the new value with the old one. If they are the same, nothing else happens.
 
-Otherwise xeno follows the links from the state to everything downstream. It marks each derived value and listener as possibly stale and puts the listeners in a queue. This is the push phase. It runs none of your code, so no getter or listener can see a half-updated graph.
+Otherwise xeno follows the links from the state to everything downstream. It marks each derived value and listener as possibly stale, and puts the listeners in a queue. This is the push phase. It runs none of your code, so no getter or listener can see a half-updated graph.
 
-A derived value or listener that is already marked is not visited again. After `width.value = 5`, the listener is reached through `area` and again through `perimeter`, but it is queued once.
+What about the listener that can be reached by two routes? After `width.value = 5`, xeno arrives at it through `area`, and again through `perimeter`. But a derived value or listener that is already marked is not visited again, so the listener is queued only once.
 
-Derived values are not queued. A marked derived value that nothing reads stays marked, and its getter does not run however many writes follow.
+Derived values are marked, but not queued. This is what makes them lazy: if nothing reads a derived value, it stays marked, and its getter does not run however many writes follow.
 
-## Pull: run what has to run
+## Pull: Run What Has to Run
 
-Next, xeno takes the listeners from the queue one by one. This is the pull phase. "Possibly stale" is not enough reason to run a listener, so xeno goes through what the listener read last time, in the same order, and brings each entry up to date. A marked derived value does the same with its own dependencies first.
+Next, xeno takes the listeners from the queue one by one. This is the pull phase.
 
-As soon as one entry turns out to have a different value, the listener runs. With a `print` in each callback of the script above, `width.value = 5` gives this order:
+"Possibly stale" is not enough reason to run a listener. So xeno first goes through what the listener read last time, in the same order, and brings each entry up to date. A marked derived value does the same with its own dependencies first. As soon as one entry turns out to have a different value, the listener runs.
+
+We can watch this happen by adding a `print` to each callback of the script above. `width.value = 5` then gives this order:
 
 ```text
 area: 15
@@ -51,15 +57,15 @@ perimeter: 16
 listener ends
 ```
 
-`area` changed, which settles that the listener must run. `perimeter` is recomputed when the listener reads it. Reading a marked derived value always brings it up to date first, so the listener never combines a new `area` with an old `perimeter`.
+`area` changed, which settles that the listener must run, so xeno doesn't check any further. `perimeter` is computed when the listener reads it. Because reading a marked derived value always brings it up to date first, the listener never combines a new `area` with an old `perimeter`.
 
 The queue is empty when the write returns. In a [batch](./batching.md), writes only mark, and the pull phase waits for the end of the batch.
 
-## Equality cut-off
+## Equality Cut-Off
 
-If every dependency of a listener turns out to have the same value as before, the listener does not run. Its mark is cleared.
+But what if every dependency of a listener turns out to have the same value as before? In that case the listener does not run, and its mark is cleared.
 
-Swapping the two sides changes both states, but neither the area nor the perimeter:
+For example, swapping the two sides changes both states, but neither the area nor the perimeter:
 
 <!-- given: var width := X.state(4) -->
 <!-- given: var height := X.state(3) -->
@@ -72,26 +78,32 @@ X.batch(func():
 )
 ```
 
-Both getters run once and return what they returned before, so the listener stays idle. The same check applies between derived values: a getter runs only if something it read has changed. [Derived values](./derived.md#an-unchanged-result-stops-the-update) shows how to use this, and [State](./state.md#what-counts-as-a-change) explains when two values count as the same.
+Both getters run once and return what they returned before, so the listener stays idle. The same check applies between derived values: a getter runs only if something it read has changed.
 
-## Why a listener runs once per write
+[Derived Values](./derived.md#an-unchanged-result-stops-the-update) shows how to make use of this, and [State](./state.md#what-counts-as-a-change) explains when two values count as the same.
 
-As long as no listener writes to a state itself, the two phases together guarantee this for each listener:
+## Why a Listener Runs Once per Write
 
-- It runs at most once per write or batch, because it is queued at most once.
-- It sees only current values, because every read of a marked derived value brings it up to date.
-- It does not run if nothing it read has changed, because its dependencies are checked first.
+Together, the two phases guarantee that a listener runs at most once per write or batch, sees only current values, and does not run if nothing it read has changed. This holds as long as no listener writes to a state itself.
 
-If listeners ran directly during the push phase, the listener above would run once for `area` and once for `perimeter`, and the first of those runs could show a mix of old and new values.
+Compare this with running listeners directly during the push phase. The listener above would run once for `area` and once for `perimeter`, and the first of those runs could show a mix of old and new values.
 
-A listener that writes to a state starts a new round of both phases, so listeners that read that state may run more than once. See [Write to a state from a listener](./sync.md#write-to-a-state-from-a-listener).
+A listener that does write to a state starts a new round of both phases, so listeners that read that state may run more than once. This is discussed in more detail in [Write to a State from a Listener](./sync.md#write-to-a-state-from-a-listener).
 
-## How links follow the latest run
+## How Links Follow the Latest Run
 
-[Dependencies follow the latest run](./sync.md#dependencies-follow-the-latest-run), so links are brought up to date every time. xeno walks through the links of the previous run as the callback reads. A read that matches the next link reuses it, a different read adds one, and links that were not read again are removed at the end.
+As covered in [Sync](./sync.md#dependencies-follow-the-latest-run), a listener depends only on what its latest run read, so links have to be brought up to date on every run.
 
-Writing to a state that has no links marks nothing. If a callback reads the same things in the same order as last time, the new run creates no links.
+xeno does this by walking through the links of the previous run while the callback reads. A read that matches the next link reuses it, and a different read adds a new one. Links that were not read again are removed at the end. If a callback reads the same things in the same order as last time, the new run creates no links at all.
 
-## Where to find it in the source
+Writing to a state that has no links marks nothing.
 
-`reactive_system.gd` holds the algorithm: `propagate` is the push phase, `check_dirty` is the pull phase, and `link` and `unlink` maintain the graph. `reactive_runtime.gd` adds states, derived values, listeners, the queue and owners on top. `reactive_each.gd` makes `X.sync_each` out of listeners and scopes.
+## Where to Find It in the Source
+
+If you would like to read the code, start with the GDScript version, in [`addons/xeno`](https://github.com/RKPinata/xeno-gd/tree/main/addons/xeno) of the repository. There are three files to look at:
+
+- `reactive_system.gd` holds the algorithm. `propagate` is the push phase, `check_dirty` is the pull phase, and `link` and `unlink` maintain the graph.
+- `reactive_runtime.gd` adds states, derived values, listeners, the queue, and owners on top.
+- `reactive_each.gd` makes `X.sync_each` out of listeners and scopes.
+
+The native version uses the same algorithm, and its [README](https://github.com/RKPinata/xeno-gd/tree/main/native) lists where each part is.

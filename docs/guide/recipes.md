@@ -1,10 +1,10 @@
 # Recipes
 
-Complete examples for common jobs in a game. All but the last are whole scripts that you can copy and adapt.
+This page has complete examples for common jobs in a game. All but the last are whole scripts that you can copy and adapt. You don't need to read them in order.
 
-## Share game state between scenes
+## Share Game State Between Scenes
 
-Put state and derived values on an [autoload](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html), and any scene can read and write them. This one is registered as `GameState`:
+The player's health is needed in more than one scene: an enemy changes it, the HUD shows it, and it has to survive a scene change. To make this possible, put state and derived values on an [autoload](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html), and any scene can read and write them. This one is registered as `GameState`:
 
 ```gdscript
 # game_state.gd
@@ -40,9 +40,9 @@ When the HUD is freed, for example by a scene change, its listeners stop and the
 
 An autoload is a global name, so using one does not tie a lambda to a node. A listener that touches only `GameState` needs `self` as its [owner](./lifetime.md): `X.sync(func(): print(GameState.score.value), self)`.
 
-## Save and load
+## Save and Load
 
-Save the values, not the states. `store_var` keeps their types:
+When the player quits and comes back later, the game should continue where it was. For this, save the values, not the states. `store_var` keeps their types:
 
 ```gdscript
 # game_state.gd
@@ -69,7 +69,7 @@ func load_game():
 
 The batch updates the screen once, when everything is loaded. The second argument of `get` is for saves from before a value existed.
 
-To get a file that people can read, save `JSON.stringify(JSON.from_native(data))` and load it with `JSON.to_native(JSON.parse_string(text))`. Plain JSON has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. Vectors and colors come back as text.
+If you want a file that people can read, save `JSON.stringify(JSON.from_native(data))` and load it with `JSON.to_native(JSON.parse_string(text))`. Plain JSON has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. Vectors and colors come back as text.
 
 If a file can be edited by players or comes from a server, read each value into a typed variable first. Text where a number should be is then an error at that line:
 
@@ -80,9 +80,9 @@ var loaded_health: int = data.health
 health.value = loaded_health
 ```
 
-## Show the items of an inventory
+## Show the Items of an Inventory
 
-Give each item a row with [`X.sync_each`](./lists.md). An item holds its count in a state:
+The player finds items, uses them, and runs out of them, and the inventory panel has to follow all of it. Give each item a row with [`X.sync_each`](./lists.md), and let the item hold its count in a state:
 
 ```gdscript
 # item.gd
@@ -107,7 +107,7 @@ func _ready():
 	X.sync(func(): text = "%s: %d" % [item.title, item.count.value])
 ```
 
-The panel has two children: an empty `VBoxContainer` called `Rows`, and next to it a label called `Empty`.
+The panel has two children: an empty `VBoxContainer` called `Rows`, and next to it a label called `Empty`:
 
 <!-- given: class Item: var title := ""; var count := X.state(1) -->
 <!-- given: class ItemRow extends Button: var item -->
@@ -139,13 +139,11 @@ func use_item(item):
 		items.value = items.value.filter(func(other): return other != item)
 ```
 
-The rows are sorted by title. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again.
+Here, the rows are sorted by title. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again. When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
 
-When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
+## Bind a Slider or Checkbox to a Setting
 
-## Bind a slider or checkbox to a setting
-
-Bind both directions: `X.sync` writes the state to the control, and the control's signal writes back to the state.
+In a settings screen, a slider shows the volume, but the player can also change the volume with it. `X.sync` covers only the first half, because it works in one direction. To bind both directions, let `X.sync` write the state to the control, and let the control's signal write back to the state:
 
 ```gdscript
 extends Control
@@ -161,13 +159,13 @@ func _ready():
 	$Fullscreen.toggled.connect(func(on): fullscreen.value = on)
 ```
 
-This does not loop, because neither side reports a change when it is given the value it already has.
+This does not loop, even though each side writes to the other, because neither side reports a change when it is given the value it already has.
 
 A slider rounds to its `step` and clamps to its range. When you later set `volume` to a value that the slider adjusts, the adjusted value is written back to the state. Set `max_value` and `step` in the scene to suit the setting: a new `HSlider` goes from 0 to 100 in steps of 1, and would show 0.8 as 1.
 
-## Use state for values and signals for events
+## Use State for Values and Signals for Events
 
-Health is state: at any moment it has a value. A hit is an event: it happens and is over. Keep state in `X.state`, and announce events with Godot signals. xeno has no events of its own.
+When an enemy hits the player, the health bar should go down, and a sound should play. This looks like one thing, but it is two. Health is state: at any moment it has a value. A hit is an event: it happens and is over. Keep state in `X.state`, and announce events with Godot signals, because xeno has no events of its own:
 
 ```gdscript
 # player.gd
@@ -197,16 +195,17 @@ func _ready():
 		$HitSound.play())
 ```
 
-Each would do the other's job badly:
+Could we use only a state, or only a signal? Each would do the other's job badly:
 
 - **A state misses events that look the same.** Setting a state to the value it already has [is not a change](./state.md#what-counts-as-a-change), so a `last_damage` state would play no sound for the second of two hits of 10.
+
 - **A signal says nothing about the present.** A HUD that is added in the middle of a fight shows the right health at once, because its listener runs when it is created. With only a signal that reports each new health, it would be wrong until the next hit.
 
-If the event is a change of the state itself, you do not need a signal: [`X.on_change`](./on-change.md) on `health` can play the sound and work out the damage from the new and the old value. Use a signal when the event can happen without a change, such as a hit that a shield absorbs, or when other code should [connect to it as usual](#emit-a-godot-signal-when-a-value-changes).
+If the event is a change of the state itself, you do not need a signal: [`X.on_change`](./on-change.md) on `health` can play the sound and compute the damage from the new and the old value. Use a signal when the event can happen without a change, such as a hit that a shield absorbs, or when other code should [connect to it as usual](#emit-a-godot-signal-when-a-value-changes).
 
-## Turn a Godot signal or property into a state
+## Turn a Godot Signal or Property into a State
 
-Reading an ordinary property such as `size` is not tracked. Copy it into a state whenever its signal fires, and derived values and listeners can follow it.
+A grid should have as many columns as fit its width. However, reading an ordinary property such as `size` is not tracked, so nothing would update when the grid is resized. To fix this, copy the property into a state whenever its signal fires, and derived values and listeners can follow it:
 
 ```gdscript
 extends GridContainer
@@ -225,9 +224,9 @@ func update_width():
 
 Call the update once yourself, as `_ready` does here, because the signal reports only later changes. `resized` fires for every pixel, but the listener runs only when the number of columns changes.
 
-## Emit a Godot signal when a value changes
+## Emit a Godot Signal When a Value Changes
 
-Follow the value with `X.on_change` and emit from the callback. Code that knows nothing about xeno can then connect as usual.
+Another addon or an older script may know nothing about xeno, and expect a signal. To support such code, follow the value with `X.on_change` and emit from the callback. It can then connect as usual:
 
 ```gdscript
 extends Node
@@ -245,9 +244,9 @@ func _ready():
 
 Do not pass `health_changed.emit` itself as the callback: it would be [called without arguments](./on-change.md#callback-parameters).
 
-## Tween to a new value
+## Tween to a New Value
 
-Start the tween in `X.on_change` and return its `kill` method as the [cleanup](./sync.md#clean-up). It runs before the next change and when the node is freed, so two tweens never compete for the bar.
+When the player takes damage, the bar should slide to the new health instead of jumping there. But the next hit may come before the tween is done. So start the tween in `X.on_change` and return its `kill` method as the [cleanup](./sync.md#clean-up). It runs before the next change and when the node is freed, so two tweens never compete for the bar:
 
 ```gdscript
 extends ProgressBar
@@ -264,9 +263,9 @@ func _ready():
 
 Set the starting value directly, as the first line of `_ready` does. With `X.sync` in place of `X.on_change`, the bar would animate up from zero when the scene opens.
 
-## Compute the total weight of an inventory
+## Compute the Total Weight of an Inventory
 
-State does not need a node. This inventory is a `RefCounted` object, and the same code works in a `Resource`.
+A player who carries too much should slow down. That is a rule of the game, and it should hold whether or not an inventory panel is open. State does not need a node, so we can keep it in a `RefCounted` object, and the same code works in a `Resource`:
 
 ```gdscript
 class_name Inventory
@@ -292,9 +291,9 @@ func _check_overloaded():
 
 The derived values are given methods, because a lambda that uses a member would [keep the object from being freed](./derived.md#how-long-a-derived-value-lives).
 
-## Pause updates while a panel is hidden
+## Pause Updates While a Panel Is Hidden
 
-Read a visibility state first and return early. A listener [depends only on what its latest run read](./sync.md#dependencies-follow-the-latest-run), so while the panel is hidden, changes to the score do not run it.
+The listeners of a hidden panel still run, although nobody sees the result. To avoid that work, read a visibility state first and return early. A listener [depends only on what its latest run read](./sync.md#dependencies-follow-the-latest-run), so while the panel is hidden, changes to the score do not run it:
 
 <!-- given: var GameState -->
 ```gdscript
@@ -316,9 +315,9 @@ func update_shown():
 
 When the panel is shown again, the listener runs once and catches up. Keep the check above every other read: whatever is read before it still runs the listener.
 
-## Test reactive code
+## Test Code That Uses xeno
 
-Create the listeners of a test in a [scope](./scopes.md) and stop it at the end. No node is needed, and nothing carries over to the next test.
+A listener normally stops when its node is freed, but in a test there may not be one. Instead, create the listeners in a [scope](./scopes.md) and stop it at the end. No node is needed, and nothing carries over to the next test. The example below tests the `Inventory` from [Compute the Total Weight of an Inventory](#compute-the-total-weight-of-an-inventory):
 
 <!-- given: class Inventory: var is_overloaded := X.state(false); func add(_title, _weight): pass -->
 ```gdscript

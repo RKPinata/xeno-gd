@@ -66,7 +66,24 @@ X.sync(func(): $Bar.value = health.value)
 ```
 ````
 
+An example inside a list, as in the API reference, is indented with the list.
+
 The logo, banner and icons are drawn by `docs/scripts/brand.mjs`. Change that and run `npm run brand`, rather than editing the images. `docs/brand/` holds every version as SVG and PNG, for use elsewhere.
+
+### Write like the Vue docs
+
+The website follows the style of the [Vue docs](https://vuejs.org/guide/introduction.html) and their [writing guide](https://github.com/vuejs/docs/blob/main/.github/contributing/writing-guide.md). A page walks the reader through a line of thought, rather than listing facts:
+
+- **Start with the problem.** Show what the reader would do without the feature and where that falls short. Then bring in the feature.
+- **Give a basic example early, and build on it.** Introduce one new thing at a time: "But what if the health changes before the tween is done?"
+- **Say why.** Connect the facts with "because", "this means" and "however". If something goes wrong, show the wrong code first, then the code that works.
+- **Use "we" to work through something together, and "you" for what the reader does.** Tell readers what they can skip.
+- **Leave out filler,** and words such as "easy", "just" and "simply". What is simple to you may not be to them.
+- **Use Title Case for headings, the Oxford comma, and a colon before a code block.** Keep to two `:::` boxes per page at most.
+
+Guide pages are read from start to finish, so put corner cases late. The [API reference](docs/reference/api.md) is for looking things up: one sentence, then Type, Details, Example and See also.
+
+Other pages link to headings. When you rename one, search for its old anchor, because the build checks links to pages but not to headings.
 
 ## Pull requests
 
