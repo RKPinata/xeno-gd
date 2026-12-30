@@ -44,6 +44,7 @@ const parts = (text: string) => text.split('`')
 .other { flex-basis: 112px; border: 2.5px solid var(--print); background: none; color: var(--print); margin-left: -8px; }
 .link { padding: 8px 0; margin: -8px 0; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
 .count { min-width: 42px; margin-left: auto; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 999px) { .sentence { height: 78px; } }
+/* Below this width a sentence takes three lines, also beside the code. */
+@media (max-width: 1199px) { .sentence { height: 78px; } }
 @media (max-width: 607px) { .buttons { gap: 20px; } }
 </style>

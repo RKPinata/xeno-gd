@@ -136,6 +136,7 @@ const draw = () => {
 }
 const loop = (time: number) => {
   handle = 0
+  if (!press.value) return // the reader is leaving the page
   // Small steps keep the springs stable when frames are slow. The first frame has
   // nothing before it to measure from.
   let delta = last ? Math.max(1 / 240, Math.min(0.1, (time - last) / 1000)) : 1 / 60
