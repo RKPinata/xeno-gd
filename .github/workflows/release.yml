@@ -106,6 +106,8 @@ jobs:
           pattern: core-*
           merge-multiple: true
           path: xeno/addons/xeno
+      # On Windows, the editor loads a copy of the library, and can leave it behind.
+      - run: find xeno -name '~*' -delete
       - run: find xeno -type f | sort
       - uses: actions/upload-artifact@v4
         with:
