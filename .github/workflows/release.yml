@@ -106,6 +106,8 @@ jobs:
           pattern: core-*
           merge-multiple: true
           path: xeno/addons/xeno
+      # For bug reports. A build that is not a release has the name of its branch or pull request.
+      - run: echo "${GITHUB_REF_NAME#v} ${GITHUB_SHA::7}" > xeno/addons/xeno/VERSION
       - run: find xeno -type f | sort
       - uses: actions/upload-artifact@v4
         with:

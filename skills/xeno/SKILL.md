@@ -124,6 +124,10 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 
 Keep a plain setter where one node uses a value that rarely changes. Keep Godot signals for events, such as "the player jumped".
 
+## When something is wrong
+
+If xeno does something that the rules above do not explain, or the user finds it awkward, follow [the xeno-report skill](https://github.com/RKPinata/xeno-gd/blob/main/skills/xeno-report/SKILL.md). It finds out with a small script whether it is a bug, and drafts the issue.
+
 ## Read more
 
 - [Values from Other Nodes](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/from.md), for `X.from`
