@@ -1,65 +1,128 @@
 class_name ReactiveEach
 extends RefCounted
-## Keeps one row per item of a list. The work behind [method X.sync_each].
+## Keeps a node for each item of a list. The work behind [method X.each].
 ##
-## Every item has a scope of its own, next to the listener that follows the list.
-## Inside it, the scope would stop each time that listener runs again.
+## Every item has a scope of its own, next to the effect that follows the list.
+## Inside that effect, it would stop each time the list changes.
 ##
-## Building a row, sorting it, adding it to the tree and cleaning up after it all
-## run code of the game, which may write state, and so move, rebuild or remove
-## other rows. Nothing is remembered across those calls that they could change.
+## Making a node, adding it to the tree and cleaning up after it all run code of the
+## game, which may change the list, and so move or remove other nodes. Nothing is
+## remembered across those calls that they could change.
+
+const MAX_ROUNDS: int = 100
+const MAX_SOURCES: int = 100
+
+# Instance id of each parent -> the list that it shows.
+static var _taken: Dictionary[int, ReactiveEach] = {}
 
 var _parent: Node
-var _build: Callable
-var _sort_key: Callable
-var _is_sorted: bool
+var _parent_id: int
+var _read: Callable
+var _make: Callable
 var _scope: ReactiveScope
 var _items: Array = []
-var _entries: Array[Entry] = []  # In the order of the list.
-var _shown: Array[Entry] = []  # In the order of the rows.
-var _keys: Array = []  # What _shown is sorted by.
-var _added: int = 0  # How many rows this has ever put in the container.
+var _entries: Array[Entry] = []  # One for each item, in the same order.
+# Debug builds only: the arrays that the list comes from, and what was in them.
+var _sources: Array = []
+var _contents: Array = []
+var _looks: int = 0
+var _is_suspect: bool = false
 
 
-func _init(parent: Node, build: Callable, sort_key: Callable) -> void:
+func _init(parent: Node, make: Callable) -> void:
 	_parent = parent
-	_build = build
-	_sort_key = sort_key
-	_is_sorted = not sort_key.is_null()
+	_make = make
 
 
-func start(source: Variant) -> ReactiveScope:
+func start(list: Variant) -> ReactiveScope:
+	var mistake: String = _find_mistake(list)
+	if not mistake.is_empty():
+		push_error("X.each: " + mistake)
+		_scope = ReactiveCore.scope(0)
+		_scope.stop()
+		return _scope
 	var scope: ReactiveScope = X.scope(Callable(), _parent)
 	_scope = scope
-	var read: Callable = source if source is Callable else X._read.bind(source)
-	if (_parent == null or not read.is_valid() or not _build.is_valid()
-			or (_is_sorted and not _sort_key.is_valid())):
-		push_error("X.sync_each needs a node to put the rows in, and functions that it can call.")
-		scope.stop()
-		return scope
-	# The container stops the list. So does what an X.sync in the same place would belong to.
-	var is_nested: bool = X.get_active_sub() != null
-	var owner: Node = null if is_nested else _build.get_object() as Node
-	if is_nested or (owner != null and owner != _parent):
-		var link: ReactiveListener = X.sync(
-				func() -> Callable: return func() -> void: scope.stop(), owner)
-		# An owner that outlives many lists does not keep the links to them.
-		scope.run(func() -> void:
-			X.sync(func() -> Callable: return func() -> void: link.stop()))
+	_parent_id = _parent.get_instance_id()
+	_taken[_parent_id] = self
+	_read = list if list is Callable else X._read.bind(list)
+	# In an array of its own, which is a new one whenever something that the list was worked
+	# out from has changed. So it is worked out only once for each change.
+	var latest: ReactiveDerived = X.derived(
+			func() -> Array: return [_read.call() if _read.is_valid() else null])
 	scope.run(func() -> void:
-		X.sync(func() -> void:
-			if not read.is_valid():
-				scope.stop()  # The object behind it was freed.
-				return
-			var list: Variant = read.call()
-			var items: Array = [] if list == null else list  # Nothing to show yet.
-			X.untracked(_update.bind(items.duplicate()))))
+		X.effect(func() -> Callable: return _leave)
+		X.effect(_follow.bind(latest)))
+	if OS.is_debug_build() and scope.active and Engine.get_main_loop() is SceneTree:
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(_look)
 	return scope
 
 
-func _update(items: Array) -> void:
+func _find_mistake(list: Variant) -> String:
+	if typeof(list) >= TYPE_ARRAY:
+		return ("This is a plain array, which does not say when it changes. "
+				+ "Pass the state that holds it: cities, not cities.value.")
+	if list is Callable:
+		if not (list as Callable).is_valid():
+			return "The function for the list does not exist."
+	elif not (list is ReactiveState or list is ReactiveDerived):
+		return ("The list has to be a state, a derived value or a function that returns an array, "
+				+ "and not %s." % [list])
+	if _parent == null:
+		return "The parent is null. Pass the node to put the new nodes in, and call X.each in _ready()."
+	if not _make.is_valid():
+		return "The function that makes a node does not exist."
+	if _make.get_argument_count() == 0:
+		return "The function that makes a node has to take the item, as in func make_row(city)."
+	var other: ReactiveEach = _taken.get(_parent.get_instance_id())
+	if other != null and other._is_over():
+		other._scope.stop()
+	elif other != null:
+		return ("%s shows a list already. Call X.each once, in _ready(): " % _parent.name
+				+ "the nodes follow the list by themselves. To show another list there later, "
+				+ "pass a function that returns the one to show now.")
+	return ""
+
+
+# The object behind one of the functions was freed, or is about to be.
+func _is_over() -> bool:
+	if not _read.is_valid() or not _make.is_valid():
+		return true
+	var maker: Node = _make.get_object() as Node
+	return maker != null and maker.is_queued_for_deletion()
+
+
+func _follow(latest: ReactiveDerived) -> void:
+	# An effect does not run again for what it changes itself. So if the code of a node has
+	# changed the list during an update, this goes through it once more.
+	var before: Array = []
+	for i: int in MAX_ROUNDS:
+		if _is_over():
+			_scope.stop()
+			return
+		var now: Array = latest.value
+		if is_same(now, before):
+			return
+		before = now
+		var found: Variant = now[0]
+		if found != null and typeof(found) < TYPE_ARRAY:
+			push_error("X.each: The list of %s is not an array, but a value of type %s. "
+					% [_parent.name, type_string(typeof(found))]
+					+ "For a dictionary, pass a function: func(): return items.value.keys()")
+			return
+		var items: Array = [] if found == null else found  # Nothing to show yet.
+		if OS.is_debug_build():
+			_remember(items)
+		if not X.untracked(_update.bind(items.duplicate())) or not _scope.active:
+			return
+	push_error("X.each: The list of %s changes each time that a node is made for it, " % _parent.name
+			+ "so this has stopped after %d rounds." % MAX_ROUNDS)
+
+
+# Returns whether this has run code of the game.
+func _update(items: Array) -> bool:
 	if not _scope.active:
-		return  # A cleanup changed the list while it was being stopped.
+		return false  # A cleanup changed the list while it was being stopped.
 	# Most changes leave the start and the end of the list alone.
 	var old_end: int = _items.size()
 	var end: int = items.size()
@@ -86,196 +149,194 @@ func _update(items: Array) -> void:
 	_items = items
 	var removed: Array[Entry] = left.all()
 	for entry: Entry in removed:
-		if _is_sorted:
-			_forget(entry)
 		entry.place = -1
 	for i: int in range(start_at, _entries.size()):
 		_entries[i].place = i
-		_entries[i].key[1] = i  # Also changes it in _keys.
-	# First put the rows that stay in order, then run code of the game.
-	if not _is_sorted:
-		_shown = _entries
-		_line_up(start_at, end)
-	elif middle.size() > added.size():  # Rows with equal keys may have changed places.
-		_keys.sort()
-		_shown.assign(_keys.map(func(key: Array) -> Entry: return _entries[key[1]]))
-		_line_up(0, _shown.size())
+	# First put the nodes that stay in order, then run code of the game.
+	_line_up(start_at, end)
 	for entry: Entry in removed:
-		entry.scope.stop()
-	for entry: Entry in added:
-		_open(entry)
-	if _is_sorted and added.size() > 1:  # In the order of the rows, so that each goes last.
-		added.assign(_shown.filter(func(entry: Entry) -> bool: return not entry.built))
+		entry.leave()
 	for entry: Entry in added:
 		_enter(entry)
+	return not (removed.is_empty() and added.is_empty())
 
 
-# Puts the rows in a range in order, each behind the one before it.
+# Puts the nodes in a range in order. When one node goes down the list, that is one move from the
+# front, and when one goes up, it is one from the back. So this takes the way with fewer moves.
 func _line_up(from: int, to: int) -> void:
-	var before: Node = _row_before(from)
+	var nodes: Array[Node] = []
 	for i: int in range(from, to):
-		if _is_placed(_shown[i]):
-			var row: Node = _shown[i].row
-			if before != null and row.get_index() < before.get_index():
-				_parent.move_child(row, before.get_index())
-			before = row
+		if _is_placed(_entries[i]):
+			nodes.push_back(_entries[i].node)
+	var places: Array[int] = []
+	places.assign(nodes.map(func(node: Node) -> int: return node.get_index()))
+	var from_front: int = 0
+	var from_back: int = 0
+	var highest: int = -1
+	var lowest: int = _parent.get_child_count()
+	for i: int in places.size():
+		from_front += int(places[i] < highest)
+		highest = maxi(highest, places[i])
+		from_back += int(places[-1 - i] > lowest)
+		lowest = mini(lowest, places[-1 - i])
+	if from_front <= from_back:
+		var last: Node = _node_before(from)
+		for node: Node in nodes:
+			if last != null and node.get_index() < last.get_index():
+				_parent.move_child(node, last.get_index())
+			last = node
+	else:
+		var next: Node = _node_from(to)
+		nodes.reverse()
+		for node: Node in nodes:
+			if next != null and node.get_index() > next.get_index():
+				_parent.move_child(node, next.get_index())
+			next = node
 
 
-# Gives an item its scope, and its place among the sorted ones.
-func _open(entry: Entry) -> void:
-	if not _scope.active:
-		return  # Stopped by the code of another row.
-	_scope.run(func() -> void: entry.scope = X.scope())
-	if not _is_sorted:
-		return
-	entry.scope.run(func() -> void:
-		X.sync(func() -> void:
-			if not _sort_key.is_valid():
-				_scope.stop()  # The object behind it was freed.
-				return
-			var key: Variant = _sortable(_call(_sort_key, entry.item))
-			X.untracked(_arrange.bind(entry, key))))
-
-
-# Moves one row to where its new sort key belongs.
-func _arrange(entry: Entry, sort_key: Variant) -> void:
-	if entry.place < 0:
-		return
-	var key: Array = [sort_key, entry.place]
-	if entry.sorted:
-		if entry.key == key:
-			return
-		_forget(entry)
-	entry.key = key
-	entry.sorted = true
-	var at: int = _keys.bsearch(key)
-	_keys.insert(at, key)
-	_shown.insert(at, entry)
-	if _is_placed(entry):
-		_place(entry)
-
-
-func _forget(entry: Entry) -> void:
-	var at: int = _find(entry)
-	if at >= 0:
-		_keys.remove_at(at)
-		_shown.remove_at(at)
-
-
-# Where it is in the order of the rows, or below 0 once its item has left the list.
-func _find(entry: Entry) -> int:
-	if not _is_sorted:
-		return entry.place
-	var at: int = _keys.bsearch(entry.key)
-	if at < _shown.size() and _shown[at] == entry:
-		return at
-	return _shown.find(entry)  # Some keys have no order, such as a vector with NAN.
-
-
-# The game may have freed the row, or taken it out of the container.
+# The game may have freed the node, or taken it out of the parent.
 func _is_placed(entry: Entry) -> bool:
-	return is_instance_valid(entry.row) and entry.row.get_parent() == _parent
+	return is_instance_valid(entry.node) and entry.node.get_parent() == _parent
 
 
-func _row_before(index: int) -> Node:
-	for i: int in range(index - 1, -1, -1):
-		if _is_placed(_shown[i]):
-			return _shown[i].row
+func _node_before(place: int) -> Node:
+	for i: int in range(place - 1, -1, -1):
+		if _is_placed(_entries[i]):
+			return _entries[i].node
 	return null
 
 
-# Puts a row behind the one before it, else in front of the one after it.
-func _place(entry: Entry) -> void:
-	var index: int = _find(entry)
-	if index < 0:
-		return
-	var other: Node = _row_before(index)
+func _node_from(place: int) -> Node:
+	for i: int in range(place, _entries.size()):
+		if _is_placed(_entries[i]):
+			return _entries[i].node
+	return null
+
+
+# Puts a node behind the one before it, else in front of the one after it.
+func _put_in_place(entry: Entry) -> void:
+	var other: Node = _node_before(entry.place)
 	var offset: int = 1
 	if other == null:
 		offset = 0
-		for i: int in range(index + 1, _shown.size()):
-			if _is_placed(_shown[i]):
-				other = _shown[i].row
-				break
+		other = _node_from(entry.place + 1)
 	if other == null:
 		return
 	var to: int = other.get_index() + offset
-	var from: int = entry.row.get_index()
+	var from: int = entry.node.get_index()
 	if from < to:
-		to -= 1  # Taking the row out moves the others up.
+		to -= 1  # Taking the node out moves the others up.
 	if from != to:
-		_parent.move_child(entry.row, to)
+		_parent.move_child(entry.node, to)
 
 
 func _enter(entry: Entry) -> void:
-	if not _scope.active:
+	if not _is_wanted(entry):
+		return  # Taken out, or stopped, by the code of another node.
+	_scope.run(func() -> void: entry.scope = X.scope())
+	var made: Array = [null]
+	entry.scope.run(func() -> void: made[0] = _make.call(entry.item))
+	if not is_instance_valid(made[0]) or not made[0] is Node:
+		if _is_wanted(entry):
+			push_error("X.each: %s returned %s. It has to return the new node. " % [_make, made[0]]
+					+ "If there is an error above this one, start with that.")
 		return
-	entry.built = true
-	entry.scope.run(func() -> void:
-		X.sync(func() -> Callable:
-			if not _build.is_valid():
-				_scope.stop()  # The object behind it was freed.
-				return Callable()
-			var others: int = _parent.get_child_count() - _added
-			var row: Variant = _build.call(entry.item)
-			if row is Node:
-				# Untracked: what the row does in _ready is its own business.
-				X.untracked(_add.bind(entry, row))
-			elif row != null:
-				push_error("The function given to X.sync_each has to return a node, or null for no row.")
-			elif _scope.active and _parent.get_child_count() - _added > others:
-				push_error("The function given to X.sync_each has to return the row, not add it.")
-			return entry.leave))
-
-
-func _add(entry: Entry, row: Node) -> void:
-	if entry.place < 0 or not _scope.active:  # Building it took its item out, or stopped the list.
-		if row.get_parent() == null:
-			row.queue_free()
+	var node: Node = made[0]
+	var is_there: bool = node.get_parent() == _parent
+	if _is_wanted(entry) and (node.is_queued_for_deletion()
+			or is_there and _entries.any(func(other: Entry) -> bool: return other.node == node)):
+		push_error("X.each: %s returned a node that it has returned before. " % _make
+				+ "It has to return a new one each time, because X.each frees the node of an item "
+				+ "that leaves the list.")
 		return
-	_added += 1
-	_parent.add_child(row)
-	if row.get_parent() != null and row.get_parent() != _parent:
-		return  # Godot has reported it. The row belongs to another node, so it is not ours to free.
-	entry.row = row  # Not before: _ready may change other rows, which are placed next to this one.
+	if _is_wanted(entry) and not is_there:
+		_parent.add_child(node)
+	if node.get_parent() != null and node.get_parent() != _parent:
+		return  # Godot has reported it. It belongs to another node, so it is not ours to free.
+	if not _is_wanted(entry):
+		node.queue_free()
+		return
+	entry.node = node  # Not before: _ready may move other nodes, which are placed next to this one.
 	if _is_placed(entry):
-		_place(entry)
+		_put_in_place(entry)
 
 
-# An error in the call aborts only this function, so the row still gets a place.
-static func _call(fn: Callable, item: Variant) -> Variant:
-	return fn.call(item)
+func _is_wanted(entry: Entry) -> bool:
+	return entry.place >= 0 and _scope.active
 
 
-# Inside an array, Godot compares any two values without an error, but by type first.
-# So numbers all become floats. NAN breaks any order, and a StringName has a random one.
-static func _sortable(key: Variant) -> Variant:
-	match typeof(key):
-		TYPE_INT:
-			return float(key)
-		TYPE_FLOAT:
-			return null if is_nan(key) else key
-		TYPE_STRING_NAME:
-			return String(key)
-		TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL, TYPE_DICTIONARY:
-			push_error("X.sync_each cannot sort by %s." % [key])
-			return null
-	return Array(key).map(_sortable) if typeof(key) >= TYPE_ARRAY else key
+func _leave() -> void:
+	_taken.erase(_parent_id)
+	for entry: Entry in _entries:
+		entry.leave()
+
+
+# --- a list that was changed in place --------------------------------------
+
+
+# An array does not say that it was changed in place. So in a debug build, this keeps a copy
+# to compare it with. The list may be sorted or filtered, and then it is a new array each time.
+# So this also goes through the states that it was worked out from.
+func _remember(items: Array) -> void:
+	_is_suspect = false
+	_sources = [items]
+	var left: Array[ReactiveNode] = [ReactiveCore.get_active()]
+	for i: int in MAX_SOURCES:
+		if left.is_empty():
+			break
+		# In the order in which they were read. The list comes before what is in its items.
+		var node: ReactiveNode = left.pop_front()
+		if node is ReactiveState:
+			var value: Variant = (node as ReactiveState).pending_value
+			if typeof(value) >= TYPE_DICTIONARY and not is_same(value, items):
+				_sources.push_back(value)
+			continue
+		var link: Variant = node.deps
+		while link != null and left.size() < MAX_SOURCES:
+			left.push_back(ReactiveCore.node_of(ReactiveCore.link_node(link)))
+			link = ReactiveCore.link_next(link)
+	_contents = _sources.map(func(source: Variant) -> Variant: return source.duplicate())
+
+
+# In every frame, the size of each, and one item of an array after the other. A frame begins
+# between _physics_process() and _process(), and the change may be announced in the second. So
+# this says something only if it is still so in the next frame.
+func _look() -> void:
+	if _scope.active:
+		var was_suspect: bool = _is_suspect
+		_is_suspect = not range(_sources.size()).all(_is_untouched)
+		if not _is_suspect:
+			_looks += 1
+		if not _is_suspect or not was_suspect:
+			return
+		push_warning("The list that %s shows was changed in place, so nothing on screen followed. "
+				% (str(_parent.get_path()) if _parent.is_inside_tree() else str(_parent.name))
+				+ "Change a copy and assign that: cities.value += [city], not cities.value.append(city). "
+				+ "To sort it in a derived value, sort cities.value.duplicate().")
+	(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_look)
+
+
+func _is_untouched(i: int) -> bool:
+	var size: int = _contents[i].size()
+	if _sources[i].size() != size or size == 0 or _sources[i] is Dictionary:
+		return _sources[i].size() == size
+	return is_same(_sources[i][_looks % size], _contents[i][_looks % size])
 
 
 class Entry:
 	var item: Variant
 	var place: int = -1  # In the list. Below 0 once the item has left it.
-	var key: Array = [null, -1]  # What to sort by, and then the place, for equal ones.
 	var scope: ReactiveScope
-	var row: Node
-	var sorted: bool = false
-	var built: bool = false
+	var node: Node
 
 	func leave() -> void:
-		if is_instance_valid(row):
-			row.queue_free()
-		row = null
+		if scope != null:
+			scope.stop()
+		if is_instance_valid(node):
+			X.runtime.release(node)  # Else it would react to the change that takes it out.
+		if is_instance_valid(node):
+			node.queue_free()
+		node = null
 
 
 ## Entries that still have to be matched. Equal items are taken first to first.

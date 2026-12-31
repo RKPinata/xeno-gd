@@ -14,7 +14,7 @@ func test_75_untracked_read_in_effect_does_not_create_dependency() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
@@ -74,7 +74,7 @@ func test_118_untracked_transitively_doesnt_track_through_nested_deps() -> void:
 	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -97,7 +97,7 @@ func test_156_untracked_write_inside_effect_doesnt_throw() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {threw = true}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		X.untracked(func() -> void:
 			b.value = a.value * 10
@@ -119,7 +119,7 @@ func test_218_untracked_read_survives_across_batched_writes() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		X.untracked(func() -> int: return b.value)
 		n.runs += 1)
@@ -142,7 +142,7 @@ func test_219_batch_inside_untracked_still_coalesces_writes() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)

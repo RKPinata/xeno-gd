@@ -19,7 +19,7 @@ func _initialize() -> void:
 				var b := Button.new(); box.add_child(b); var t := T.new(); t.level = NX.state(3) if native else X.state(3)
 				var c: Callable = fn.bind(gold, b, t)
 				if native: NX.sync(c)
-				else: X.sync(c, b)
+				else: X.effect(c, b)
 			await process_frame
 			var a: Array = []
 			for r: int in 41:

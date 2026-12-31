@@ -15,9 +15,9 @@ func chain(warm: bool) -> Array:
 func write_and_read() -> void:
 	var made := chain(true)
 	var seen := []
-	var scope := X.scope(func(): X.sync(func(): seen.append(made[1][-1].value)))
+	var scope := X.scope(func(): X.effect(func(): seen.append(made[1][-1].value)))
 	made[0].value = 2
-	check("listener at the end", seen, [1, 2])
+	check("effect at the end", seen, [1, 2])
 	scope.stop()
 	made[0].value = 3
 	# Detached, so this is a first read again, which GDScript may refuse.
@@ -38,7 +38,7 @@ func read_cold() -> void:
 
 func watched() -> void:
 	var last: ReactiveDerived = chain(true)[1][-1]
-	var scope := X.scope(func(): X.sync(func(): last.value))
+	var scope := X.scope(func(): X.effect(func(): last.value))
 	last = null
 	scope.stop()
 
@@ -48,26 +48,26 @@ func scopes() -> void:
 	var at := root
 	for i in count:
 		at = at.run(func():
-			if i % (count / 5) == 0: X.sync(func(): return func(): log.append(i / (count / 5)))
+			if i % (count / 5) == 0: X.effect(func(): return func(): log.append(i / (count / 5)))
 			return X.scope())
 	root.stop()
 	log.sort()
 	check("all cleaned up", log, [0, 1, 2, 3, 4])
 	check("last scope", at.active, false)
 
-func listeners() -> void:
-	# Every listener makes the next one: only this deep because GDScript recurses.
+func effects() -> void:
+	# Every effect makes the next one: only this deep because GDScript recurses.
 	var s := X.state(0)
 	var made := [0]
 	var grow := [null]
-	grow[0] = func(): X.sync(func(): s.value; made[0] += 1; if made[0] % 200: grow[0].call())
+	grow[0] = func(): X.effect(func(): s.value; made[0] += 1; if made[0] % 200: grow[0].call())
 	var scope := X.scope(func(): grow[0].call())
 	s.value = 1
 	scope.stop()
 	grow.clear()
 
-func held_by_listeners() -> void:
-	# Each listener's callback holds the derived value that owns the next listener.
+func held_by_effects() -> void:
+	# Each effect's callback holds the derived value that owns the next effect.
 	var before := usage()
 	held()
 	check("nothing left", usage(), before)
@@ -78,7 +78,7 @@ func held() -> void:
 		var box := [last]
 		last = X.derived(func():
 			var next: ReactiveDerived = box.pop_back()
-			X.sync(func(): next.value)
+			X.effect(func(): next.value)
 			return i)
 		last.value
 		box = []
@@ -96,7 +96,7 @@ class Node_ extends RefCounted:
 	func _init(next: Node_) -> void: state = X.state(next)
 
 func _init() -> void:
-	var parts := ["write_and_read", "drop_warm", "drop_cold", "read_cold", "watched", "scopes", "listeners", "held_by_listeners", "nested_values", "chained_destructors"]
+	var parts := ["write_and_read", "drop_warm", "drop_cold", "read_cold", "watched", "scopes", "effects", "held_by_effects", "nested_values", "chained_destructors"]
 	var asked := OS.get_environment("DEEP").split(" ")
 	count = int(asked[1]) if asked.size() > 1 else 20000
 	if asked[0]: parts = [asked[0]]

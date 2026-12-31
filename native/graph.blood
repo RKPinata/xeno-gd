@@ -33,14 +33,14 @@ pub const RECURSED_CHECK: u32 = 4
 pub const RECURSED: u32 = 8
 pub const DIRTY: u32 = 16
 pub const PENDING: u32 = 32
-/// Has listeners or scopes among its dependencies.
+/// Has effects or scopes among its dependencies.
 pub const HAS_CHILD: u32 = 64
-/// The flags of a listener that is running.
+/// The flags of an effect that is running.
 pub const RUNNING: u32 = 6  // WATCHING | RECURSED_CHECK
 
 @derive(Copy, Eq)
 pub enum Kind {
-    Free, State, Derived, Listener, Scope, Reader,
+    Free, State, Derived, Effect, Scope, Reader,
     /// Made by a script, for a `ReactiveSystem`.
     Made,
 }
@@ -52,23 +52,18 @@ pub struct Node {
     gen: u32,
     /// Running, queued or tracking reads right now. Keeps the node alive.
     pins: u32,
-    /// Listeners: how many runs of `fun` are in progress. Keeps `fun` alive.
+    /// Effects: how many runs of `fun` are in progress. Keeps `fun` alive.
     /// Derived: how many reads through its object are in progress. Keeps it attached.
     runs: u32,
-    /// Listeners and scopes: not stopped yet.
+    /// Effects and scopes: not stopped yet.
     active: bool,
-    /// Listeners and scopes: its links and pins keep `obj` alive, too. See `hold` in engine.blood.
+    /// Effects and scopes: its links and pins keep `obj` alive, too. See `hold` in engine.blood.
     held: bool,
     dead: bool,
-    /// `X.on_change`: has a value to compare the next one with.
-    seen: bool,
-    /// How many of the arguments on offer `fun` takes. Derived: its previous result.
-    /// `X.on_change`: the new and the old value.
+    /// Derived: `fun` takes this many arguments. The only one on offer is its previous result.
     wants: u8,
     /// State: the type of everything it holds, or 0 if it can hold anything.
     holds: u8,
-    /// `X.on_change`: the node it follows, and calls `fun` about instead of just running it.
-    source: u32,
     deps: u64,
     deps_tail: u64,
     subs: u64,
@@ -76,14 +71,12 @@ pub struct Node {
     /// The Godot object that stands for this node, if there is one. It is not kept alive, unless `held`.
     obj: u64,
     /// State: the latest value. Derived: the cached one. Made: the instance id of its system.
-    /// `X.on_change`: what it saw last.
     value: Var,
     /// State: the value before the first write that nobody has looked at yet. Only while DIRTY.
     /// Derived: the object behind its `node` property, which lives as long as the node.
     /// Made: its own object, which is kept alive while the node has links.
-    /// `X.on_change`: the object of `source`, which keeps that alive.
     other: Var,
-    /// Derived: the getter. Listener: the callback.
+    /// Derived: the getter. Effect: the callback.
     fun: Fun,
     cleanup: Fun,
 }
@@ -129,7 +122,7 @@ pub struct Bins {
     deeper: Vec<u64>,
     /// The same for `free_getters`.
     freeing: u64,
-    /// Pending nodes that writes of the running listeners went through. See `let_through`.
+    /// Pending nodes that writes of the running effects went through. See `let_through`.
     passed: Vec<u64>,
     /// The states whose text is being made. Their values can contain themselves.
     printing: Vec<u64>,
@@ -190,7 +183,7 @@ pub struct Kept {
 priv fn blank_node() -> Node {
     Node {
         kind: .Free, flags: 0, gen: 0, pins: 0, runs: 0, active: false, held: false, dead: false,
-        seen: false, wants: 0, holds: 0, source: 0,
+        wants: 0, holds: 0,
         deps: 0, deps_tail: 0, subs: 0, subs_tail: 0, obj: 0, value: NIL, other: NIL, fun: NO_FUN, cleanup: NO_FUN,
     }
 }
@@ -346,7 +339,7 @@ pub fn Graph.recycle(mut g: Graph) {
     }
 }
 
-/// For tests. How many there are of: 0 nodes, 1 links, 2 queued listeners, and 3 everything else
+/// For tests. How many there are of: 0 nodes, 1 links, 2 queued effects, and 3 everything else
 /// that has to be gone when nothing runs.
 pub fn Graph.usage(g: Graph, what: u64) -> u64 {
     match what {
@@ -433,7 +426,7 @@ pub fn Graph.cut(mut g: Graph, l: u64, sub: u64) -> bool {
 
 // ---- the push phase
 
-/// Marks everything downstream of `from` as pending and queues the listeners it reaches. Nothing
+/// Marks everything downstream of `from` as pending and queues the effects it reaches. Nothing
 /// is evaluated.
 pub fn Graph.propagate(mut g: Graph, from: u64, inner_write: bool) needs { std.Unsafe, Gd } { g.push(from, inner_write, false) }
 
@@ -483,8 +476,8 @@ pub fn Graph.push(mut g: Graph, from: u64, inner_write: bool, made: bool) needs 
     }
 }
 
-/// To call when a listener has run. Without the flag, the next write would stop at these nodes, and
-/// never get through to that listener. During the run nothing needs it: all that is behind them is
+/// To call when an effect has run. Without the flag, the next write would stop at these nodes, and
+/// never get through to that effect. During the run nothing needs it: all that is behind them is
 /// queued already, or running.
 @inline(never)
 pub fn Graph.let_through(mut g: Graph) {
@@ -521,7 +514,7 @@ pub fn Graph.is_confirmed(g: Graph, check: u64, sub: u64) -> bool {
     false
 }
 
-/// Queues a listener behind its not yet queued ancestors: outer before inner. Not one that is
+/// Queues an effect behind its not yet queued ancestors: outer before inner. Not one that is
 /// running, or it would run again in the middle of its run.
 pub fn Graph.notify(mut g: Graph, node: u64) {
     let first = g.it.queue.len()

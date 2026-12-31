@@ -75,15 +75,15 @@ func test_numbers_are_converted_like_in_a_typed_variable() -> void:
 
 func test_the_same_number_from_json_is_no_change() -> void:
 	var health: ReactiveState = X.state(90)
-	var changes: Array = []
-	X.on_change(health, func(now: int) -> void: changes.push_back(now))
+	var seen: Array = []
+	X.effect(func() -> void: seen.push_back(health.read()))
 	var saved: Dictionary = JSON.parse_string('{"health": 90, "later": 50}')
 	assert_true(saved.health is float)
 	health.value = saved.health
-	assert_eq(changes, [])
+	assert_eq(seen, [90])
 	health.value = saved.later
-	assert_eq(changes, [50])
-	assert_true(changes[0] is int)
+	assert_eq(seen, [90, 50])
+	assert_true(seen[1] is int)
 
 
 func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
@@ -91,7 +91,7 @@ func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
 	for state: ReactiveState in states:
 		var before: Variant = state.value
 		var runs: Array = []
-		X.sync(func() -> void: runs.push_back(state.value))
+		X.effect(func() -> void: runs.push_back(state.value))
 		for wrong: Variant in [null, Vector2.ONE, [1], {}, self]:
 			attempt(func() -> void: state.value = wrong)
 			assert_same(state.value, before)
@@ -110,18 +110,15 @@ func test_a_state_without_a_type_of_its_own_keeps_what_it_gets() -> void:
 func test_a_class_of_your_own() -> void:
 	var target := EnemyState.new()
 	var seen: Array = []
-	var changes: Array = []
 	assert_true(X.is_state(target))
 	assert_null(target.value)
-	X.sync(func() -> void: seen.push_back(target.value.title if target.value else "nobody"))
-	X.on_change(target, func(now: Enemy, before: Enemy) -> void: changes.push_back([now, before]))
+	X.effect(func() -> void: seen.push_back(target.value.title if target.value else "nobody"))
 	var slime := Enemy.new("Slime")
 	target.value = slime
 	target.value = slime
 	var title := target.value.title  # Would not compile if this were a Variant.
 	assert_eq(title, "Slime")
 	assert_eq(seen, ["nobody", "Slime"])
-	assert_eq(changes, [[slime, null]])
 	slime.title = "Big slime"
 	X.mark_changed(target)
 	assert_eq(seen, ["nobody", "Slime", "Big slime"])
@@ -133,7 +130,7 @@ func test_a_class_of_your_own_in_derived_values_and_batches() -> void:
 	var title: ReactiveDerived = X.derived(func() -> String:
 		return target.value.title if target.value else other.value.title if other.value else "")
 	var seen: Array = []
-	X.sync(func() -> void: seen.push_back(title.value))
+	X.effect(func() -> void: seen.push_back(title.value))
 	X.batch(func() -> void:
 		other.value = Enemy.new("Bat")
 		target.value = Enemy.new("Slime"))
@@ -181,20 +178,17 @@ class EnemyList extends ReactiveState:
 		value = []
 
 
-func test_a_typed_list_of_your_own_in_sync_each() -> void:
+func test_a_typed_list_of_your_own_in_each() -> void:
 	var enemies := EnemyList.new()
-	var limit: ReactiveInt = X.state(2)
 	var parent: Node = add_child_autofree(Node.new())
-	X.sync_each(enemies, parent, func(enemy: Enemy) -> Node:
+	X.each(enemies, parent, func(enemy: Enemy) -> Node:
 		var row := Node.new()
 		row.name = enemy.title
-		return row, func(enemy: Enemy) -> int: return int(enemy.title.length() <= limit.value))
+		return row)
 	enemies.value = [Enemy.new("Bat"), Enemy.new("Ox")] as Array[Enemy]
 	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Bat", "Ox"])
-	limit.value = 3.0  # Now they are equal, and in the order of the list.
-	assert_same(limit.value, 3)
 	enemies.value += [Enemy.new("Slime")] as Array[Enemy]
-	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Slime", "Bat", "Ox"])
+	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Bat", "Ox", "Slime"])
 	enemies.value.clear()
 	X.mark_changed(enemies)
 	await wait_process_frames(1)  # Rows are freed at the end of the frame.

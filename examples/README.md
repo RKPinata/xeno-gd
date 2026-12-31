@@ -7,7 +7,7 @@ Click an enemy to hit it, and press <kbd>R</kbd> to reload.
 | File | What it does |
 | --- | --- |
 | [`state.gd`](state.gd) | The state and what is derived from it, without any scene |
-| [`hud.gd`](hud.gd) | One listener for each thing on screen |
+| [`hud.gd`](hud.gd) | One effect for each thing on screen |
 | [`enemy.gd`](enemy.gd) | An enemy with its own state |
 | [`game.gd`](game.gd) | Input and spawning |
 | [`graph_view.gd`](graph_view.gd) | The panel that draws the graph |

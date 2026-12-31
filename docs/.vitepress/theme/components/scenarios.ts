@@ -1,5 +1,5 @@
 // What <ReactiveGraph> can show. The kinds are state, derived values and
-// listeners, under the names that the algorithm gives them. Every scenario is a real graph: the `run`
+// effects, under the names that the algorithm gives them. Every scenario is a real graph: the `run`
 // functions execute in model.ts, and edges are read back from it. Positions are
 // fractions of the drawing's width and height.
 

@@ -67,7 +67,7 @@ GDScript examples must compile. If one takes a name for granted, declare it in a
 ````md
 <!-- given: var health := X.state(100) -->
 ```gdscript
-X.sync(func(): $Bar.value = health.value)
+X.effect(func(): $Bar.value = health.value)
 ```
 ````
 

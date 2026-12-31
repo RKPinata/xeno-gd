@@ -4,7 +4,7 @@
 ///   ReactiveState              read(), write(), pending_value. Scripts extend this for types of their own
 ///     ReactiveAny              value
 ///       ReactiveBool, ReactiveInt, ReactiveFloat, ReactiveString: the same `value`, with a type
-///   ReactiveListener           active, stop()
+///   ReactiveEffect             active, stop()
 ///   ReactiveScope              active, stop(), run(fn)
 ///   ReactiveDerivedNode        what `get_active()` returns inside a getter
 /// ReactiveDerived              value, node, id
@@ -126,7 +126,7 @@ pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
                 T_STRING => api(at).n_string,
                 _ => api(at).n_any,
             },
-            .Listener => api(at).n_listener,
+            .Effect => api(at).n_effect,
             .Scope => api(at).n_scope,
             _ => api(at).n_node,
         }
@@ -296,17 +296,17 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 @repr(u64)
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
-    State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
-    GetActive, ActiveId, SetActive, MarkChanged, OnChange, Usage,
-    LinkNode, LinkNext, LinkVersion,
+    State, Derived, Effect, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
+    GetActive, ActiveId, ActiveFn, SetActive, MarkChanged, Usage,
+    LinkNode, LinkNext, LinkVersion, NodeOf,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 35] = [
+priv const OPS: [Op; 36] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
-    .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
-    .GetActive, .ActiveId, .SetActive, .MarkChanged, .OnChange, .Usage,
-    .LinkNode, .LinkNext, .LinkVersion,
+    .State, .Derived, .Effect, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
+    .GetActive, .ActiveId, .ActiveFn, .SetActive, .MarkChanged, .Usage,
+    .LinkNode, .LinkNext, .LinkVersion, .NodeOf,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
 
@@ -327,9 +327,9 @@ const T_NODE_PATH: u32 = 22
 priv fn arguments_of(op: Op) -> i64 {
     match op {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
-        .Usage | .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
-        .Sync | .Unlink | .Propagate | .CheckDirty => 2,
-        .Link | .OnChange => 3,
+        .Usage | .LinkNode | .LinkNext | .LinkVersion | .NodeOf | .ShallowPropagate => 1,
+        .Effect | .Unlink | .Propagate | .CheckDirty => 2,
+        .Link => 3,
         _ => 0,
     }
 }
@@ -373,23 +373,13 @@ pub fn method(info: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, count
         let op = OPS[word(info + 8)]
         if !counted(count, arguments_of(op), error) { return }
         match op {
-            .Run | .Derived | .Sync | .Batch | .Untracked | .MarkChanged => {
+            .Run | .Derived | .Effect | .Batch | .Untracked | .MarkChanged => {
                 let (ok, fun) = fun_arg(at, args, 0, error)
                 if !ok { return }
                 let .Some(ticket) = open(at) else { return }
                 let g = Graph.wake(at, move ticket)
                 // What user code gave us goes straight to the caller.
                 put_var(result, with_callback(mut g, op, me, fun, args))
-                close(move g)
-            },
-            .OnChange => {
-                let (ok, fun) = fun_arg(at, args, 0, error)
-                if !ok { return }
-                // Asks Godot, so before we take the graph.
-                let source = id_arg(at, args, 2)
-                let .Some(ticket) = open(at) else { return }
-                let g = Graph.wake(at, move ticket)
-                put_var(result, on_change(mut g, fun, g.find(source), args))
                 close(move g)
             },
             .Link | .Unlink | .Propagate | .CheckDirty | .ShallowPropagate => put_var(result, system_method(at, op, me, args)),
@@ -446,8 +436,8 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
             Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.it.nodes[n].obj })
             return held
         },
-        .Sync => {
-            let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
+        .Effect => {
+            let n = g.add_node(.Effect, WATCHING | RECURSED_CHECK)
             g.it.nodes[n].fun = fun
             // Held from the start: the callback can ask for it and let go of it again.
             let held = g.object_of(n)
@@ -480,23 +470,6 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
     result
 }
 
-/// `source` is a state or a derived value: x.gd checks that.
-priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
-    let at = g.it.api
-    let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
-    let works = source != 0 && is_valid(at, fun)
-    let count = if works { argument_count(at, fun) } else { 0 }
-    g.it.nodes[n].fun = fun
-    // Below 0 for a vararg callable with bound arguments, such as `some_signal.emit.bind(1)`.
-    g.it.nodes[n].wants = if count >= 2 { 2 } else if count == 1 { 1 } else { 0 }
-    g.it.nodes[n].source = source.to_u32()
-    g.it.nodes[n].other = own(at, var_at(argument(args, 2)))
-    let held = g.object_of(n)
-    g.adopt(n, g.find(int_arg(args, 1)))
-    if works { g.execute(n) } else { g.stop_listener(n) }
-    held
-}
-
 priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
     let at = g.it.api
     // Methods of a node. The object of a derived value's node can outlive it.
@@ -513,7 +486,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         .Pending => own(at, g.it.nodes[n].value),
         .Active => truth(g.it.nodes[n].active),
         .Stop => {
-            if g.it.nodes[n].kind == .Listener { g.stop_listener(n) } else { g.stop_scope(n) }
+            if g.it.nodes[n].kind == .Effect { g.stop_effect(n) } else { g.stop_scope(n) }
             NIL
         },
         .Node => g.object_of(n),
@@ -548,8 +521,16 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         .LinkNode => int(g.id(g.it.links[g.link_arg(args)].dep)),
         .LinkNext => link_or_null(g.it.links[g.link_arg(args)].next_dep),
         .LinkVersion => int(g.it.links[g.link_arg(args)].version),
+        .NodeOf => g.object_of(g.find(int_arg(args, 0))),
         .GetActive => g.object_of(g.it.active),
         .ActiveId => int(g.id(g.it.active)),
+        .ActiveFn => {
+            let running = g.it.active
+            let fun = g.it.nodes[running].fun
+            // An effect that was stopped and then made active has none any more.
+            if g.it.nodes[running].kind != .Effect || fun.is_empty() { return NIL }
+            own(at, Var { kind: T_CALLABLE, pad: 0, a: fun.a, b: fun.b })
+        },
         .SetActive => {
             let next = g.find(int_arg(args, 0))
             // Would link our nodes to those of a system.
@@ -768,7 +749,7 @@ priv fn add_op(s: Setup, class: u64, label: std.ffi.CStr, op: Op, flags: u32) ->
     method_name
 }
 
-/// A property that can only be read. Its type is what `listener.active` and such have in scripts.
+/// A property that can only be read. Its type is what `effect.active` and such have in scripts.
 priv fn add_getter(s: Setup, class: u64, label: std.ffi.CStr, getter: std.ffi.CStr, kind: u32, op: Op) -> u64 needs { std.Unsafe, Gd } {
     let method_name = name(s.find, getter)
     add_method(s, class, method_name, op_info(s, op), s.method, 0, F_VARARG | F_NORMAL, NOTHING, 0, kind)
@@ -886,9 +867,9 @@ pub fn start(at: std.ffi.CSize, level: u32) {
             add_property(s, class, c"value", holds, get_value, set_value)
         }
 
-        add_class(s, a.n_listener, a.n_node, free, 0)
-        let _ = add_getter(s, a.n_listener, c"active", c"is_active", T_BOOL, .Active)
-        add_stop(s, a.n_listener)
+        add_class(s, a.n_effect, a.n_node, free, 0)
+        let _ = add_getter(s, a.n_effect, c"active", c"is_active", T_BOOL, .Active)
+        add_stop(s, a.n_effect)
 
         add_class(s, a.n_scope, a.n_node, free, 0)
         let _ = add_getter(s, a.n_scope, c"active", c"is_active", T_BOOL, .Active)
@@ -909,7 +890,7 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         add_class(s, core, a.n_ref_counted, free, 0)
         let _ = add_op(s, core, c"state", .State, F_STATIC)
         let _ = add_op(s, core, c"derived", .Derived, F_STATIC)
-        let _ = add_op(s, core, c"sync", .Sync, F_STATIC)
+        let _ = add_op(s, core, c"effect", .Effect, F_STATIC)
         let _ = add_op(s, core, c"scope", .Scope, F_STATIC)
         let _ = add_op(s, core, c"batch", .Batch, F_STATIC)
         let _ = add_op(s, core, c"untracked", .Untracked, F_STATIC)
@@ -920,11 +901,12 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         let _ = add_op(s, core, c"link_node", .LinkNode, F_STATIC)
         let _ = add_op(s, core, c"link_next", .LinkNext, F_STATIC)
         let _ = add_op(s, core, c"link_version", .LinkVersion, F_STATIC)
+        let _ = add_op(s, core, c"node_of", .NodeOf, F_STATIC)
         let _ = add_op(s, core, c"get_active", .GetActive, F_STATIC)
         let _ = add_op(s, core, c"get_active_id", .ActiveId, F_STATIC)
+        let _ = add_op(s, core, c"get_active_fn", .ActiveFn, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
-        let _ = add_op(s, core, c"on_change", .OnChange, F_STATIC)
         let _ = add_op(s, core, c"get_usage", .Usage, F_STATIC)
 
         let system = a.n_system
@@ -953,7 +935,7 @@ pub fn finish(at: std.ffi.CSize, level: u32) {
     provide { std.Unsafe } { provide { Gd } {
         let a = api(at)
         let drop_class = Gd.find(a.find, c"classdb_unregister_extension_class").to_u64()
-        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
+        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_effect, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
             Gd.two(drop_class, address(a.lib), address(class))
         }
     } }
@@ -1043,7 +1025,7 @@ pub fn init(find: std.ffi.CSize, lib: std.ffi.CSize, out: std.ffi.CSize) -> u8 {
             n_string: name(find, c"ReactiveString"),
             n_derived: name(find, c"ReactiveDerived"),
             n_derived_node: name(find, c"ReactiveDerivedNode"),
-            n_listener: name(find, c"ReactiveListener"),
+            n_effect: name(find, c"ReactiveEffect"),
             n_scope: name(find, c"ReactiveScope"),
             n_core: name(find, c"ReactiveCore"),
             n_system: name(find, c"ReactiveSystem"),

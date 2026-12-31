@@ -1,12 +1,12 @@
 extends ReactivityTest
-## X.sync().
+## X.effect().
 
 
 func test_should_support_custom_recurse_effect() -> void:
 	var src: ReactiveState = X.state(0)
 	var n: Dictionary = {triggers = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		X.get_active_sub().flags &= ~ReactiveNode.Flags.RECURSED_CHECK
 		n.triggers += 1
 		src.value = mini(src.value + 1, 5))
@@ -18,10 +18,10 @@ func test_cleanup_order_on_outer_rerun_inner_before_outer_before_new_run() -> vo
 	var log: Array[String] = []
 	var a: ReactiveState = X.state(0)
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		a.value
 		log.push_back("outer:run")
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			log.push_back("inner:run")
 			return func() -> void: log.push_back("inner:cleanup"))
 		return func() -> void: log.push_back("outer:cleanup"))
@@ -35,9 +35,9 @@ func test_cleanup_order_on_outer_rerun_inner_before_outer_before_new_run() -> vo
 func test_cleanup_order_on_dispose_inner_before_outer() -> void:
 	var log: Array[String] = []
 
-	var outer: ReactiveListener = X.sync(func() -> Callable:
+	var outer: ReactiveEffect = X.effect(func() -> Callable:
 		log.push_back("outer:run")
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			log.push_back("inner:run")
 			return func() -> void: log.push_back("inner:cleanup"))
 		return func() -> void: log.push_back("outer:cleanup"))
@@ -49,12 +49,12 @@ func test_cleanup_order_on_dispose_inner_before_outer() -> void:
 func test_sibling_cleanup_order_on_dispose_reverse_creation() -> void:
 	var log: Array[String] = []
 
-	var outer: ReactiveListener = X.sync(func() -> Callable:
-		X.sync(func() -> Callable:
+	var outer: ReactiveEffect = X.effect(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner1:cleanup"))
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner2:cleanup"))
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner3:cleanup"))
 		return func() -> void: log.push_back("outer:cleanup"))
 	outer.stop()
@@ -65,13 +65,13 @@ func test_sibling_cleanup_order_on_outer_rerun_reverse_creation() -> void:
 	var log: Array[String] = []
 	var a: ReactiveState = X.state(0)
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		a.value
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner1:cleanup"))
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner2:cleanup"))
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			return func() -> void: log.push_back("inner3:cleanup"))
 		return func() -> void: log.push_back("outer:cleanup"))
 	log.clear()
@@ -83,9 +83,9 @@ func test_sibling_cleanup_order_on_outer_rerun_reverse_creation() -> void:
 func test_three_level_nested_cleanup_on_dispose_deepest_first() -> void:
 	var log: Array[String] = []
 
-	var outer: ReactiveListener = X.sync(func() -> Callable:
-		X.sync(func() -> Callable:
-			X.sync(func() -> Callable:
+	var outer: ReactiveEffect = X.effect(func() -> Callable:
+		X.effect(func() -> Callable:
+			X.effect(func() -> Callable:
 				return func() -> void: log.push_back("grandchild:cleanup"))
 			return func() -> void: log.push_back("child:cleanup"))
 		return func() -> void: log.push_back("outer:cleanup"))
@@ -98,11 +98,11 @@ func test_computed_unwatched_child_effect_cleanups_run_in_reverse_creation() -> 
 	# effects it created during its getter must be cleaned up LIFO, not FIFO.
 	var log: Array[String] = []
 	var c: ReactiveDerived = X.derived(func() -> int:
-		X.sync(func() -> Callable: return func() -> void: log.push_back("e1"))
-		X.sync(func() -> Callable: return func() -> void: log.push_back("e2"))
-		X.sync(func() -> Callable: return func() -> void: log.push_back("e3"))
+		X.effect(func() -> Callable: return func() -> void: log.push_back("e1"))
+		X.effect(func() -> Callable: return func() -> void: log.push_back("e2"))
+		X.effect(func() -> Callable: return func() -> void: log.push_back("e3"))
 		return 0)
-	var watcher: ReactiveListener = X.sync(func() -> void: c.value)
+	var watcher: ReactiveEffect = X.effect(func() -> void: c.value)
 	log.clear()
 	watcher.stop()
 	assert_eq(log, ["e3", "e2", "e1"])
@@ -118,12 +118,12 @@ func test_effect_created_inside_computed_old_cleanup_runs_before_new_setup() -> 
 
 	var c: ReactiveDerived = X.derived(func() -> int:
 		log.push_back("computed:eval")
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			log.push_back("inner:run")
 			return func() -> void: log.push_back("inner:cleanup"))
 		return a.value)
 
-	X.sync(func() -> void: c.value)
+	X.effect(func() -> void: c.value)
 	log.clear()
 
 	a.value = 1
@@ -139,10 +139,10 @@ func test_cleanup_order_is_correct_on_outer_rerun_after_a_prior_inner_only_rerun
 	var b: ReactiveState = X.state(0)
 	var log: Array[String] = []
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		a.value
 		log.push_back("outer:run")
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			b.value
 			log.push_back("inner:run")
 			return func() -> void: log.push_back("inner:cleanup"))
@@ -160,10 +160,10 @@ func test_outer_effect_keeps_responding_to_its_own_dep_after_inner_reruns() -> v
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {outer = 0, inner = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.outer += 1
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			b.value
 			n.inner += 1))
 	assert_eq(n.outer, 1)

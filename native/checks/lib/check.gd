@@ -12,7 +12,7 @@ func healthy(what: String) -> void:
 	var a := X.state(0)
 	var seen := []
 	var active := X.get_active_sub()
-	var scope := X.scope(func(): X.sync(func(): seen.append(a.value)), null)
+	var scope := X.scope(func(): X.effect(func(): seen.append(a.value)), null)
 	a.value = 1
 	scope.stop()
 	check("healthy after " + what, [active, X.get_batch_depth(), X.runtime._run_depth, seen], [null, 0, 0, [0, 1]])

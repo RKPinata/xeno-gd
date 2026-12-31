@@ -92,10 +92,10 @@ extends ProgressBar
 @export var enemy: Enemy
 
 func _ready():
-	X.sync(func(): value = 100.0 * enemy.health.value / enemy.max_health.value)
+	X.effect(func(): value = 100.0 * enemy.health.value / enemy.max_health.value)
 ```
 
-Reading a value is the connection. `X.sync` runs now, and again when something it read changes. When the bar is freed, it stops.
+Reading a value is the connection. `X.effect` runs now, and again when something it read changes. When the bar is freed, it stops.
 
 ## The basics
 
@@ -103,17 +103,18 @@ Reading a value is the connection. `X.sync` runs now, and again when something i
 | --- | --- |
 | [`X.state(value)`](docs/guide/state.md) | A value to read and write through `.value` |
 | [`X.derived(getter)`](docs/guide/derived.md) | A value derived from others, read-only |
-| [`X.sync(fn)`](docs/guide/sync.md) | Keeps something in sync: runs now, and again when something it read changes |
-| [`X.sync_each(list, container, build)`](docs/guide/lists.md) | Keeps one node for each item of a list |
-| [`X.on_change(source, callback)`](docs/guide/on-change.md) | Does something when a value changes, with the new and the old value |
-| [`X.batch(fn)`](docs/guide/batching.md) | Holds listeners back until several writes are done |
-| [`X.scope()`](docs/guide/scopes.md) | Groups listeners, to stop them together |
+| [`X.from(who, read, fallback)`](docs/guide/from.md) | A value from another node, which may come and go |
+| [`X.effect(fn)`](docs/guide/effect.md) | Runs a function now, and again when something it read changes |
+| [`X.each(list, parent, make)`](docs/guide/lists.md) | Keeps one node for each item of a list |
+| [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |
+| [`X.scope()`](docs/guide/scopes.md) | Groups effects, to stop them together |
 
 The [API reference](docs/reference/api.md) has the rest. It is also in the editor: press <kbd>F1</kbd> and search for `X`.
 
-Two things to know before you start:
+Three things to know before you start:
 
-- **Listeners need an owner**, which stops them when it is freed. A listener finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.sync(fn, self)`. See [Lifetime and Owners](docs/guide/lifetime.md).
+- **Effects need an owner**, which stops them when it is freed. An effect finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.effect(fn, self)`. See [Lifetime and Owners](docs/guide/lifetime.md).
+- **Effects are for values, not events.** What happens once, such as a sound or a drop, is a Godot signal from the function that causes it. See [Values and Events](docs/guide/events.md).
 - **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.mark_changed(state)`. See [State](docs/guide/state.md).
 
 ## Speed
@@ -122,7 +123,7 @@ A HUD shows 100 values, and one of them changes. How long until its label is rig
 
 | | Time | You write |
 | --- | --- | --- |
-| **xeno** | **0.7 µs** | one `X.sync` for each label |
+| **xeno** | **0.7 µs** | one `X.effect` for each label |
 | A signal for each value | 0.7 µs | a setter, a signal and a connection for each label |
 | One signal that refreshes the HUD | 18 µs | one signal, and a function that writes all 100 labels |
 

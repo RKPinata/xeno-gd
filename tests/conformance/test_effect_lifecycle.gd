@@ -6,7 +6,7 @@ func test_35_effect_runs_callback_immediately_on_creation() -> void:
 	# S(a) <- E(eff)
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -16,7 +16,7 @@ func test_36_effect_re_runs_when_dependency_changes() -> void:
 	# S(a) <- E(eff)
 	var a: ReactiveState = X.state("a")
 	var values: Array[String] = []
-	X.sync(func() -> void: values.push_back(a.value))
+	X.effect(func() -> void: values.push_back(a.value))
 	assert_eq(values, ["a"])
 
 	a.value = "b"
@@ -30,7 +30,7 @@ func test_38_effect_cleanup_fn_called_before_each_re_run() -> void:
 	# S(a) <- E(eff -> cleanup)
 	var a: ReactiveState = X.state(0)
 	var log: Array[String] = []
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		var v: int = a.value
 		log.push_back("run:%d" % v)
 		return func() -> void: log.push_back("cleanup:%d" % v))
@@ -47,7 +47,7 @@ func test_39_effect_cleanup_fn_called_on_disposal() -> void:
 	# S(a) <- E(eff -> cleanup) -> dispose
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {cleanup_called = false}
-	var eff: ReactiveListener = X.sync(func() -> Callable:
+	var eff: ReactiveEffect = X.effect(func() -> Callable:
 		a.value
 		return func() -> void: n.cleanup_called = true)
 	assert_eq(n.cleanup_called, false)
@@ -62,7 +62,7 @@ func test_40_effect_cleanup_runs_outside_reactive_evaluation_context() -> void:
 	var b: ReactiveState = X.state(100)
 	var n: Dictionary = {effect_runs = 0}
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		a.value
 		n.effect_runs += 1
 		# Reading b in cleanup should NOT create a dependency.
@@ -81,7 +81,7 @@ func test_42_effect_not_executed_if_disposed_during_pending_batch() -> void:
 	# batch { S(a).write; E(eff).dispose }
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	var eff: ReactiveListener = X.sync(func() -> void:
+	var eff: ReactiveEffect = X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -97,7 +97,7 @@ func test_108_effect_self_dispose_during_execution_is_safe() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0, eff = null}
 
-	n.eff = X.sync(func() -> void:
+	n.eff = X.effect(func() -> void:
 		n.runs += 1
 		a.value
 		if n.runs == 2:
@@ -115,7 +115,7 @@ func test_110_double_dispose_is_safe() -> void:
 	# S(a) <- E(eff -> cleanup) -> dispose -> dispose
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {cleanup_count = 0}
-	var eff: ReactiveListener = X.sync(func() -> Callable:
+	var eff: ReactiveEffect = X.effect(func() -> Callable:
 		a.value
 		return func() -> void: n.cleanup_count += 1)
 
@@ -132,7 +132,7 @@ func test_111_cleanup_triggered_dispose_prevents_re_run() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0, eff = null}
 
-	n.eff = X.sync(func() -> Callable:
+	n.eff = X.effect(func() -> Callable:
 		n.runs += 1
 		a.value
 		return func() -> void: n.eff.stop())
@@ -151,7 +151,7 @@ func test_141_dispose_during_execution_then_continue_no_re_run() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0, eff = null}
 
-	n.eff = X.sync(func() -> void:
+	n.eff = X.effect(func() -> void:
 		n.runs += 1
 		var va: int = a.value
 		if va == 1:
@@ -175,7 +175,7 @@ func test_143_destroyed_effect_not_re_scheduled_on_later_updates() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	var eff: ReactiveListener = X.sync(func() -> void:
+	var eff: ReactiveEffect = X.effect(func() -> void:
 		a.value
 		b.value
 		n.runs += 1)
@@ -199,11 +199,11 @@ func test_178_dispose_cleanup_reads_dont_leak_to_parent_tracking_context() -> vo
 	var b: ReactiveState = X.state(100)
 	var n: Dictionary = {outer_runs = 0}
 
-	var inner: ReactiveListener = X.sync(func() -> Callable:
+	var inner: ReactiveEffect = X.effect(func() -> Callable:
 		a.value
 		return func() -> void: b.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.outer_runs += 1
 		if a.value == 1:
@@ -223,7 +223,7 @@ func test_214_parent_disposes_and_recreates_child_downstream_sees_correct_value(
 	var a: ReactiveState = X.state(1)
 	var n: Dictionary = {inner_computed = null}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var c: ReactiveDerived = X.derived(func() -> int: return a.value)
 		a.value
 		n.inner_computed = c)
@@ -248,10 +248,10 @@ func test_201_computed_triggered_disposal_effect_skipped_and_no_subscription_lea
 			n.e1.stop()
 		return s.value)
 
-	n.e1 = X.sync(func() -> void:
+	n.e1 = X.effect(func() -> void:
 		a.value
 		n.e1_runs += 1)
-	X.sync(func() -> void: a.value)  # keep `a` alive
+	X.effect(func() -> void: a.value)  # keep `a` alive
 
 	assert_eq(n.e1_runs, 1)
 	s.value = 1
@@ -274,8 +274,8 @@ func test_202_computed_triggered_disposal_sibling_effects_still_notified() -> vo
 			n.e1.stop()
 		return s.value)
 
-	n.e1 = X.sync(func() -> void: a.value)
-	X.sync(func() -> void: n.e2_value = a.value)
+	n.e1 = X.effect(func() -> void: a.value)
+	X.effect(func() -> void: n.e2_value = a.value)
 
 	assert_eq(n.e2_value, 0)
 	s.value = 1
@@ -302,7 +302,7 @@ func test_203_computed_disposal_with_unchanged_value_sibling_computed() -> void:
 		a2.value
 		return 0)
 
-	n.eff = X.sync(func() -> void: b.value)
+	n.eff = X.effect(func() -> void: b.value)
 
 	s.value = 1  # should not crash
 	# Upstream asserts nothing beyond getting here. GUT fails a test on any engine
@@ -318,13 +318,13 @@ func test_216_effects_fire_in_creation_order_on_shared_signal() -> void:
 	var a: ReactiveState = X.state(0)
 	var order: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		order.push_back(1))
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		order.push_back(2))
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		order.push_back(3))
 	order.clear()
@@ -343,7 +343,7 @@ func test_217_new_effect_after_dispose_works_normally() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {e1_runs = 0, e2_runs = 0}
 
-	var e1: ReactiveListener = X.sync(func() -> void:
+	var e1: ReactiveEffect = X.effect(func() -> void:
 		a.value
 		n.e1_runs += 1)
 	assert_eq(n.e1_runs, 1)
@@ -352,7 +352,7 @@ func test_217_new_effect_after_dispose_works_normally() -> void:
 	a.value = 1
 	assert_eq(n.e1_runs, 1)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.e2_runs += 1)
 	assert_eq(n.e2_runs, 1)
@@ -367,12 +367,12 @@ func test_222_effect_created_inside_cleanup_tracks_its_own_deps() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {inner_runs = 0}
-	var inners: Array[ReactiveListener] = []
+	var inners: Array[ReactiveEffect] = []
 
-	var outer: ReactiveListener = X.sync(func() -> Callable:
+	var outer: ReactiveEffect = X.effect(func() -> Callable:
 		a.value
 		return func() -> void:
-			inners.push_back(X.sync(func() -> void:
+			inners.push_back(X.effect(func() -> void:
 				b.value
 				n.inner_runs += 1, self)))
 	assert_eq(n.inner_runs, 0)
@@ -387,5 +387,5 @@ func test_222_effect_created_inside_cleanup_tracks_its_own_deps() -> void:
 
 	# Cleanups run untracked, so these effects need an owner of their own.
 	outer.stop()
-	for inner: ReactiveListener in inners:
+	for inner: ReactiveEffect in inners:
 		inner.stop()

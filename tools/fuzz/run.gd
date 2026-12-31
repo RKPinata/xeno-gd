@@ -96,7 +96,7 @@ func _trace(program: Dictionary) -> Dictionary:
 	_refs.clear()
 	_computeds.clear()
 	_clear()
-	# A listener can be queued by a read, and then waits for the next write. That is
+	# An effect can be queued by a read, and then waits for the next write. That is
 	# how it is upstream too. What is stopped has to stay quiet.
 	var entries: int = _log.size()
 	X.batch(func() -> void: pass)
@@ -172,11 +172,11 @@ func _create_computed(definition: Dictionary, index: int) -> ReactiveDerived:
 		return _wrap(sum[0] % int(definition.modulo)))
 
 
-func _create_effect(body: Array, cleanup: Variant) -> ReactiveListener:
+func _create_effect(body: Array, cleanup: Variant) -> ReactiveEffect:
 	var id: int = _effects
 	_effects += 1
 	var canary: Canary = Canary.new()
-	return X.sync(func() -> Variant:
+	return X.effect(func() -> Variant:
 		canary.sing()
 		var sum: Array[int] = [0]
 		_log.push_back("<e%d" % id)

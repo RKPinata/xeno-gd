@@ -32,7 +32,7 @@ func _init() -> void:
 		var d := X.derived(func(): return s.value)
 		var p := X.derived(func(_old): return s.value)
 		var runs := [0]
-		var scope := X.scope(func(): X.sync(func(): d.value; p.value; runs[0] += 1))
+		var scope := X.scope(func(): X.effect(func(): d.value; p.value; runs[0] += 1))
 		for got: Variant in [s.value, s.get_value() if s.has_method("get_value") else v, typed.value, s.pending_value, d.value, p.value, X.batch(func(): return s.value), X.untracked(func(): return s.value), scope.run(func(): return s.value)]:
 			# A freed object may also come back as null.
 			if not is_same(got, v) and is_instance_valid(v) == (typeof(v) == TYPE_OBJECT): bad.append(["comes back different", shown(v), shown(got)])
@@ -46,7 +46,7 @@ func _init() -> void:
 		var s := X.state()  # Holds anything, whatever `a` is.
 		s.value = a
 		var runs := [0]
-		var scope := X.scope(func(): X.sync(func(): s.value; runs[0] += 1))
+		var scope := X.scope(func(): X.effect(func(): s.value; runs[0] += 1))
 		s.value = b
 		if (runs[0] == 1) != is_same(a, b): bad.append(["changed", shown(a), shown(b), runs[0]])
 		if not is_same(s.value, b): bad.append(["written", shown(a), shown(b), shown(s.value)])

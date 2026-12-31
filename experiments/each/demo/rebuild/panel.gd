@@ -5,8 +5,10 @@ const Row := preload("row.gd")
 var game
 
 func _ready():
-	_rebuild(_sorted_towers())
-	X.on_change(_sorted_towers, _rebuild)
+	var sorted := X.derived(_sorted_towers)
+	X.effect(func():
+		var towers = sorted.value
+		X.untracked(_rebuild.bind(towers)))
 
 func _rebuild(towers):
 	for row in get_children():

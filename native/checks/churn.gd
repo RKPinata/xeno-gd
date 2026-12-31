@@ -47,11 +47,11 @@ func previous() -> void:
 			s.value += 1
 			var _v: Variant = d.value
 
-func listeners() -> void:
+func effects() -> void:
 	var s := X.state(0)
 	var root := X.scope()
 	for i in N:
-		var l: ReactiveListener = root.run(func(): return X.sync(func():
+		var l: ReactiveEffect = root.run(func(): return X.effect(func():
 			s.value
 			var h: Variant = heavy(i)
 			return func(): h = null))
@@ -62,7 +62,7 @@ func listeners() -> void:
 func scopes() -> void:
 	for i in N:
 		var s := any(heavy(i))
-		var scope := X.scope(func(): X.scope(func(): X.sync(func(): s.value)))
+		var scope := X.scope(func(): X.scope(func(): X.effect(func(): s.value)))
 		s.value = heavy(i + 1)
 		scope.stop()
 
@@ -70,12 +70,12 @@ func nested() -> void:
 	# Everything again, while a callback runs, so that nothing can be reused before it is done.
 	var s := X.state(0)
 	var scope := X.scope()
-	scope.run(func(): X.sync(func():
+	scope.run(func(): X.effect(func():
 		s.value
 		for i in 50:
 			var t := any(heavy(i))
 			var d := X.derived(func(): return t.value)
-			X.sync(func(): d.value)
+			X.effect(func(): d.value)
 			t.value = heavy(i + 1)))
 	for i in N / 50: s.value += 1
 	scope.stop()
@@ -84,9 +84,9 @@ func handles() -> void:
 	var s := X.state(0)
 	var scope := X.scope()
 	scope.run(func():
-		X.sync(func(): s.value; X.get_active_sub(); X.get_active_sub())
+		X.effect(func(): s.value; X.get_active_sub(); X.get_active_sub())
 		var d := X.derived(func(): s.value; return X.get_active_sub())
-		X.sync(func(): d.value))
+		X.effect(func(): d.value))
 	for i in N: s.value += 1
 	scope.stop()
 
@@ -99,7 +99,7 @@ func usage() -> Array:
 
 func _init() -> void:
 	var failed := false
-	for part: Callable in [states, deriveds, previous, listeners, scopes, nested, handles]:
+	for part: Callable in [states, deriveds, previous, effects, scopes, nested, handles]:
 		var sizes: Array[int] = []
 		var objects: Array[int] = []
 		for round in 5:

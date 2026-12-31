@@ -13,7 +13,7 @@ func test_61_indirect_cycle_through_effects() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {iterations = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		n.iterations += 1
 		if n.iterations <= 100:
@@ -30,7 +30,7 @@ func test_63_cycle_from_modifying_a_branch_dynamic_cycle_creation() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {iterations = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		if n.iterations > 101:
 			assert(raise("bail"))
@@ -72,12 +72,12 @@ func test_64_max_iteration_limit_reached() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {iterations = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		var v: int = a.value
 		if v < 100:
 			b.value = v)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = b.value
 		if v < 100:
 			a.value = v + 1)
@@ -93,16 +93,16 @@ func test_221_three_effect_cycle_stays_bounded() -> void:
 	var c: ReactiveState = X.state(0)
 	var n: Dictionary = {iterations = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		var v: int = a.value
 		if v < 100:
 			b.value = v)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = b.value
 		if v < 100:
 			c.value = v)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = c.value
 		if v < 100:
 			a.value = v + 1)
@@ -117,12 +117,12 @@ func test_223_cycle_through_computed_stays_bounded() -> void:
 	var c: ReactiveDerived = X.derived(func() -> int: return b.value)
 	var n: Dictionary = {iterations = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		var v: int = a.value
 		if v < 100:
 			b.value = v)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = c.value
 		if v < 100:
 			a.value = v + 1)

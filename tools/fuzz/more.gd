@@ -1,6 +1,6 @@
 extends "run.gd"
 ## run.gd with actions for what alien-signals does not have (see more.py): dropping handles, scopes
-## that run again, owner nodes, on_change, callbacks that fail or are freed.
+## that run again, owner nodes, callbacks that fail or are freed.
 
 const NO_LIMIT: int = 1 << 40
 const FIRST_MADE: int = 100
@@ -109,8 +109,8 @@ func _getter(definition: Dictionary, label: String, limit: int) -> Callable:
 	return body
 
 
-func _create_effect(body: Array, cleanup: Variant) -> ReactiveListener:
-	return _keep(X.sync(_callback(body, cleanup)))
+func _create_effect(body: Array, cleanup: Variant) -> ReactiveEffect:
+	return _keep(X.effect(_callback(body, cleanup)))
 
 
 func _read_held(held: ReactiveDerived, sum: Array[int]) -> void:
@@ -244,13 +244,11 @@ func _act(action: Array, sum: Array[int]) -> void:
 			var index: int = _pick(action[1], ids.size())
 			if index >= 0:
 				X.mark_changed(_made[ids[index]])
-		"on_change":
-			_handles.push_back(_keep(_watch(action)))
 		"target":
 			var target: Target = Target.new()
 			target.play = _callback(action[1], action[2])
 			_targets.push_back(target)
-			_handles.push_back(_keep(X.sync(target.react)))
+			_handles.push_back(_keep(X.effect(target.react)))
 		"free_target":
 			var index: int = _pick(action[1], _targets.size())
 			if index >= 0 and _targets[index].running == 0:  # Else Godot itself crashes.
@@ -258,7 +256,7 @@ func _act(action: Array, sum: Array[int]) -> void:
 		"owned":
 			if _owners.size() < 3:
 				_owners.push_back(Node.new())
-			_handles.push_back(_keep(X.sync(_callback(action[2], action[3]), _owners[_pick(action[1], _owners.size())])))
+			_handles.push_back(_keep(X.effect(_callback(action[2], action[3]), _owners[_pick(action[1], _owners.size())])))
 		"free_owner":
 			var index: int = _pick(action[1], _owners.size())
 			if index >= 0:
@@ -268,40 +266,10 @@ func _act(action: Array, sum: Array[int]) -> void:
 				owner.free()
 		"fail":
 			_failing = true
-		"bad_sync":
+		"bad_effect":
 			var callback: Callable = [Callable(), func(_a: Variant) -> void: pass, Callable(self, "no_such_method")][int(action[1])]
-			_handles.push_back(_keep(X.sync(callback)))
+			_handles.push_back(_keep(X.effect(callback)))
 		_:
 			super._act(action, sum)
 			return
 	_fuel -= 1
-
-
-func _watch(action: Array) -> ReactiveListener:
-	var source: Variant
-	match action[1]:
-		"ref":
-			source = _refs[action[2]]
-		"computed":
-			source = _computeds[action[2]] if action[2] < _limit else _refs[0]
-		"getter":
-			source = _getter(action[2], "g", _limit)
-	var id: int = _effects
-	_effects += 1
-	var body: Callable = _callback(action[4], action[5])
-	var log_change: Callable = func(now: Variant, before: Variant) -> void:
-		_log.push_back("change%d %s %s" % [id, _show(now), _show(before)])
-	match int(action[3]):
-		0:
-			return X.on_change(source, body)
-		1:
-			return X.on_change(source, func(now: Variant) -> Variant:
-				log_change.call(now, null)
-				return body.call())
-	return X.on_change(source, func(now: Variant, before: Variant) -> Variant:
-		log_change.call(now, before)
-		return body.call())
-
-
-func _show(value: Variant) -> String:
-	return "null" if value == null else str(_unwrap(value))

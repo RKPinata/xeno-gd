@@ -31,7 +31,7 @@ const LINES: Line[] = [
   { code: 'enemy.health_changed.connect(_update)', level: [1] },
   { code: 'enemy.max_health_changed.connect(_update)', level: [1] },
   { code: '_update()', level: [1] },
-  { code: 'func _update():', xeno: '[X.sync(func():]', level: [0, 1], air: [12, 0] },
+  { code: 'func _update():', xeno: '[X.effect(func():]', level: [0, 1], air: [12, 0] },
   { code: 'value = 100.0 * enemy.health / enemy.max_health', xeno: 'value = 100.0 * enemy.health[.value] / enemy.max_health[.value)]', level: [1, 2] },
 ]
 const HIGH = 24

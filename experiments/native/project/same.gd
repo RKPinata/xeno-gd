@@ -13,9 +13,9 @@ func program(sd: int, native: bool, steps: int, undo: bool) -> Array:
 				var v: Variant = data[p].value if p % 2 else [data[p].value, data[i].value]
 				log.push_back([i, v])
 				if writes: out[i].value = v
-			ls.push_back(NX.sync(f) if native else X.sync(f))
+			ls.push_back(NX.sync(f) if native else X.effect(f))
 			var g: Callable = func() -> void: log.push_back([10 + i, out[i].value])
-			ls.push_back(NX.sync(g) if native else X.sync(g)))
+			ls.push_back(NX.sync(g) if native else X.effect(g)))
 	var write: Callable = func() -> void:
 		match rng.randi() % 4:
 			0: pick[rng.randi() % 6].value = rng.randi() % 6

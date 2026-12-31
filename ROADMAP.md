@@ -49,7 +49,7 @@ This needs a design before any code. A class with a typed `value` would not fix 
 To decide first:
 
 - Do the classes get methods that change the array and update, such as `items.append(x)`? Which ones?
-- What does `X.on_change` pass as the old value, when the array is the same one as before?
+- How does an effect that [compares with the last value](docs/guide/events.md#compare-with-the-last-value) tell what changed, when the array is the same one as before?
 - Can they hold an `Array[Enemy]`, and does the editor know the type of an item?
 - Does `X.state([])` return one? If so, that is another breaking change.
 

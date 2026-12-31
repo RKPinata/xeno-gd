@@ -22,7 +22,7 @@ const pointed = ref<string>()
 const marks = computed<Record<string, Mark>>(() => ({
   ...(isFreed.value && { free: { changed: true, now: news.value.includes('free') } }),
   ...(hits.value > 0 && { hit: { changed: true, now: news.value.includes('hit') } }),
-  ...(news.value.includes('sync') && { sync: { changed: true, now: true } }),
+  ...(news.value.includes('effect') && { effect: { changed: true, now: true } }),
 }))
 
 const hit = () => {
@@ -30,7 +30,7 @@ const hit = () => {
   was.value = health.value
   health.value -= DAMAGE
   hits.value++
-  news.value = isFreed.value ? ['hit'] : ['hit', 'sync']
+  news.value = isFreed.value ? ['hit'] : ['hit', 'effect']
 }
 const free = () => {
   was.value = health.value
@@ -49,8 +49,8 @@ const sentence = computed(() => {
     if (isDead.value) return 'The enemy is down, and the bar shows 0.'
     return news.value.length ? `\`health\` is now ${health.value}, and the bar follows. Now free the bar.` : "The bar follows the enemy's health. Free it, then hit the enemy."
   }
-  if (news.value.includes('free')) return 'The bar is gone, and its sync with it. Now hit the enemy.'
-  return `\`health\` is now ${health.value}. No sync ran, and nothing broke.`
+  if (news.value.includes('free')) return 'The bar is gone, and its effect with it. Now hit the enemy.'
+  return `\`health\` is now ${health.value}. No effect ran, and nothing broke.`
 })
 const actions = computed(() => {
   if (isDead.value) return [{ label: isFreed.value ? 'Start again' : 'New enemy', run: again }]
@@ -102,7 +102,7 @@ onBeforeUnmount(() => measure?.disconnect())
   <Gdscript v-model:pointed="pointed" class="script" :class="{ stopped: isFreed }" :marks="marks" :lines="[
     { code: '# health_bar.gd' },
     { code: 'func _ready():' },
-    { code: 'X.sync(func(): value = enemy.health.value)', name: 'sync', inside: true },
+    { code: 'X.effect(func(): value = enemy.health.value)', name: 'effect', inside: true },
     { code: '' },
     { code: '# game.gd' },
     { code: 'func hide_bar():' },
@@ -114,15 +114,15 @@ onBeforeUnmount(() => measure?.disconnect())
   <Specimen ref="picture" class="picture" :cast="cast" :curious="0.12" :label="`The enemy has ${health} health. ${isFreed ? 'Its bar is gone' : 'Its bar shows the same'}`">
     <svg aria-hidden="true">
       <path :d="pathOf([[size[0] < 500 ? 94 : 102, layout.left[1]], layout.left])" />
-      <g :class="{ news: news.includes('sync') }">
+      <g :class="{ news: news.includes('effect') }">
         <path :d="pathOf([layout.right, layout.from])" />
         <path :d="curveOf(points)" />
         <circle :cx="points.at(-1)![0]" :cy="points.at(-1)![1]" r="6" />
       </g>
       <rect v-if="isFreed" class="gone" x="1.25" :y="TOP + 1.25" :width="size[0] - 2.5" :height="layout.thick - 2.5" :rx="layout.thick / 2 - 1.25" />
     </svg>
-    <Transition name="free"><div v-if="!isFreed" :class="['bar', { pointed: pointed === 'sync' || pointed === 'free' }]" :style="{ top: `${TOP}px`, height: `${layout.thick}px` }" @pointerenter="pointed = 'sync'" @pointerleave="pointed = undefined"><i class="was" :style="{ width: `${was}%` }" /><i class="is" :style="{ width: `${health}%` }" /></div></Transition>
-    <p class="name" style="top: -4px"><span class="mark" :class="{ now: news.includes('sync') || news.includes('free'), changed: true, pointed: pointed === 'sync' || pointed === 'free' }">$HealthBar <b>{{ isFreed ? 'freed' : health }}</b></span></p>
+    <Transition name="free"><div v-if="!isFreed" :class="['bar', { pointed: pointed === 'effect' || pointed === 'free' }]" :style="{ top: `${TOP}px`, height: `${layout.thick}px` }" @pointerenter="pointed = 'effect'" @pointerleave="pointed = undefined"><i class="was" :style="{ width: `${was}%` }" /><i class="is" :style="{ width: `${health}%` }" /></div></Transition>
+    <p class="name" style="top: -4px"><span class="mark" :class="{ now: news.includes('effect') || news.includes('free'), changed: true, pointed: pointed === 'effect' || pointed === 'free' }">$HealthBar <b>{{ isFreed ? 'freed' : health }}</b></span></p>
     <p class="name" :style="{ top: `${layout.left[1] - 12}px` }"><span class="mark" :class="{ now: news.includes('hit'), changed: true, pointed: pointed === 'hit' }">health <b>{{ health }}</b></span></p>
     <button type="button" class="touch" tabindex="-1" aria-label="Hit the enemy" :style="{ left: `${layout.creature.x - layout.creature.size / 2}px`, width: `${layout.creature.size}px`, top: `${layout.creature.y - layout.creature.size / 2}px` }" @click="hit" @pointerenter="pointed = 'hit'" @pointerleave="pointed = undefined" />
   </Specimen>
@@ -147,7 +147,7 @@ circle { fill: var(--print); }
 .name { position: absolute; left: 0; font: 500 14px/24px var(--vp-font-family-mono); font-stretch: 80%; white-space: nowrap; }
 .name b { font-weight: 800; }
 .touch { position: absolute; bottom: 0; }
-/* A sync that has stopped is out of the picture, in the code as well. */
+/* An effect that has stopped is out of the picture, in the code as well. */
 .stopped :deep(.line:nth-child(3) .mark) { color: var(--quiet); outline: 2.5px dotted var(--print); outline-offset: -1.25px; }
 @media (prefers-reduced-motion: reduce) { .free-leave-active, .bar i { transition: none; } }
 @media (max-width: 607px) { .picture { height: 290px; } }

@@ -113,7 +113,7 @@ func test_165_computed_dep_cleanup_doesnt_delete_sibling_subscription() -> void:
 		return state.value if toggle.value else 111)
 	var pp: ReactiveDerived = X.derived(func() -> int: return state.value)
 
-	X.sync(func() -> void: p.value)
+	X.effect(func() -> void: p.value)
 
 	toggle.value = false
 	assert_eq(p.value, 111)
@@ -131,7 +131,7 @@ func test_166_after_dep_removed_via_branch_switch_re_subscribing_works() -> void
 		return src.value if flag.value else 0)
 	var n: Dictionary = {seen = -1}
 
-	X.sync(func() -> void: n.seen = c.value)
+	X.effect(func() -> void: n.seen = c.value)
 	assert_eq(n.seen, 1)
 
 	flag.value = false
@@ -177,7 +177,7 @@ func test_194_chained_computed_dirty_reallocation_via_effect() -> void:
 	var msg: ReactiveDerived = X.derived(func() -> String:
 		return "loaded" if is_loaded.value else "not loaded")
 
-	X.sync(func() -> void: n.seen = msg.value)
+	X.effect(func() -> void: n.seen = msg.value)
 	assert_eq(n.seen, "not loaded")
 
 	items.value = [1, 2, 3]
@@ -250,7 +250,7 @@ func test_197_chained_value_equality_stops_propagation_across_multiple_writes() 
 		n.c2 += 1
 		return c1.value + 1)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c2.value
 		n.effect += 1)
 
@@ -276,7 +276,7 @@ func test_198_effect_discovers_new_branch_deps() -> void:
 	var a: ReactiveState = X.state("value")
 	var n: Dictionary = {runs = 0, seen = ""}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		n.seen = a.value if cond.value else "other")
 
@@ -306,7 +306,7 @@ func test_199_effect_ignores_inactive_branch_dep() -> void:
 	var a: ReactiveState = X.state("value")
 	var n: Dictionary = {runs = 0, seen = ""}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		n.seen = a.value if cond.value else "other")
 
@@ -336,7 +336,7 @@ func test_200_independent_dep_tracking_across_effects_with_dynamic_deps() -> voi
 	var fx2_out: ReactiveState = X.state(0)
 	var n: Dictionary = {fx1 = 0, fx2 = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.fx1 += 1
 		var result: int = 0
 		if c.value < 2:
@@ -345,7 +345,7 @@ func test_200_independent_dep_tracking_across_effects_with_dynamic_deps() -> voi
 			result += b.value
 		fx1_out.value = result)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.fx2 += 1
 		var result: int = 0
 		if c.value > 1:
