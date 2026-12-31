@@ -91,18 +91,19 @@ An example inside a list, as in the API reference, is indented with the list.
 
 The logo, banner and icons are drawn by `docs/scripts/brand.mjs`. Change that and run `npm run brand`, rather than editing the images. `docs/brand/` holds every version as SVG and PNG, for use elsewhere.
 
-### Write like the Vue docs
+### Write plainly
 
-The website follows the style of the [Vue docs](https://vuejs.org/guide/introduction.html) and their [writing guide](https://github.com/vuejs/docs/blob/main/.github/contributing/writing-guide.md). A page walks the reader through a line of thought, rather than listing facts:
+The [introduction](docs/guide/introduction.md) is the example to follow.
 
-- **Start with the problem.** Show what the reader would do without the feature and where that falls short. Then bring in the feature.
-- **Give a basic example early, and build on it.** Introduce one new thing at a time: "But what if the health changes before the tween is done?"
-- **Say why.** Connect the facts with "because", "this means" and "however". If something goes wrong, show the wrong code first, then the code that works.
-- **Use "we" to work through something together, and "you" for what the reader does.** Tell readers what they can skip.
-- **Leave out filler,** and words such as "easy", "just" and "simply". What is simple to you may not be to them.
+- **Use common words and short sentences.** Write "right away", "gets" and "works out", not "immediately", "receives" and "computes". Contractions are fine.
+- **Say what happens.** Leave out rhetorical questions, "let's", "however", slogans and filler.
+- **Write to "you".** The docs don't talk about themselves, so no "this page explains" or "in this section, we will".
+- **Show code that an experienced Godot developer would write,** in plain Godot too. Don't say that it is good. Only label code that is wrong on purpose, with a `# Wrong:` comment that says why.
+- **Be fair to plain Godot.** Compare xeno with the best way to do it by hand. xeno is easier to write than signals, harder to get wrong, and about as fast. That is reason enough to use it.
+- **Give a basic example early, and add one new thing at a time.** Put corner cases late.
 - **Use Title Case for headings, the Oxford comma, and a colon before a code block.** Keep to two `:::` boxes per page at most.
 
-Guide pages are read from start to finish, so put corner cases late. The [API reference](docs/reference/api.md) is for looking things up: one sentence, then Type, Details, Example and See also.
+The [API reference](docs/reference/api.md) is for looking things up: one sentence, then Type, Details, Example and See also.
 
 Other pages link to headings. When you rename one, search for its old anchor, because the build checks links to pages but not to headings.
 
