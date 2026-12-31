@@ -82,6 +82,8 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .vp-doc h1, .vp-doc h2 { font-family: var(--x-font-display); font-weight: 400; letter-spacing: 0; }
 .vp-doc h1 { font-size: clamp(38px, 5.5vw, 54px); line-height: 1.02; margin-bottom: 10px; }
 .vp-doc h2 { font-size: 30px; line-height: 1.12; border-top: 0; margin-top: 48px; padding-top: 0; }
+/* VitePress lowers the # by the 24px of padding above its own h2. Ours has none. */
+.vp-doc h2 .header-anchor { top: 0; }
 .vp-doc h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.005em; }
 .vp-doc h2 code, .vp-doc h3 code { font-size: 0.82em; }
 .vp-doc p, .vp-doc li { line-height: 1.65; }
