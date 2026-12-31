@@ -52,13 +52,13 @@ onBeforeUnmount(() => {
 })
 
 // --- the hero ------------------------------------------------------------------
-// The enemy, its bar, and the code between them: a state, and the line that follows
+// The enemy, its bar, and the code between them: a state, and the effect that follows
 // it. A hit does all of it at once.
 const line = [
   { code: 'var health := X.state(100)' },
   { code: '' },
   { code: 'func _ready():' },
-  { code: 'X.effect(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
+  { code: 'X.effect(\n\tfunc(): $Bar.value = health.value\n)', name: '$Bar', inside: true },
 ]
 const hero = useSteps((model) => {
   const health = model.ref('health', 100)
@@ -93,9 +93,9 @@ const script = [
   { code: `health.value -= ${HIT}`, name: 'health', inside: true },
   { code: '' },
   { code: 'func _ready():' },
-  { code: 'X.effect(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
-  { code: 'var is_dead := X.derived(func(): return health.value <= 0)', name: 'is_dead', inside: true },
-  { code: 'X.effect(func(): if is_dead.value: fall())', name: 'fall', inside: true },
+  { code: 'X.effect(\n\tfunc(): $Bar.value = health.value\n)', name: '$Bar', inside: true },
+  { code: 'var is_dead := X.derived(\n\tfunc(): return health.value <= 0\n)', name: 'is_dead', inside: true },
+  { code: 'X.effect(\n\tfunc(): if is_dead.value: fall()\n)', name: 'fall', inside: true },
   { code: '' },
   { code: 'func fall(): $Animation.play("fall")' },
 ]
@@ -309,14 +309,13 @@ dt { grid-column: 1 / -1; font: 800 14px/36px var(--vp-font-family-mono); font-s
 .hero { align-content: center; min-height: min(100vh, 960px); padding-top: calc(var(--vp-nav-height) + 16px); padding-bottom: 40px; }
 @media (min-width: 1000px) {
   .hero .words { grid-area: 1 / 1 / 4 / 2; align-self: center; }
-  .hero > .picture { grid-area: 1 / 2; height: clamp(300px, 100vh - 336px, 500px); }
+  .hero > .picture { grid-area: 1 / 2; height: clamp(300px, 100vh - 384px, 500px); }
   .hero > .script { grid-area: 2 / 2; align-self: start; margin-top: 24px; }
   .hero > .controls { margin-top: 8px; }
 }
 .hero .install :deep(.links) { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-.how .picture { height: 480px; }
-/* Its longest line may reach into the gap. */
-@media (min-width: 1000px) { .how .script :deep(code) { white-space: pre; } }
+/* As high as the words and the code beside it, if the screen has room for that. */
+.how .picture { height: clamp(480px, 100vh - 168px, 608px); align-self: end; }
 /* The game has the colors of the page, so a line shows where it ends. */
 .whole > :deep(.demo) { margin-block: 0; outline: 2.5px solid var(--print); }
 .whole > :deep(.note) { margin-top: 12px !important; color: var(--quiet); }
@@ -349,9 +348,9 @@ h1 { font: 400 66px/0.94 var(--x-font-display); }
   .hero .words { display: contents; }
   .hero .words p { margin-top: 0; }
   .hero > .script { order: 1; }
-  .hero > .picture { height: 380px; }
+  .hero > .picture { height: clamp(300px, 100svh - 648px, 380px); }
   .hero .install { order: 3; margin-top: 20px; }
-  .how .picture { height: 440px; }
+  .how .picture { height: clamp(300px, 100svh - 598px, 440px); }
   h1 { font-size: min(66px, 11vw); }
 }
 @media (max-width: 607px) {
@@ -362,13 +361,10 @@ h1 { font: 400 66px/0.94 var(--x-font-display); }
   .logos { font-size: 13px; }
   .logos svg { height: 44px; }
   /* As large as it gets with the button and the code still in view. */
-  .how .picture { height: clamp(240px, 100svh - 396px, 300px); }
-  .hero > .picture { height: clamp(188px, 100svh - 592px, 300px); }
-  section > :deep(.script) { font-size: 12.5px; line-height: 19px; }
-  section > :deep(.script code) { min-height: 19px; tab-size: 24px; }
+  .how .picture { height: clamp(188px, 100svh - 524px, 300px); }
+  .hero > .picture { height: clamp(188px, 100svh - 611px, 300px); }
+  section > :deep(.script) { --tab: 24px; font-size: 12.5px; line-height: 19px; }
   section > :deep(.script .dot) { top: 1.5px; }
-  /* The margin gives it slack: Safari rounds the tab up, and would put all of it on the next line. */
-  section > :deep(.script .mark) { max-width: calc(100% - 19px); margin-right: -12px; padding-left: 21px; text-indent: -16px; }
   .end { row-gap: 40px; }
   .end .words { padding-bottom: 0; }
   .peek { height: 172px; }

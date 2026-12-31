@@ -132,7 +132,7 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
 .VPDocAsideOutline .outline-title { font-weight: 700; }
 .VPDocAsideOutline .outline-link { font-size: 13px; }
 
-/* The home page's hero runs under the navigation bar. */
+/* The landing page's hero runs under the navigation bar. */
 .Layout:has(.home) .VPNavBar.VPNavBar.VPNavBar:not(.screen-open),
 .Layout:has(.home) .VPNavBar.VPNavBar.VPNavBar:not(.screen-open) .content-body { background: transparent; }
 .Layout:has(.home) .VPNavBar .divider { display: none; }

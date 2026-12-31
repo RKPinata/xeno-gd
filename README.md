@@ -92,7 +92,9 @@ extends ProgressBar
 @export var enemy: Enemy
 
 func _ready():
-	X.effect(func(): value = 100.0 * enemy.health.value / enemy.max_health.value)
+	X.effect(
+		func(): value = 100.0 * enemy.health.value / enemy.max_health.value
+	)
 ```
 
 Reading a value is the connection. `X.effect` runs now, and again when something it read changes. When the bar is freed, it stops.
@@ -143,7 +145,7 @@ It draws its own values, and what depends on them, while you play. [Play it in t
 
 ## Documentation
 
-The [website](https://xeno-gd.vercel.app/) has everything, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the website yourself:
+The [docs](https://xeno-gd.vercel.app/guide/introduction.html) are on the site, with interactive diagrams. The same pages are in [`docs/`](docs/), readable here on GitHub. To run the site yourself:
 
 ```sh
 cd docs

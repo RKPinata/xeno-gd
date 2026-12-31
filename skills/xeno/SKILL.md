@@ -39,7 +39,11 @@ extends SceneTree
 func _initialize():
 	var health := X.state(100)
 	var seen := []
-	var scope := X.scope(func(): X.effect(func(): seen.append(health.value)))
+	var scope := X.scope(func():
+		X.effect(
+			func(): seen.append(health.value)
+		)
+	)
 	health.value -= 25
 	scope.stop()
 	print("xeno works" if seen == [100, 75] else "xeno does not work: %s" % [seen])
@@ -60,10 +64,14 @@ extends Node2D
 signal died
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 
 func _ready():
-	X.effect(func(): $Sprite.modulate = Color.RED if is_dead.value else Color.WHITE)
+	X.effect(
+		func(): $Sprite.modulate = Color.RED if is_dead.value else Color.WHITE
+	)
 
 func hit():
 	if is_dead.value: return
@@ -79,7 +87,9 @@ extends ProgressBar
 @export var enemy: Enemy
 
 func _ready():
-	X.effect(func(): value = enemy.health.value)
+	X.effect(
+		func(): value = enemy.health.value
+	)
 ```
 
 | To | Use |

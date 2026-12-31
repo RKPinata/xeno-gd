@@ -102,7 +102,7 @@ onBeforeUnmount(() => measure?.disconnect())
   <Gdscript v-model:pointed="pointed" class="script" :class="{ stopped: isFreed }" :marks="marks" :lines="[
     { code: '# health_bar.gd' },
     { code: 'func _ready():' },
-    { code: 'X.effect(func(): value = enemy.health.value)', name: 'effect', inside: true },
+    { code: 'X.effect(\n\tfunc(): value = enemy.health.value\n)', name: 'effect', inside: true },
     { code: '' },
     { code: '# game.gd' },
     { code: 'func hide_bar():' },

@@ -23,8 +23,19 @@ native/build.sh
 | `examples/` | The example game |
 | `tests/` | The tests |
 | `tools/` | The fuzzers, the benchmark and the check for examples in the docs |
-| `docs/` | The documentation website, built with [VitePress](https://vitepress.dev) |
+| `docs/` | The site, built with [VitePress](https://vitepress.dev) |
 | `experiments/` | Prototypes, and what we learned from them |
+
+### What we call things
+
+| Name | What it is |
+| --- | --- |
+| **the addon** | What users install, `addons/xeno/`. Not "the library" or "the plugin" |
+| **the core** | The compiled part of the addon, from `native/` |
+| **the site** | [xeno-gd.vercel.app](https://xeno-gd.vercel.app/): the landing page and the docs |
+| **the landing page** | The first page of the site, `docs/.vitepress/theme/components/Home.vue`. Not "the home page" |
+| **the docs** | The other pages of the site: the guide, the API reference and the example |
+| **the repo docs** | What is written for GitHub, such as the README, this file and the changelog |
 
 ## Run the checks
 
@@ -81,7 +92,7 @@ The logo, banner and icons are drawn by `docs/scripts/brand.mjs`. Change that an
 
 ### Write like the Vue docs
 
-The website follows the style of the [Vue docs](https://vuejs.org/guide/introduction.html) and their [writing guide](https://github.com/vuejs/docs/blob/main/.github/contributing/writing-guide.md). A page walks the reader through a line of thought, rather than listing facts:
+The docs follow the style of the [Vue docs](https://vuejs.org/guide/introduction.html) and their [writing guide](https://github.com/vuejs/docs/blob/main/.github/contributing/writing-guide.md). A page walks the reader through a line of thought, rather than listing facts:
 
 - **Start with the problem.** Show what the reader would do without the feature and where that falls short. Then bring in the feature.
 - **Give a basic example early, and build on it.** Introduce one new thing at a time: "But what if the health changes before the tween is done?"
