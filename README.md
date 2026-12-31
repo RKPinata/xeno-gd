@@ -109,6 +109,8 @@ Reading a value is the connection. `X.effect` runs now, and again when something
 | [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |
 | [`X.scope()`](docs/guide/scopes.md) | Groups effects, to stop them together |
 
+A state that starts as a number, a boolean, text, a vector or a color keeps that type. Write its class down, as in `var place: ReactiveVector2 = X.state(Vector2.ZERO)`, and the editor [finds mistakes before the game runs](docs/guide/state.md#give-the-value-a-type).
+
 The [API reference](docs/reference/api.md) has the rest. It is also in the editor: press <kbd>F1</kbd> and search for `X`.
 
 Three things to know before you start:
