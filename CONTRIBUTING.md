@@ -99,7 +99,7 @@ The [introduction](docs/guide/introduction.md) is the example to follow.
 - **Say what happens.** Leave out rhetorical questions, "let's", "however", slogans and filler.
 - **Write to "you".** The docs don't talk about themselves, so no "this page explains" or "in this section, we will".
 - **Show code that an experienced Godot developer would write,** in plain Godot too. Don't say that it is good. Only label code that is wrong on purpose, with a `# Wrong:` comment that says why.
-- **Be fair to plain Godot.** Compare xeno with the best way to do it by hand. xeno is easier to write than signals, harder to get wrong, and about as fast. That is reason enough to use it.
+- **Show what xeno does well, without a comparison.** It is easy to write, hard to get wrong, and fast. Where readers need a comparison with plain Godot, as in Performance, use the best way to do it by hand.
 - **Give a basic example early, and add one new thing at a time.** Put corner cases late.
 - **Use Title Case for headings, the Oxford comma, and a colon before a code block.** Keep to two `:::` boxes per page at most.
 
