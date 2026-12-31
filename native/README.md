@@ -26,7 +26,7 @@ python3 tools/fuzz/more.py                  # and with owners, errors and made v
 
 To run only some of the checks, add their names, such as `native/checks/run.sh threads deep`. The first comment in each says what it is about.
 
-CI runs the tests and both fuzzers on every pull request, on Linux. Of the checks, it runs a few in the oldest Godot that xeno supports, because the tests need a newer one. The others only run [for a release](#release-it), so run them on your machine.
+CI only runs [for a release](#release-it), so run these on your machine. To run the tests, both fuzzers and a few of the checks on Linux without a release, use `gh workflow run ci.yml --ref my-branch`. It runs those checks in the oldest Godot that xeno supports, because the tests need a newer one.
 
 ## Build it for the web
 
