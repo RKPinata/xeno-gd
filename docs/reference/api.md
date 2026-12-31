@@ -14,14 +14,14 @@ Takes an initial value and returns a state: an object with a [`value`](#state-va
 
   <!-- no-check: signature -->
   ```gdscript
-  static func state(initial_value: Variant = null) -> ReactiveState
+  static func state(initial_value: Variant = null) -> ReactiveAny
   ```
 
 - **Details**
 
   A state that starts as an `int`, `float`, `bool`, or `String` [keeps that type](../guide/state.md#give-the-value-a-type). It is a `ReactiveInt`, `ReactiveFloat`, `ReactiveBool`, or `ReactiveString`.
 
-  Every other state is a `ReactiveAny`, which can hold anything. Without an argument, the state holds `null`.
+  These classes extend `ReactiveAny`. Every other state is a plain `ReactiveAny`, which can hold anything. Without an argument, the state holds `null`.
 
 - **Example**
 
@@ -638,6 +638,6 @@ Stops every listener in this scope, newest first.
 
 ## Internal Classes
 
-`ReactiveNode`, `ReactiveLink`, `ReactiveSystem`, `ReactiveRuntime`, and `ReactiveEach` are internal. They have global class names, so they show up in autocompletion and in the editor help. The same goes for `X.runtime`, and for any member of the classes above that this page does not list. Do not rely on them in a game.
+`ReactiveNode`, `ReactiveDerivedNode`, `ReactiveCore`, `ReactiveSystem`, `ReactiveRuntime`, and `ReactiveEach` are internal. Scripts can see them, so they show up in autocompletion and in the editor help. The same goes for `X.runtime`, and for any member of the classes above that this page does not list. Do not rely on them in a game.
 
 If you are curious about what they do, see [How It Works](../guide/how-it-works.md).

@@ -17,20 +17,21 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Has Clang 18. Blood needs 16.
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-godot
         with:
           version: ${{ env.GODOT_VERSION }}
-      - name: Import the project
-        run: godot --headless --path . --import
+      - uses: ./.github/actions/setup-blood
+      - name: Build the core
+        run: native/build.sh
       - name: Tests
-        run: godot --headless --path . -s res://addons/gut/gut_cmdln.gd -gexit
+        run: native/test.sh
       - name: Examples in the docs
         run: godot --headless --path . -s res://tools/docs/check_snippets.gd
-      - name: Fuzzer
-        run: python3 tools/fuzz/fuzz.py
+      - name: Fuzzers
+        run: python3 tools/fuzz/fuzz.py && python3 tools/fuzz/more.py
 
   docs:
     runs-on: ubuntu-latest

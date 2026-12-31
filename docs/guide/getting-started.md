@@ -14,27 +14,34 @@ Open your agent in the folder of your Godot project, and paste this:
 Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd, following its skills/xeno/SKILL.md.
 ```
 
-The agent adds the folder and checks that xeno works. You get the native version, or the GDScript version if your game also runs [where native does not](#two-versions).
+The agent adds the folder and checks that xeno works.
 
 [The instructions it follows](https://github.com/RKPinata/xeno-gd/blob/main/skills/xeno/SKILL.md) also hold the rules for writing code with xeno, so you can ask for a first change right after: "Keep the health bar in sync with the player's health."
 
 ### By Hand
 
-1. Download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip).
+1. Download [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip).
 2. Unpack it in the folder of your project, so that you have `addons/xeno/`.
 
-If a command-line or CI run then reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once.
+If a command-line or CI run then reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once. In Godot 4.7.2, the first import can crash at its very end, because of a bug in Godot. The files are imported by then, so run it a second time.
 
-### Two Versions
+To update xeno later, close the project and replace the folder. Do not copy the folder from the repository instead, because the compiled core is only in the download.
 
-xeno comes with a native core or in pure GDScript. You write the same code for both. The native version is [faster](./performance.md#measurements), but it does not run everywhere:
+### Where It Runs
 
-| | Native | GDScript |
-| --- | --- | --- |
-| Runs on | 64-bit Windows and Linux, macOS 15 or later on Apple silicon | Everything Godot runs on, including the web, phones, and Macs with an Intel processor |
-| Download | [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) | [`xeno-gdscript.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-gdscript.zip) |
+The core of xeno is compiled, so it runs only where the download has a library for it:
 
-To change from one to the other, close the project and replace the folder `addons/xeno/`. Do not keep both, because they define the same classes.
+- Windows and Linux, 64-bit, and Linux on ARM
+- macOS 15 or later on Apple silicon
+- The web
+
+It does not run on phones or on Macs with an Intel processor yet.
+
+### Export to the Web
+
+A web game can load a compiled addon only if its export allows it. In your web export preset, turn on **Extensions Support**. Leave **Thread Support** off, as it is by default, because xeno has no library for an export with threads.
+
+Your server needs no special headers. A web game with extension support loads about 1 MB more, compressed. xeno is tested in Chromium.
 
 ## Build the Scene
 

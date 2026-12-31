@@ -100,10 +100,11 @@ Writing to a state that has no links marks nothing.
 
 ## Where to Find It in the Source
 
-If you would like to read the code, start with the GDScript version, in [`addons/xeno`](https://github.com/RKPinata/xeno-gd/tree/main/addons/xeno) of the repository. There are three files to look at:
+If you would like to read the code, these are the files to look at in the [repository](https://github.com/RKPinata/xeno-gd):
 
-- `reactive_system.gd` holds the algorithm. `propagate` is the push phase, `check_dirty` is the pull phase, and `link` and `unlink` maintain the graph.
-- `reactive_runtime.gd` adds states, derived values, listeners, the queue, and owners on top.
-- `reactive_each.gd` makes `X.sync_each` out of listeners and scopes.
+- `native/graph.blood` holds the graph and the algorithm. `propagate` is the push phase, and `link` and `cut` maintain the links.
+- `native/engine.blood` runs getters, callbacks, and cleanups. `check_dirty` is the pull phase, and `flush` goes through the queue.
+- `addons/xeno/reactive_runtime.gd` decides which node owns which listener.
+- `addons/xeno/reactive_each.gd` makes `X.sync_each` out of listeners and scopes.
 
-The native version uses the same algorithm, and its [README](https://github.com/RKPinata/xeno-gd/tree/main/native) lists where each part is.
+The first two are written in [Blood](https://github.com/anomalyco/blood), a language that compiles to native code. The [README of the core](https://github.com/RKPinata/xeno-gd/tree/main/native) lists the other files.

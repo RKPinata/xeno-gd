@@ -2,7 +2,7 @@
 /// for the nodes of a `ReactiveSystem`: see system.blood.
 ///
 /// Nodes and links live in two lists and point at each other by index. Index 0 means none.
-/// `reactive_system.gd` is the same algorithm in GDScript; keep the two alike.
+/// They stay close to the original, so that its fixes can be carried over: see tools/fuzz/README.md.
 namespace xeno_core
 
 // ---- what Godot passes around, as bits

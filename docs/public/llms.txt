@@ -1,10 +1,10 @@
 # xeno
 
-> A GDScript library that keeps Godot 4 nodes in sync with a game's state. Put a value in `X.state`, read it in `X.sync`, and the node updates when the value changes. Needs Godot 4.5 or later. MIT license.
+> An addon that keeps Godot 4 nodes in sync with a game's state. Put a value in `X.state`, read it in `X.sync`, and the node updates when the value changes. You write GDScript, and the core is native. Needs Godot 4.5 or later. Runs on Windows, Linux, macOS on Apple silicon, and the web, but not on phones or Intel Macs. MIT license.
 
 ## Install
 
-Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills/xeno/SKILL.md). It copies one folder, `addons/xeno`, into the project and checks that it works. The same file has the rules for writing code with xeno, so read it before you do.
+Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills/xeno/SKILL.md). It downloads one folder, `addons/xeno`, into the project and checks that it works. The same file has the rules for writing code with xeno, so read it before you do.
 
 ## Guide
 

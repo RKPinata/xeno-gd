@@ -1,7 +1,6 @@
 extends "run.gd"
 ## run.gd with actions for what alien-signals does not have (see more.py): dropping handles, scopes
-## that run again, owner nodes, on_change, callbacks that fail or are freed. It only compares the
-## native core with the GDScript addon.
+## that run again, owner nodes, on_change, callbacks that fail or are freed.
 
 const NO_LIMIT: int = 1 << 40
 const FIRST_MADE: int = 100

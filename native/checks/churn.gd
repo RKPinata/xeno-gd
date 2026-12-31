@@ -95,7 +95,6 @@ func rss() -> int:
 	return int(file.get_buffer(200).get_string_from_ascii().split(" ")[1]) * 4
 
 func usage() -> Array:
-	if not ClassDB.class_exists("ReactiveCore"): return []
 	return range(4).map(func(what): return ClassDB.class_call_static("ReactiveCore", "get_usage", what))
 
 func _init() -> void:

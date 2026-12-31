@@ -1,6 +1,6 @@
 extends SceneTree
 ## Cases that the fuzzers cannot express: a handle that goes away while it is being used.
-##   godot --headless --path DIR -s res://tools/fuzz/lifetime.gd
+##   godot --headless --path DIR -s res://checks/lifetime.gd
 
 const Usage: GDScript = preload("usage.gd")
 

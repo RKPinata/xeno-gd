@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Compare the native core with the GDScript addon on what alien-signals does not have.
+"""Run random programs with what alien-signals does not have, and check that nothing leaks, crashes
+or keeps running.
 
-  python3 fuzz/more.py NATIVE GDSCRIPT --seeds 1-20 [--values string]
-  python3 fuzz/more.py NATIVE GDSCRIPT --shrink 3:57
+  python3 tools/fuzz/more.py                              # seeds 1-4, which also have to do what they did before
+  python3 tools/fuzz/more.py --seeds 5-20 --values string
+  python3 tools/fuzz/more.py --against ../before          # the same as a second checkout, with its core built
+  python3 tools/fuzz/more.py --shrink 3:57 --against ../before
+  python3 tools/fuzz/more.py --record                     # after changing what xeno does on purpose
 
-projects.sh makes NATIVE and GDSCRIPT: DIR/native and DIR/prompt. The programs are those of generate.py with these actions mixed in:
+more.json has fingerprints of what seeds 1-4 did. The first ones were made when a second xeno, in
+GDScript, did exactly the same. The programs are those of generate.py with these actions mixed in:
 
   make C, made i, drop_made i     create, read and let go of a derived value; its getter may take
                                   no argument, an optional one, or too many
@@ -23,6 +28,7 @@ projects.sh makes NATIVE and GDSCRIPT: DIR/native and DIR/prompt. The programs a
 """
 
 import argparse
+import hashlib
 import json
 import os
 import resource
@@ -31,11 +37,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "fuzz"))
-sys.dont_write_bytecode = True
-from generate import HANDLES, Generator, shrunk  # noqa: E402
+from generate import HANDLES, Generator, shrunk
 
-
+ROOT = Path(__file__).resolve().parents[2]
+RECORDED = Path(__file__).with_name("more.json")
 TIMEOUT = 60  # Seconds for one seed. A program that never ends also eats memory.
 
 
@@ -115,6 +120,7 @@ def execute(project: str, batch: list[dict], name: str) -> list[dict]:
     """Traces, with None for the program that crashed and those behind it."""
     work = Path(project).resolve() / "tools" / "fuzz" / ".work"
     work.mkdir(exist_ok=True)
+    (work / ".gdignore").touch()
     source, target = work / f"{name}.programs.json", work / f"{name}.gd.json"
     source.write_text(json.dumps(batch))
     target.unlink(missing_ok=True)
@@ -133,14 +139,17 @@ def execute(project: str, batch: list[dict], name: str) -> list[dict]:
     return result
 
 
-def compare(native: str, gdscript: str, batch: list[dict], name: str) -> list[str]:
+def check(projects: list[str], batch: list[dict], name: str) -> tuple[list[str], str]:
+    """What is wrong with each program: its own problems, and whether two projects differ. And a
+    fingerprint of everything that happened."""
+    runs = [execute(project, batch, name) for project in projects]
     out = []
-    for a, b in zip(execute(native, batch, name), execute(gdscript, batch, name), strict=True):
-        found = [f"native: {p}" for p in a["problems"]] + [f"GDScript: {p}" for p in b["problems"]]
-        if a["log"] != b["log"] or a["queued"] != b["queued"]:
+    for results in zip(*runs, strict=True):
+        found = [p for result in results for p in result["problems"]]
+        if any((r["log"], r["queued"]) != (results[0]["log"], results[0]["queued"]) for r in results):
             found.append("traces differ")
         out.append("; ".join(found))
-    return out
+    return out, hashlib.sha256("\n".join(r["log"] for r in runs[0]).encode()).hexdigest()[:16]
 
 
 def kind(problem: str) -> set[str]:
@@ -149,36 +158,47 @@ def kind(problem: str) -> set[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("native")
-    parser.add_argument("gdscript")
+    parser.add_argument("--against", metavar="PROJECT")
     parser.add_argument("--seeds", default="1-4")
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--values", default="int", choices=["int", "string", "object"])
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--shrink", metavar="SEED:INDEX")
+    parser.add_argument("--record", action="store_true")
     args = parser.parse_args()
     os.environ["XENO_FUZZ_VALUES"] = args.values
+    projects = [str(ROOT)] + ([args.against] if args.against else [])
     if args.shrink:
         seed, index = map(int, args.shrink.split(":"))
         program = programs(seed, index + 1)[index]
-        problem = compare(args.native, args.gdscript, [program], f"shrink{os.getpid()}")[0]
+        problem = check(projects, [program], f"shrink{os.getpid()}")[0][0]
         wanted = kind(problem)
         while wanted and (candidates := shrunk(program)[:400]):
-            results = compare(args.native, args.gdscript, candidates, f"shrink{os.getpid()}")
+            results = check(projects, candidates, f"shrink{os.getpid()}")[0]
             better = next((i for i, r in enumerate(results) if wanted & kind(r)), None)
             if better is None:
                 break
             program, problem = candidates[better], results[better]
         print(json.dumps(program), "\n" + problem)
-        for project in (args.native, args.gdscript):
+        for project in projects:
             print(execute(project, [program], f"shrink{os.getpid()}")[0]["log"])
         return 0
 
     first, _, last = args.seeds.partition("-")
     seeds = range(int(first), int(last or first) + 1)
+    recorded = json.loads(RECORDED.read_text()) if RECORDED.exists() else {}
+    failures = []
     with ThreadPoolExecutor(args.jobs) as pool:
-        runs = pool.map(lambda s: compare(args.native, args.gdscript, programs(s, args.count), f"more{s}"), seeds)
-        failures = [f"{s}:{i}  {r}" for s, results in zip(seeds, runs) for i, r in enumerate(results) if r]
+        runs = pool.map(lambda s: check(projects, programs(s, args.count), f"more{s}"), seeds)
+        for seed, (results, mark) in zip(seeds, runs):
+            failures += [f"{seed}:{i}  {r}" for i, r in enumerate(results) if r]
+            key = f"{seed} {args.values} {args.count}"
+            if args.record:
+                recorded[key] = mark
+            elif recorded.get(key, mark) != mark:
+                failures.append(f"{seed}  does something else than before. To find out what, use --against")
+    if args.record:
+        RECORDED.write_text(json.dumps(recorded, indent=1, sort_keys=True) + "\n")
     for line in failures[:12]:
         print("  ", line[:400])
     print(f"more: {len(seeds) * args.count} programs (seeds {args.seeds}, {args.values}), {len(failures)} with problems")

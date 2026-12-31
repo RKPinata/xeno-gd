@@ -17,9 +17,8 @@ func healthy(what: String) -> void:
 	scope.stop()
 	check("healthy after " + what, [active, X.get_batch_depth(), X.runtime._run_depth, seen], [null, 0, 0, [0, 1]])
 
-## How many nodes and links there are, and what else has to be gone when nothing runs. Nothing to see in the GDScript addon.
+## How many nodes and links there are, and what else has to be gone when nothing runs.
 func usage() -> Array:
-	if not ClassDB.class_exists("ReactiveCore"): return []
 	return range(4).map(func(what): return ClassDB.class_call_static("ReactiveCore", "get_usage", what))
 
 func done() -> void:

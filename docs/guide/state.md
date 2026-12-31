@@ -249,8 +249,7 @@ What happens when you write another type to `X.state(100)`? Numbers and booleans
 | `90.0`, which is how JSON reads `90` | `90` |
 | `62.5` | `62` |
 | `true` | `1` |
-| `null`, an array, an object | An error |
-| `"80"` | An error. The GDScript version of xeno gets `80` from Godot, and `0` for text that is not a number |
+| `null`, text such as `"80"`, an array, an object | An error |
 
 So the first value matters:
 

@@ -6,7 +6,7 @@ Prototypes and what we learned from them. Nothing in this folder is part of the 
 GODOT=/path/to/godot experiments/run.sh sync_each   # also: native, blood, crowd
 ```
 
-All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout.
+All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout. "GDScript" is xeno as it was then, when its core was written in GDScript.
 
 ## Where things stand
 
@@ -15,7 +15,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [`sync_each`](sync_each) | In the addon, see [Lists](../docs/guide/lists.md). The benchmark and the random checks are still here |
 | [Small native core in Rust](native) | A spike, 7 to 17 times faster than GDScript. Not safe to use, see below |
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
-| [All of xeno in Blood](../native) | Grew into xeno's native version |
+| [All of xeno in Blood](../native) | Grew into xeno's core |
 | [Huge crowds](crowd) | Shelved as a separate problem |
 | [Names for a smaller API](api_names) | A proposal: `state`, `derived`, `from` and `effect` |
 
@@ -23,7 +23,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 
 xeno kept one value on screen in sync, but had no good answer for a list. The recipe in the docs rebuilt every row when the list changed, which is slow and loses the keyboard selection. Solid's `<For>`, Vide's `values()`, Fusion's `ForValues` and React's keyed lists solve the same problem.
 
-`X.sync_each` is now in the addon, and [Lists](../docs/guide/lists.md) explains how to use it. It is written on top of `X` alone, so both versions of xeno share one file.
+`X.sync_each` is now in the addon, and [Lists](../docs/guide/lists.md) explains how to use it. It is written on top of `X` alone.
 
 Decisions:
 
@@ -40,9 +40,9 @@ What the prototype got wrong, found with tests that are now in [`tests/test_sync
 - **Sort keys.** Rows with equal keys changed places when a key changed and changed back. In a key that is an array, whole numbers and floats were not sorted together. Names (`StringName`) came in an order of their own, and one `null` among numbers mixed up the rest.
 - **Dictionaries as items.** They were compared one by one. Putting 2,000 of them in a new order took 144 ms, and now takes 18 ms.
 
-[Performance](../docs/guide/performance.md#lists) has the times for a panel of 500 towers. An upgrade costs gold, which every row reads. In GDScript, most of the time of an upgrade goes to one listener per row, at about 5 µs of xeno's own time each. Trimming the GDScript core gained 5 to 10%, so it was dropped.
+[Performance](../docs/guide/performance.md#lists) has the times for a panel of 500 towers. An upgrade costs gold, which every row reads. With the core in GDScript, most of the time of an upgrade went to one listener per row, at about 5 µs of xeno's own time each. Trimming that core gained 5 to 10%, so it was dropped.
 
-`run.sh` uses the version in `addons/xeno`. Put the native one there to measure it.
+`run.sh` uses the xeno in `addons/xeno`, so [build its core](../native/README.md) first.
 
 ## Native core
 
@@ -65,9 +65,9 @@ A small Rust core with `state`, `sync` and `batch`, behind the same kind of API.
 
 `same.gd` compares every run of every listener with xeno on random programs, but only covers the third and fourth.
 
-Missing: `derived`, cleanup, owners, scopes and `sync_each`. It never frees states or listeners. The Rust core crashes when Godot quits while a listener with a lambda is alive, unless `NX.reset()` runs first. Only Linux was built. On the web, an extension needs its own WebAssembly build and the Extensions Support export option, which is off by default. Not tried.
+Missing: `derived`, cleanup, owners, scopes and `sync_each`. It never frees states or listeners. The Rust core crashes when Godot quits while a listener with a lambda is alive, unless `NX.reset()` runs first. Only Linux was built. On the web, an extension needs its own WebAssembly build and the Extensions Support export option, which is off by default. Not tried with this one.
 
-The idea is to keep two cores behind one API: GDScript as the one that works everywhere, native as an option. Both have to pass the same tests.
+The idea was to keep two cores behind one API: GDScript as the one that works everywhere, native as an option. That lasted for one release. Now [the one in Blood](../native) is the only one, and it also runs on the web.
 
 ## Blood
 

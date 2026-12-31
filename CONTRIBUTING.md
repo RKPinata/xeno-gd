@@ -10,41 +10,46 @@ Open an issue with the smallest script that shows the problem, what you expected
 
 The repository root is a Godot project. It holds the addon, the example game, the tests and [GUT](https://github.com/bitwes/Gut), which runs them. The addon supports Godot 4.5 and later, but this version of GUT needs Godot 4.7.
 
-Import the project once:
+The core of xeno is compiled, and the repository does not hold the result, so build it first. It is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. This puts the core for your machine in `addons/xeno`, and takes about 5 seconds:
 
 ```sh
-godot --headless --path . --import
+native/build.sh
 ```
 
 | Folder | What it holds |
 | --- | --- |
 | `addons/xeno/` | The addon, and all that users install |
+| `native/` | The source of the core. Its [README](native/README.md) explains the files |
 | `examples/` | The example game |
 | `tests/` | The tests |
-| `tools/` | The fuzzer, the benchmark and the check for examples in the docs |
+| `tools/` | The fuzzers, the benchmark and the check for examples in the docs |
 | `docs/` | The documentation website, built with [VitePress](https://vitepress.dev) |
+| `experiments/` | Prototypes, and what we learned from them |
 
 ## Run the checks
 
 ```sh
-# The tests
-godot --headless --path . -s res://addons/gut/gut_cmdln.gd -gexit
+# Imports the project and runs the tests
+GODOT=/path/to/godot native/test.sh
 
 # Compiles every GDScript example in the README and the docs
 godot --headless --path . -s res://tools/docs/check_snippets.gd
 
 # Compares xeno with a reference implementation on random programs. Needs Node.js, npm and git
 python3 tools/fuzz/fuzz.py
+
+# Random programs with owners, errors and made values. Checks that nothing leaks or keeps running
+python3 tools/fuzz/more.py
 ```
 
-CI runs the same checks on every pull request. If you changed something in `native/`, put `[native]` in the title of the pull request to [build and test that too](native/README.md#build-it-in-ci).
+CI builds the core on Linux and runs the same checks on every pull request. If you changed something in `native/`, also run [`native/checks/run.sh`](native/README.md#check-it) on your machine.
 
 ## Change the addon
 
-- Before you change `reactive_system.gd` or `reactive_runtime.gd`, read [How it works](docs/guide/how-it-works.md) and the [fuzzer's notes](tools/fuzz/README.md).
+- Before you change `graph.blood`, `engine.blood` or `reactive_runtime.gd`, read [How it works](docs/guide/how-it-works.md) and the [fuzzer's notes](tools/fuzz/README.md).
 - Add a test that fails without your change. If you touched the algorithm, run the fuzzer with a few different `--seeds` too.
 - Type everything. The project settings turn untyped declarations in `addons/` into errors.
-- Document public functions with `##` comments, which Godot shows in the editor.
+- Document public functions with `##` comments, which Godot shows in the editor. For the classes of the core, the same text is in `native/help.blood`.
 
 ## Change the docs
 
@@ -55,7 +60,7 @@ npm run dev     # a local site that reloads as you type
 npm run build   # also fails on dead links
 ```
 
-The Example page shows a recording of the example game. Run `npm run demo` before the build to make it playable, which needs Godot 4.7 with its web export templates.
+The Example page shows a recording of the example game. Run `npm run demo` before the build to make it playable, which needs Godot 4.7 with its web export templates, and the core for your machine and [for the web](native/README.md#build-it-for-the-web).
 
 GDScript examples must compile. If one takes a name for granted, declare it in a comment above, which readers do not see:
 

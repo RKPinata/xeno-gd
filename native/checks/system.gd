@@ -1,10 +1,11 @@
 extends SceneTree
 ## Random calls to a script's own ReactiveSystem, whose methods make more of them. Prints a hash of
-## everything that happened, for each seed: the native core and the GDScript addon must print the
-## same.
-##   godot --headless --path DIR -s res://tools/fuzz/system.gd -- FIRST_SEED COUNT [seed to log]
+## everything that happened. The one for the first 300 seeds was made when a second xeno, in GDScript,
+## did exactly the same.
+##   godot --headless --path DIR -s res://checks/system.gd -- FIRST_SEED COUNT [seed to log]
 
 const NODES: int = 9
+const EXPECTED: int = 2809539996  # Of the first 300 seeds. Change it if xeno behaves differently on purpose.
 const Usage: GDScript = preload("usage.gd")
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -32,6 +33,9 @@ class System extends ReactiveSystem:
 
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var fixed: bool = args.is_empty()
+	if fixed:
+		args = ["1", "300"]
 	var hashes: Array[int] = []
 	_program(0)
 	var before: Array[int] = [int(Performance.get_monitor(Performance.OBJECT_COUNT)), Usage.nodes(), Usage.links()]
@@ -43,8 +47,11 @@ func _initialize() -> void:
 		if [int(Performance.get_monitor(Performance.OBJECT_COUNT)), Usage.nodes(), Usage.links()] != before or Usage.running() != 0:
 			print("seed %d leaks" % seed_number)
 			break
-	print("system: ", hashes.size(), " programs ", hashes)
-	quit()
+	var fingerprint: int = str(hashes).hash()
+	print("system: ", hashes.size(), " programs, fingerprint ", fingerprint)
+	if fixed and fingerprint != EXPECTED:
+		print("expected ", EXPECTED)
+	quit(1 if hashes.size() < int(args[1]) or (fixed and fingerprint != EXPECTED) else 0)
 
 
 func _program(seed_number: int) -> void:

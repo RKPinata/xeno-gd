@@ -8,7 +8,7 @@ import Controls from './Controls.vue'
 import { engrave } from './engrave'
 import { FRONT, outlineOf, pathOf, project, type Place, type Point } from './outline'
 
-const FRAME = 23500 // changes that fit in 16.7 ms with xeno, on the native core
+const FRAME = 23500 // changes that fit in 16.7 ms with xeno
 const TIMES = 25 // how much longer one takes when it refreshes all 100 labels
 const SECONDS = 5 // for one frame: 300 times as long as it is
 const { isDark } = useData()

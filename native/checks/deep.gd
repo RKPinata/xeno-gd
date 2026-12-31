@@ -1,5 +1,5 @@
 extends "res://checks/lib/check.gd"
-## Chains far deeper than GDScript can recurse. DEEP="part count" runs one of them. The GDScript addon needs a count below 500.
+## Chains far deeper than GDScript can recurse. DEEP="part count" runs one of them.
 var count := 0
 
 func chain(warm: bool) -> Array:

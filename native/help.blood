@@ -3,7 +3,7 @@
 namespace xeno_core
 
 pub fn load_help(find: u64) needs { std.Unsafe, Gd } {
-    let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len")
+    let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len").to_u64()
     for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
 }
 

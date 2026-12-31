@@ -1,6 +1,6 @@
 ---
 name: xeno
-description: Installs and uses xeno, a GDScript library that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.sync, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.sync, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
@@ -9,38 +9,29 @@ A value goes in `X.state`. A function given to `X.sync` runs now, and again when
 
 ## Install
 
-xeno is one folder, `addons/xeno/`, in one of two versions with the same API. Install the native one unless the project needs the other.
+xeno is one folder, `addons/xeno/`: a little GDScript and a compiled core.
 
 1. Find the folder with `project.godot`. xeno needs Godot 4.5 or later: look at `config/features` in that file, or run `godot --version`. Stop and say so if it is older.
-2. If `addons/xeno/` is already there, ask before you replace it. Never mix the two versions: remove the old folder first.
-3. Choose the version:
-
-   - **Native**, by default. It runs on 64-bit Windows and Linux, and on macOS 15 or later with Apple silicon.
-   - **GDScript**, if the user works on another system, or if the game is exported to the web, Android, iOS or Macs with an Intel processor. Look for `platform=` in `export_presets.cfg`. Without that file, assume native.
-
-   Then run the lines for it in the folder with `project.godot`. If the native download fails, use the GDScript version, and say so.
+2. Find out where the game has to run: on the user's own system, and on each `platform=` in `export_presets.cfg`, if there is one. xeno runs on 64-bit Windows and Linux, Linux on ARM, macOS 15 or later with Apple silicon, and the web. **It does not run on Android, iOS or Macs with an Intel processor.** A macOS preset includes Intel unless its `binary_format/architecture` is `arm64`. If the game needs one of those, tell the user plainly, and only go on if they still want xeno.
+3. If `addons/xeno/` is already there, ask before you replace it. Then close the editor and remove the old folder first.
+4. Run this in the folder with `project.godot`. If the download fails, stop and say so. A copy from the repository does not work, because the compiled core is only in the download.
 
    ```sh
-   # Native. The editor has to be closed if xeno was installed before.
-   curl -fL -o xeno-native.zip https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip
-   unzip xeno-native.zip && rm xeno-native.zip
+   curl -fL -o xeno.zip https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip
+   unzip xeno.zip && rm xeno.zip
    ```
 
-   ```sh
-   # GDScript. Only addons/xeno is needed; the rest is tests, docs and an example.
-   xeno="$(mktemp -d)"
-   git clone --depth 1 https://github.com/RKPinata/xeno-gd "$xeno"
-   mkdir -p addons && cp -r "$xeno/addons/xeno" addons/ && rm -rf "$xeno"
-   ```
-
-4. Let Godot find the new classes. Without this, `X` is not declared on the command line:
+5. Let Godot find the new classes. Without this, `X` is not declared on the command line:
 
    ```sh
    godot --headless --path . --import
    ```
 
-   If there is no `godot` command, look for the program (on macOS, `/Applications/Godot.app/Contents/MacOS/Godot`) and use its path here and in step 5. If you cannot find it, ask the user to open the project in the editor once. The import creates a folder `.godot/`, which belongs in `.gitignore`, and `.uid` files, which belong in the repository.
-5. Check that it works. Save the script below as `xeno_check.gd` next to `project.godot`, and run `godot --headless --path . -s res://xeno_check.gd`. It prints `xeno works`. Then delete it, along with `xeno_check.gd.uid` if there is one.
+   The first run may crash at its very end, which is a bug in Godot. The import is done by then, so run it again and go on if that works.
+
+   If there is no `godot` command, look for the program (on macOS, `/Applications/Godot.app/Contents/MacOS/Godot`) and use its path here and in step 7. If you cannot find it, ask the user to open the project in the editor once. The import creates a folder `.godot/`, which belongs in `.gitignore`, and `.uid` files, which belong in the repository.
+6. If the game is exported to the web, set two options of that preset in `export_presets.cfg`: `variant/extensions_support=true` and `variant/thread_support=false`. If threads were on, ask first, because xeno has no library for a web export with threads.
+7. Check that it works. Save the script below as `xeno_check.gd` next to `project.godot`, and run `godot --headless --path . -s res://xeno_check.gd`. It prints `xeno works`. Then delete it, along with `xeno_check.gd.uid` if there is one.
 
 ```gdscript
 extends SceneTree
@@ -55,11 +46,9 @@ func _initialize():
 	quit()
 ```
 
-There is no plugin to enable and no autoload to add, so leave `project.godot` alone. Tell the user what you added and which version it is, and offer to change one value, such as the health behind a bar, as a first step, unless they already asked for a change. Do not convert a project on your own.
+There is no plugin to enable and no autoload to add, so leave `project.godot` alone. Tell the user what you added, and offer to change one value, such as the health behind a bar, as a first step, unless they already asked for a change. Do not convert a project on your own.
 
 If the user wants you to know xeno in later sessions, copy this file into the project where your skills are kept, for example `.claude/skills/xeno/SKILL.md`.
-
-The two versions can be swapped later by replacing the folder. No code changes.
 
 ## Use
 
@@ -126,7 +115,7 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
 - **Spawn nodes in `X.on_change`, not in `X.sync`.** Listeners made while a sync runs stop the next time it runs.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
-- **Main thread only.** From another thread, use `state.set_deferred("value", result)`.
+- **Write from the main thread if anything listens.** Listeners only run there. From another thread, use `state.set_deferred("value", result)`.
 - **Leave values that change every frame alone.** Positions, velocities and timers stay in plain variables. Put what the screen shows of them in a state, such as whole seconds.
 
 Keep a plain setter where one node uses a value that rarely changes. Keep Godot signals for events, such as "the player jumped".

@@ -65,24 +65,25 @@ func _has_run(entry: Entry) -> bool:
 		entry.value = value
 		return changed
 	# Every run stamps the links that it follows with a new version.
-	var stamp := entry.node.deps.version if entry.node.deps != null else 0
+	var stamp := int(ReactiveCore.link_version(entry.node.deps)) if entry.node.deps != null else 0
 	var ran := stamp != entry.stamp
 	entry.stamp = stamp
-	if entry.node is ReactiveDerived.DerivedNode:
-		entry.value = (entry.node as ReactiveDerived.DerivedNode).value
+	if entry.column == 1:
+		entry.value = entry.node.pending_value
 	return ran
 
 
 func _draw() -> void:
 	var by_node := {}
 	for entry in _entries:
-		by_node[entry.node] = entry
+		by_node[entry.node.id] = entry
 	for entry in _entries:
-		var link := entry.node.deps
+		var link = entry.node.deps
 		while link != null:
-			if by_node.has(link.dep):
-				_draw_edge(by_node[link.dep], entry)
-			link = link.next_dep
+			var id: int = ReactiveCore.link_node(link)
+			if by_node.has(id):
+				_draw_edge(by_node[id], entry)
+			link = ReactiveCore.link_next(link)
 	for entry in _entries:
 		_draw_node(entry)
 

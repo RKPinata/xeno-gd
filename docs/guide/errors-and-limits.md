@@ -13,29 +13,27 @@ xeno reports a mistake where it notices it, which is inside the addon. To find t
 | `Cannot run in a stopped scope.` | A warning. `scope.run` did nothing, because [stopping is final](./scopes.md#stopping-is-final). |
 | `Derived values read each other in a circle. One of them gets the previous value of another.` | The getter of a derived value reads a derived value that depends on it, directly or through others. Compute one of them without reading the others. |
 | `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.on_change`, `X.sync_each`, or `X.mark_changed`, for example `health.value` instead of `health`. Release builds skip the check, so changes go unnoticed and a list stays empty. |
+| `A state that has listeners was changed on another thread. They will not run until the next change on the main thread. Use set_deferred("value", ...) instead.` | The state has its new value, but what follows it is out of date. Defer the write. See [Threads](#threads). |
 | `X.sync_each needs a node to put the rows in, and functions that it can call.` | The container is `null`, for example because of a wrong path, or a function does not exist. No rows are made. |
 | `The function given to X.sync_each has to return the row, not add it.` | The function called `add_child` and returned nothing. Leave out the `add_child` and return the node. |
 | `The function given to X.sync_each has to return a node, or null for no row.` | The function returned something else, for example the item. |
 | `X.sync_each cannot sort by <ReactiveState: 3>.` | The sort key is an object, here a state without `.value`. It can be a number, a string, or an [array of several](./lists.md#sort-the-rows). |
+| `xeno itself has failed and does nothing any more. Please report it.` | A bug in xeno, not in your code. On the web, the game stops instead. Please [open an issue](https://github.com/RKPinata/xeno-gd/issues). |
 
 ## Messages from Godot
 
-The messages below come from Godot itself. When Godot cannot call a function that you passed to xeno, the cause is your callback, although the error may point inside the addon. In the GDScript version, it is reported at one of these places:
-
-- `invoke` in `reactive_runtime.gd`
-- `evaluate` in `reactive_derived.gd`, for the getter of a derived value
-- `reactive_each.gd`, for a function given to `X.sync_each`
+The messages below are Godot's own. When a function that you passed to xeno cannot be called, the cause is your callback, although the error points to xeno. It says `at: call (xeno:0)`, or names `reactive_each.gd` for a function given to `X.sync_each`. The backtrace below it shows the line in your script that created the listener, or that wrote to the state.
 
 | Message | Cause and fix |
 | --- | --- |
 | `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. A listener takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
 | `Invalid assignment of property or key 'value' with value of type 'Nil' on a base object of type 'ReactiveInt'.` | The state started as a number and [keeps that type](./state.md#when-another-type-is-written). It ignores the write, and the function that made it stops. If the value can be missing, start with `X.state()`. |
-| `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 2 from Nil to int.` | A typed parameter received `null`. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
+| `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 1.` | A typed parameter received a value that does not fit, usually `null`. The number says which parameter. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
 | `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the listener belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
 | `Trying to call an async function without "await".` | The callback contains `await`. See [below](#callbacks-cannot-await). |
 | ``Parent node is busy setting up children, `add_child()` failed.`` | `X.sync_each` was called in `_ready` of a node inside the container. Call it from the container itself or from a [node above it](./lists.md#limits). |
 | `Trying to assign value of type 'Dictionary' to a variable of type 'Array'.` | In `reactive_each.gd`: the list given to `X.sync_each` is a dictionary. Pass a function that returns an array, such as `func(): return items.value.keys()`. |
-| `Stack overflow. Check for infinite recursion in your script.` | A [chain of derived values](#long-chains-of-derived-values) is too long. |
+| `Stack overflow. Check for infinite recursion in your script.`, or `RangeError: Maximum call stack size exceeded` in the console of a browser | A [chain of derived values](#long-chains-of-derived-values) is too long. |
 
 ## Script Errors in Callbacks
 
@@ -95,11 +93,13 @@ But what if `level` changes again before the title is there? In that case, the c
 
 The callback is a lambda that calls `_load_title`. Passing `_load_title` itself to `X.on_change` would report the error, because it contains the `await`.
 
-## Main Thread Only
+## Threads
 
-Use xeno from the main thread only. **Nothing checks this.** A write from another thread runs the listeners on that thread, where they must not touch the scene tree. It can also corrupt the state that all of xeno shares.
+You can create, read, and write states and derived values on any thread. For example, a scene that loads in the background can have states of its own. What a thread reads does not count for a listener on the main thread.
 
-If a thread computes something for a state, defer the write. It then happens on the main thread:
+Listeners, on the other hand, run again only on the main thread, because they may change the scene tree. If another thread writes to a state that has listeners, the value changes, but **the listeners wait for the next change on the main thread**. Until then, the screen shows the old value, and xeno reports an error.
+
+So if a thread computes something for a state, defer the write. It then happens on the main thread, and the listeners run:
 
 ```gdscript
 var map := X.state(null)
@@ -111,22 +111,30 @@ func _build_map(): # Runs on another thread.
 
 ## Long Chains of Derived Values
 
-Derived values form a chain when each one reads the one before it. There is a limit on how long such a chain can be. There is no limit on how many derived values read the same state.
+Derived values form a chain when each one reads the one before it. The first read has to go down the whole chain, one getter inside the other, and GDScript limits how deep that can go. A chain of 400 is fine. After that:
 
-Two operations go through a chain recursively, and GDScript limits how deep that can go. From about 250 derived values, both can print `Stack underflow! (Engine Bug)` many times. The values are still correct up to these limits:
+- **From a little over 1,000 derived values,** the first read prints `Stack underflow! (Engine Bug)` many times. The value is still correct.
 
-- **The first read** fails with `Stack overflow` when a little over 500 derived values are read through each other for the first time.
+- **At a few thousand,** the first read fails with `Stack overflow`.
 
-- **Dropping the chain**, when the last reference to it goes away, fails with the same error from about 700 derived values.
+**On the web, the limit is lower,** because a browser gives the game a smaller stack. A chain of 200 works, but one of 400 ends the game.
 
-Updates, on the other hand, do not recurse.
+Later updates have no such limit, and neither does dropping the chain. There is also no limit on how many derived values read the same state.
 
 Chains this long can come from creating derived values in a loop, each reading the one before. Instead, keep the values in one array and compute the result in one getter.
 
 ## Static Variables
 
-A state in a `static var` is fine, but do not keep a derived value there. Godot clears static variables after parts of xeno are already gone. As a result, you can get a warning about leaked `ObjectDB` instances or a crash when the game quits.
+States and derived values can be in a `static var`. However, be careful with a lambda from another script. Godot 4.7.2 crashes when the game quits if a static variable still holds one, even without xeno, and a derived value holds its getter:
 
-Keep the derived value on a node or an autoload instead. If it has to be static, set the variable to `null` before the game quits.
+<!-- given: var Totals -->
+<!-- given: var helmet := X.state(2) -->
+```gdscript
+func _ready():
+	# Wrong: the lambda is from this script, and the variable is in another one.
+	Totals.armor = X.derived(func(): return helmet.value + 1)
+```
 
-A scope in a `static var` also causes the leak warning if listeners in it are still active when the game quits. To avoid this, call `stop()` on it first.
+To avoid this, create the derived value in the script that has the variable, or pass a method instead of a lambda. You can also set the variable to `null` before the game quits.
+
+For a scope in a `static var`, call `stop()` before the game quits. If listeners in it are still active then, Godot warns about leaked `ObjectDB` instances.

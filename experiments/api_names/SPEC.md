@@ -1,6 +1,6 @@
 # Spec: `state`, `derived`, `from` and `effect`
 
-Status: a proposal, nothing is built. [README](README.md) explains the names. [`prototype.patch`](prototype.patch) has the parts that are new, for the GDScript version. "Must" marks what a test has to check.
+Status: a proposal, nothing is built. [README](README.md) explains the names. [`prototype.patch`](prototype.patch) has the parts that are new, for the version in GDScript that xeno had then. It applies to commit `5674c64`. "Must" marks what a test has to check.
 
 ## Goal
 
@@ -154,17 +154,16 @@ Outside `experiments/`, `X.sync(` appears 467 times in 72 files, and `X.on_chang
 Each step can be merged on its own.
 
 1. **O3**, the new owner rule, still under the name `X.sync`. It fixes a real trap, whatever happens to the rest.
-2. **`X.from`** in the GDScript version, with a test for each of F1 to F9.
+2. **`X.from`**, with a test for each of F1 to F9.
 3. **Rename** `X.sync` to `X.effect` in the addon, tests, docs, example and skill.
-4. **The native version.** Owners and `X.from` are GDScript on top of the core, in `native/addon`.
-5. **Remove `X.on_change`**, after the example game was rewritten without it. If that turns out worse, it stays.
+4. **Remove `X.on_change`**, after the example game was rewritten without it. If that turns out worse, it stays.
 
-It is done when the tests, the examples in the docs and the fuzzer pass on both versions, and the example game uses nothing that was removed.
+It is done when the tests, the examples in the docs and the fuzzers pass, and the example game uses nothing that was removed.
 
 ## To Decide
 
 | Question | Suggestion |
 | --- | --- |
-| Can `X.on_change` go? | Yes, but last, see step 5 |
+| Can `X.on_change` go? | Yes, but last, see step 4 |
 | Is the price of O3 worth it? | Yes. Spawning in an effect is common, and fails without an error |
 | What is `X.sync_each` called? | Left for later |

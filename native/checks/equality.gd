@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks that a change is a change exactly when is_same() says so, for every pair of many values
 ## of every type.
-##   godot --headless --path DIR -s res://tools/fuzz/equality.gd
+##   godot --headless --path DIR -s res://checks/equality.gd
 
 
 func _initialize() -> void:
@@ -28,7 +28,8 @@ func _initialize() -> void:
 			var expected: int = 1 if is_same(a, b) else 2
 			for derived: bool in [false, true]:
 				var runs: Array[int] = [0]
-				var state: ReactiveState = X.state([a] if derived else a)
+				var state: ReactiveAny = X.state()  # Holds any type.
+				state.value = [a] if derived else a
 				var source: Variant = X.derived(func() -> Variant: return state.value[0]) if derived else state
 				var scope: ReactiveScope = X.scope(func() -> void:
 					X.sync(func() -> void:
