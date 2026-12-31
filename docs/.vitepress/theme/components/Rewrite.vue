@@ -102,10 +102,10 @@ onBeforeUnmount(() => { clearTimeout(timer); watcher?.disconnect(); measure?.dis
 const count = (which: (line: Line) => boolean) => LINES.filter((line) => !line.code.startsWith('#') && which(line)).length
 const title = computed(() => (isThere.value ? ['With xeno', count((line) => !goes(line))] : ['In plain Godot', count(() => true)]))
 const sentence = computed(() => ({
-  hand: 'A health bar that follows an enemy, wired by hand.',
-  loose: 'The red lines only keep the two in sync.',
-  fallen: 'The red lines only keep the two in sync.',
-  xeno: 'The same bar. It updates whenever a value that it reads changes.',
+  hand: 'An enemy and its health bar, connected with signals.',
+  loose: 'The red lines only keep the bar in sync. xeno does that for you.',
+  fallen: 'The red lines only keep the bar in sync. xeno does that for you.',
+  xeno: 'The same bar. It updates when `health` or `max_health` changes.',
 }[phase.value]))
 </script>
 
@@ -118,7 +118,7 @@ const sentence = computed(() => ({
         <code v-html="paint(isThere && line.xeno ? line.xeno : line.code)" />
       </p>
     </div>
-    <Controls class="controls" label="In plain Godot or with xeno" :sentence="sentence" :actions="[{ label: phase === 'hand' ? 'Switch to xeno' : 'Switch back', run: swap }]" />
+    <Controls class="controls" label="In plain Godot or with xeno" :sentence="sentence" :actions="[{ label: phase === 'hand' ? 'Show it with xeno' : 'Show plain Godot', run: swap }]" />
   </div>
 </template>
 
