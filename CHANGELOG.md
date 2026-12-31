@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - [Instructions for coding agents](skills/xeno-report/SKILL.md) that find out whether a problem comes from xeno, and draft the issue. [How to use them](CONTRIBUTING.md#report-a-bug).
 - `addons/xeno/VERSION`, which says which version you have.
 
+## 0.2.1 - 2026-12-31
+
+### Fixed
+
+- xeno works in Godot 4.5 again. In 0.2.0, its scripts did not compile there.
+- The download no longer holds the library for Windows twice.
+
 ## 0.2.0 - 2026-12-31
 
 ### Added

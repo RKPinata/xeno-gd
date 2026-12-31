@@ -26,7 +26,7 @@ python3 tools/fuzz/more.py                  # and with owners, errors and made v
 
 To run only some of the checks, add their names, such as `native/checks/run.sh threads deep`. The first comment in each says what it is about.
 
-CI runs the tests and both fuzzers on every pull request, on Linux. The checks only run [for a release](#release-it), so run them on your machine.
+CI runs the tests and both fuzzers on every pull request, on Linux. Of the checks, it runs a few in the oldest Godot that xeno supports, because the tests need a newer one. The others only run [for a release](#release-it), so run them on your machine.
 
 ## Build it for the web
 
@@ -70,8 +70,8 @@ The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `r
 
 One machine cannot build the core for every system, so CI does. It builds, tests and packs all of them:
 
-- **To publish,** push a tag such as `v0.1.0`.
-- **To try it first,** put `[release]` in the title of a pull request, such as `[release] 0.2.0`. It builds then, and again after each push, but publishes nothing. Take it out to stop that.
-- **For any branch,** start the workflow by hand: `gh workflow run release.yml --ref my-branch`.
+- **To publish,** put the new version and its date at the top of `CHANGELOG.md`, in a pull request with `[release]` in its title, such as `[release] 0.3.0`. It builds then, and again after each push. Merging it builds once more, and makes the tag and the release.
+- **Without `[release]`,** merging publishes nothing, so `main` can be ahead of the latest release.
+- **To only try a branch,** start the workflow by hand, on GitHub under Actions, Release, "Run workflow", or with `gh workflow run release.yml --ref my-branch`.
 
 The run has the finished addon as `xeno`, to try in a project. The Mac build can wait ten minutes or more for a free machine.

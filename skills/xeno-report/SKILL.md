@@ -34,7 +34,7 @@ done
 ```
 
 - **If `diff` prints nothing,** the game has the latest release. Both will give the same result.
-- **The version** is in `addons/xeno/VERSION`. Without that file, it is 0.2.0 if `addons/xeno/x.gd` has `func effect`, and older if not.
+- **The version** is in `addons/xeno/VERSION`. Without that file, it is 0.2.0 or 0.2.1 if `addons/xeno/x.gd` has `func effect`, and older if not.
 - **An import may crash at its very end.** That is a bug in Godot and does no harm here.
 - **If there is no `godot` command,** look for the program (on macOS, `/Applications/Godot.app/Contents/MacOS/Godot`).
 
@@ -80,7 +80,7 @@ done
 
 Without `--quit-after`, a script that stops at an error never ends. If it prints neither `PASS` nor `FAIL`:
 
-- **Godot crashed:** that counts as `FAIL`.
+- **Godot crashed, or a file in `addons/xeno` does not compile:** that counts as `FAIL`. xeno may not work in this version of Godot.
 - **A function is not found on one version:** it was renamed or removed. [The changelog](https://github.com/RKPinata/xeno-gd/blob/main/CHANGELOG.md) has the new name. Use it in the copy for that version.
 - **Anything else:** the script is wrong. Fix it first.
 
@@ -90,7 +90,7 @@ Without `--quit-after`, a script that stops at an error never ends. If it prints
 | --- | --- | --- |
 | `PASS` | `PASS` | Not reproduced. Compare the script with the game: owners, the order of writes, nodes that are freed, writes inside an effect. After five tries, tell the user what you ruled out. No issue. |
 | `FAIL` | `PASS` | Already fixed. Offer to update xeno, following the xeno skill. Name what the changelog lists under "Changed" and "Removed" since the installed version. No issue. |
-| `FAIL` | `FAIL` | Check that the script expects what the docs promise. Then look in [the changelog](https://github.com/RKPinata/xeno-gd/blob/main/CHANGELOG.md): if it is under "Unreleased", the next release fixes it, so there is no issue. Otherwise it is a bug. If the changelog says that a version you ran has fixed it, the issue should mention that. |
+| `FAIL` | `FAIL` | Check that the script expects what the docs promise. Then look in [the changelog](https://github.com/RKPinata/xeno-gd/blob/main/CHANGELOG.md): if it is under "Unreleased", or a version that is newer than the latest release, the next release fixes it, so there is no issue. Otherwise it is a bug. If the changelog says that a version you ran has fixed it, the issue should mention that. |
 | `PASS` | `FAIL` | The latest release broke it. It is a bug. Say so in the issue, and advise against updating. |
 
 Tell the user the result in a sentence or two, with a way around it in the game if there is one. **Before you suggest an update or a way around it, try it in a copy of the game.** The script only shows one problem, and the game may have another.
