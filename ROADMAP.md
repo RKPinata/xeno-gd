@@ -22,12 +22,7 @@ An `Object` type would not say which class it holds. [A class of your own](docs/
 
 `ReactiveVector2`, `ReactiveVector2i`, `ReactiveVector3` and `ReactiveColor`.
 
-GDScript version:
-
-- [ ] A class for each in `addons/xeno/`, like `reactive_int.gd`
-- [ ] A line for each in `X.state`
-
-Native version, in the same pull request, so that the two keep behaving alike:
+The core:
 
 - [ ] `classes.blood`: register the classes, pick them in `object_of`, and let `holds` be more than the first four types
 - [ ] `classes.blood`: [the conversions](SPEC.md#conversions), and [refuse text that is not a color](SPEC.md#text-that-is-not-a-color)
@@ -45,7 +40,7 @@ Tests and docs:
 
 `ReactiveVector3i`, `ReactiveStringName` and `ReactiveNodePath`, with the same list of work as step 1.
 
-The native version can already turn a `StringName` or a `NodePath` into a `String`. This step needs the other directions.
+The core can already turn a `StringName` or a `NodePath` into a `String`. This step needs the other directions.
 
 ## Step 3: Arrays and Dictionaries
 
@@ -60,6 +55,6 @@ To decide first:
 
 ## Done Means
 
-- [The tests in the spec](SPEC.md#tests) are there, and all tests pass on both versions. For the native one, put `[native]` in the title of the pull request.
+- [The tests in the spec](SPEC.md#tests) are there, and all tests pass, [in a browser](native/README.md#build-it-for-the-web) too.
 - Every example in the docs compiles.
-- `native/fuzz/compare.py` finds no difference between the two versions.
+- [The checks of the core](native/README.md#check-it) and both fuzzers find nothing.

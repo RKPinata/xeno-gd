@@ -96,4 +96,4 @@ A value cannot say why it changed. In the prototype, a "Level up!" that followed
 - The wrong fallback is easy to miss. With `0` above, every monster would be enraged while there is no player.
 - Godot does not say when a node joins or leaves a group while it is in the tree, so `X.from` does not notice.
 - Watching groups makes adding nodes slower: 26 µs for each of 500 nodes in the group, and 2.6 µs for others.
-- The prototype was only tried with the GDScript version.
+- The prototype was only tried with the version in GDScript, which is gone. The owners it changes are still in `addons/xeno/reactive_runtime.gd`.

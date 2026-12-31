@@ -2,7 +2,7 @@
 
 What a state with a type does, for the types that exist and the ones that are planned. [ROADMAP.md](ROADMAP.md) says which come when. For how to use them, read [the guide](docs/guide/state.md#give-the-value-a-type).
 
-Both versions of xeno follow this spec. [Where they differ](#where-the-versions-differ) is listed at the end. What it says about Godot was measured in 4.7.2.
+What this spec says about Godot was measured in 4.7.2.
 
 ## Goals
 
@@ -77,8 +77,7 @@ Two components are two writes, and listeners run after each. To run them once, w
 
 For text that it cannot read, Godot prints an error and gives black. `JSON.stringify` writes a color as such text: `(1.0, 0.0, 0.0, 1.0)`. A color that was saved as plain JSON therefore comes back black.
 
-- **GDScript version:** the state turns black. Godot converts the text before xeno sees it, so this cannot be prevented.
-- **Native version:** the write is refused, and the state keeps its color. `Color.from_string` tells the two apart, because it gives back a default of our choice for text that it cannot read.
+xeno refuses such a write, and the state keeps its color. `Color.from_string` tells the two apart, because it gives back a default of our choice for text that it cannot read.
 
 The docs warn about this where they describe saving as JSON.
 
@@ -91,18 +90,9 @@ Once a type has its class, a state that starts with it can no longer hold `null`
 
 So each new type goes in the changelog under "Changed", and types that are ready together are released together.
 
-## Where the Versions Differ
-
-| | GDScript | Native |
-| --- | --- | --- |
-| Text written to a number | Converted by Godot, to `0` if it is not a number | Refused |
-| Text that is not a color | Black | Refused |
-| `X.state(1) is ReactiveAny` | `false` | `true`: the typed classes extend `ReactiveAny` |
-| Completing `.value` without a class written down | No | Yes |
-
 ## Tests
 
-Each type needs a test for each of these, in `tests/`, which runs on both versions:
+Each type needs a test for each of these, in `tests/`:
 
 - `X.state` picks its class, and `:=` infers its type.
 - Every conversion in the table, and that an equal value after converting is no change.
