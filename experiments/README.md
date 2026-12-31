@@ -17,6 +17,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
 | [All of xeno in Blood](../native) | Grew into xeno's native version |
 | [Huge crowds](crowd) | Shelved as a separate problem |
+| [Names for a smaller API](api_names) | A proposal: `state`, `derived`, `from` and `effect` |
 
 ## `X.sync_each`
 
