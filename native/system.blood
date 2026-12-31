@@ -32,11 +32,11 @@ pub fn system_method(at: u64, op: Op, me: u64, args: u64) -> Var needs { std.Uns
 
 /// The id of the node in argument `i`, 0 if it isn't one.
 pub fn id_arg(at: u64, args: u64, i: u64) -> u64 needs { std.Unsafe, Gd } {
-    let node = var_at(word(args + i * 8))
+    let node = var_at(argument(args, i))
     if node.kind != T_OBJECT { return 0 }
     let id = NIL
     let error = CallError { error: 0, argument: 0, expected: 0 }
-    Gd.call_var(api(at).call_var, mut node, api(at).n_get_id, 0, 0, mut id, mut error)
+    Gd.call_var(api(at).call_var, mut node, address(api(at).n_get_id), address(0), 0, mut id, mut error)
     if id.kind == T_INT { return id.a }
     Gd.free_var(api(at).free_var, mut id)
     0
@@ -79,7 +79,7 @@ priv fn Graph.from_link(mut g: Graph, op: Op, l: u64, sub: u64, args: u64, syste
             return .Some(link_or_null(next))
         },
         .CheckDirty => { return .Some(truth(g.pull(l, sub, true))) },
-        .Propagate => g.push(l, var_at(word(args + 8)).a & 1 == 1, true),
+        .Propagate => g.push(l, var_at(argument(args, 1)).a & 1 == 1, true),
         _ => g.shallow_push(l, true),
     }
     .Some(NIL)
@@ -117,7 +117,7 @@ pub fn Graph.leave_system(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
 priv fn Graph.call_system(mut g: Graph, n: u64, method: u64) -> Var needs { std.Unsafe, Gd } {
     let node = g.object_of(n)
     // A Callable is the name of a method and the id of an object. This one borrows the name.
-    let result = g.call(Fun { a: word(method), b: g.it.nodes[n].value.a }, [node])
+    let result = g.call(Fun { a: address_at(method), b: g.it.nodes[n].value.a }, [node])
     g.trash(node)
     result
 }

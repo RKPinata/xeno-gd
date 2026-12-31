@@ -1,55 +1,60 @@
 /// Calls into Godot. All of them go through function pointers that Godot hands out.
+///
+/// An address is a u64 in here, on every system. Godot's own have four bytes on the web and eight
+/// elsewhere, so what it takes and gives is a `CSize`, and `address` makes one.
 namespace xeno_core
 
 pub extern service Gd {
     // By what they do.
     @indirect fn own_var(fp: u64, mut to: Var, from: Var)
-    @indirect fn copy_var(fp: u64, to: u64, from: Var)
+    @indirect fn copy_var(fp: u64, to: std.ffi.CSize, from: Var)
     @indirect fn free_var(fp: u64, mut v: Var)
     @indirect fn same_content(fp: u64, x: Var, y: Var) -> u8
-    @indirect fn call_var(fp: u64, mut callable: Var, method: u64, args: u64, count: i64, mut result: Var, mut error: CallError)
+    @indirect fn call_var(fp: u64, mut callable: Var, method: std.ffi.CSize, args: std.ffi.CSize, count: i64, mut result: Var, mut error: CallError)
     @indirect fn stringify(fp: u64, v: Var, mut to: Word)
     @indirect fn own_fun(fp: u64, mut to: Fun, args: Word)
     @indirect fn free_fun(fp: u64, mut f: Fun)
-    @indirect fn ask_fun(fp: u64, f: Fun, args: u64, mut answer: i64, count: i32)
-    @indirect fn var_to_fun(fp: u64, mut to: Fun, from: u64)
+    @indirect fn ask_fun(fp: u64, f: Fun, args: std.ffi.CSize, mut answer: i64, count: i32)
+    @indirect fn var_to_fun(fp: u64, mut to: Fun, from: std.ffi.CSize)
     @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
     @indirect fn fun_to_var(fp: u64, mut to: Var, from: Fun)
     @indirect fn text_to_var(fp: u64, mut to: Var, text: Word)
-    @indirect fn object_to_var(fp: u64, to: u64, object: Word)
+    @indirect fn object_to_var(fp: u64, to: std.ffi.CSize, object: Word)
     @indirect fn object_to_own(fp: u64, mut to: Var, object: Word)
-    @indirect fn make_object(fp: u64, name: u64) -> u64
-    @indirect fn set_instance(fp: u64, object: u64, name: u64, instance: u64)
-    @indirect fn tell_object(fp: u64, method: u64, object: u64, args: u64, result: u64)
-    @indirect fn ask_object(fp: u64, method: u64, object: u64, args: u64, mut answer: u8)
-    @indirect fn instance_id(fp: u64, object: u64) -> u64
-    @indirect fn object_with(fp: u64, id: u64) -> u64
+    @indirect fn make_object(fp: u64, name: std.ffi.CSize) -> std.ffi.CSize
+    @indirect fn set_instance(fp: u64, object: std.ffi.CSize, name: std.ffi.CSize, instance: std.ffi.CSize)
+    @indirect fn tell_object(fp: u64, method: std.ffi.CSize, object: std.ffi.CSize, args: std.ffi.CSize, result: std.ffi.CSize)
+    @indirect fn ask_object(fp: u64, method: std.ffi.CSize, object: std.ffi.CSize, args: std.ffi.CSize, mut answer: u8)
+    @indirect fn instance_id(fp: u64, object: std.ffi.CSize) -> u64
+    @indirect fn object_with(fp: u64, id: u64) -> std.ffi.CSize
     @indirect fn free_word(fp: u64, mut w: Word)
-    @indirect fn add_text(fp: u64, to: u64, text: Word)
-    @indirect fn add_cstr(fp: u64, to: u64, text: std.ffi.CStr)
-    @indirect fn to_utf8(fp: u64, text: u64, to: u64, room: i64) -> i64
-    @indirect fn print_bytes(fp: u64, what: u64, function: std.ffi.CStr, file: std.ffi.CStr, line: i32, notify: u8)
+    @indirect fn add_text(fp: u64, to: std.ffi.CSize, text: Word)
+    @indirect fn add_cstr(fp: u64, to: std.ffi.CSize, text: std.ffi.CStr)
+    @indirect fn to_utf8(fp: u64, text: std.ffi.CSize, to: std.ffi.CSize, room: i64) -> i64
+    @indirect fn print_bytes(fp: u64, what: std.ffi.CSize, function: std.ffi.CStr, file: std.ffi.CStr, line: i32, notify: u8)
     @indirect fn print(fp: u64, what: std.ffi.CStr, function: std.ffi.CStr, file: std.ffi.CStr, line: i32, notify: u8)
     // By shape, for looking things up and registering classes.
-    @indirect fn find(fp: u64, name: std.ffi.CStr) -> u64
-    @indirect fn new_name(fp: u64, to: u64, text: std.ffi.CStr, is_static: u8)
-    @indirect fn new_text(fp: u64, to: u64, text: std.ffi.CStr)
-    @indirect fn tool(fp: u64, kind: u32) -> u64
-    @indirect fn constructor(fp: u64, kind: u32, index: i32) -> u64
-    @indirect fn method(fp: u64, kind: u32, name: u64, hash: i64) -> u64
-    @indirect fn bound(fp: u64, class: u64, name: u64, hash: i64) -> u64
-    @indirect fn singleton(fp: u64, name: u64) -> u64
-    @indirect fn alloc(fp: u64, bytes: u64) -> u64
+    @indirect fn find(fp: u64, name: std.ffi.CStr) -> std.ffi.CSize
+    @indirect fn new_name(fp: u64, to: std.ffi.CSize, text: std.ffi.CStr, is_static: u8)
+    @indirect fn new_text(fp: u64, to: std.ffi.CSize, text: std.ffi.CStr)
+    @indirect fn tool(fp: u64, kind: u32) -> std.ffi.CSize
+    @indirect fn constructor(fp: u64, kind: u32, index: i32) -> std.ffi.CSize
+    @indirect fn method(fp: u64, kind: u32, name: std.ffi.CSize, hash: i64) -> std.ffi.CSize
+    @indirect fn bound(fp: u64, class: std.ffi.CSize, name: std.ffi.CSize, hash: i64) -> std.ffi.CSize
+    @indirect fn singleton(fp: u64, name: std.ffi.CSize) -> std.ffi.CSize
+    @indirect fn alloc(fp: u64, bytes: std.ffi.CSize) -> std.ffi.CSize
+    // Its size is an i64, which `[u8]` only has where the editor runs.
     @indirect fn load_help(fp: u64, xml: [u8])
-    @indirect fn free(fp: u64, block: u64)
-    @indirect fn three(fp: u64, a: u64, b: u64, c: u64)
-    @indirect fn four(fp: u64, a: u64, b: u64, c: u64, d: u64)
-    @indirect fn five(fp: u64, a: u64, b: u64, c: u64, d: u64, e: u64)
-    @indirect fn constant(fp: u64, lib: u64, class: u64, group: u64, name: u64, value: i64, is_bitfield: u8)
-    @indirect fn two(fp: u64, a: u64, b: u64)
+    @indirect fn free(fp: u64, block: std.ffi.CSize)
+    @indirect fn three(fp: u64, a: std.ffi.CSize, b: std.ffi.CSize, c: std.ffi.CSize)
+    @indirect fn four(fp: u64, a: std.ffi.CSize, b: std.ffi.CSize, c: std.ffi.CSize, d: std.ffi.CSize)
+    @indirect fn five(fp: u64, a: std.ffi.CSize, b: std.ffi.CSize, c: std.ffi.CSize, d: std.ffi.CSize, e: std.ffi.CSize)
+    @indirect fn constant(fp: u64, lib: std.ffi.CSize, class: std.ffi.CSize, group: std.ffi.CSize, name: std.ffi.CSize, value: i64, is_bitfield: u8)
+    @indirect fn two(fp: u64, a: std.ffi.CSize, b: std.ffi.CSize)
 }
 
-/// A pointer-sized thing that Godot wants a pointer to: an object, a String or a StringName.
+/// A pointer-sized thing that Godot wants a pointer to: an object, a String or a StringName. On the
+/// web, Godot only uses the first half, and the rest stays 0.
 @repr(C) @derive(Copy)
 pub struct Word { w: u64 }
 
@@ -132,6 +137,31 @@ pub const T_DICTIONARY: u32 = 27  // then arrays, up to the last type
 @inline
 pub fn api(at: u64) -> Api needs { std.Unsafe } { std.ffi.Ptr.from_raw<Api>(at).read() }
 
+// ---- memory. `word` and `put` are for our own, and always eight bytes.
+
+/// How many bytes an address of Godot's takes.
+pub const WIDTH: u64 = if std.os.target() is .Wasm { 4 } else { 8 }
+
+@inline(always)
+pub fn address(at: u64) -> std.ffi.CSize { std.ffi.CSize.from_u64(at) }
+
+/// The address in the bits of a value. On the web, what is behind it can be anything.
+@inline(always)
+pub fn address_in(bits: u64) -> u64 { if std.os.target() is .Wasm { bits & 0xffff_ffff } else { bits } }
+
+/// Reads an address of Godot's.
+@inline(always)
+pub fn address_at(at: u64) -> u64 needs { std.Unsafe } {
+    if std.os.target() is .Wasm { std.ffi.Ptr.from_raw<u32>(at).read().to_u64() } else { word(at) }
+}
+@inline(always)
+pub fn put_address(at: u64, value: u64) needs { std.Unsafe } {
+    if std.os.target() is .Wasm { put32(at, value.to_u32()) } else { put(at, value) }
+}
+/// Godot passes arguments as a list of addresses.
+@inline(always)
+pub fn argument(args: u64, i: u64) -> u64 needs { std.Unsafe } { address_at(args + i * WIDTH) }
+
 @inline
 pub fn put(at: u64, value: u64) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(at).write(value) }
 @inline
@@ -169,7 +199,7 @@ pub fn same(at: u64, x: Var, y: Var) -> bool needs { std.Unsafe, Gd } {
             p == q || (p != p && q != q)
         },
         // Objects, dictionaries and arrays: their first word says which one it is.
-        _ => if x.kind == T_OBJECT || x.kind >= T_DICTIONARY { x.a == y.a } else { Gd.same_content(api(at).same_content, x, y) != 0 },
+        _ => if x.kind == T_OBJECT { x.a == y.a } else if x.kind >= T_DICTIONARY { address_in(x.a) == address_in(y.a) } else { Gd.same_content(api(at).same_content, x, y) != 0 },
     }
 }
 
@@ -178,26 +208,26 @@ pub fn same(at: u64, x: Var, y: Var) -> bool needs { std.Unsafe, Gd } {
 @inline
 pub fn hide_freed(at: u64, to: u64) needs { std.Unsafe, Gd } {
     let v = var_at(to)
-    if v.kind == T_OBJECT && v.a >> 63 == 0 && Gd.object_with(api(at).object_with, v.a) == 0 { put_var(to, NIL) }
+    if v.kind == T_OBJECT && v.a >> 63 == 0 && Gd.object_with(api(at).object_with, v.a).to_u64() == 0 { put_var(to, NIL) }
 }
 
 /// `to` is a Variant that holds null, so its bits can be written over.
 @inline
 pub fn give(at: u64, to: u64, v: Var) needs { std.Unsafe, Gd } {
-    if v.is_plain() { put_var(to, v) } else { Gd.copy_var(api(at).copy_var, to, v) }
+    if v.is_plain() { put_var(to, v) } else { Gd.copy_var(api(at).copy_var, address(to), v) }
 }
 
 @inline
 pub fn is_valid(at: u64, f: Fun) -> bool needs { std.Unsafe, Gd } {
     if f.is_empty() { return false }
     let answer = 0i64
-    Gd.ask_fun(api(at).fun_is_valid, f, 0, mut answer, 0)
+    Gd.ask_fun(api(at).fun_is_valid, f, address(0), mut answer, 0)
     answer & 1 == 1
 }
 
 pub fn argument_count(at: u64, f: Fun) -> i64 needs { std.Unsafe, Gd } {
     let answer = 0i64
-    Gd.ask_fun(api(at).fun_arguments, f, 0, mut answer, 0)
+    Gd.ask_fun(api(at).fun_arguments, f, address(0), mut answer, 0)
     answer
 }
 
@@ -250,7 +280,7 @@ priv fn wait_for_graph(at: u64, tries: u64) -> bool needs { std.Unsafe, Gd } {
         put(a.holder, FAILED)
         return false
     }
-    if tries > 50 { Gd.tell_object(a.ask_object, a.delay, a.os, a.delay_args, 0) }
+    if tries > 50 { Gd.tell_object(a.ask_object, address(a.delay), address(a.os), address(a.delay_args), address(0)) }
     true
 }
 
@@ -296,9 +326,9 @@ pub fn Graph.call(mut g: Graph, f: Fun, args: [Var]) -> Var needs { std.Unsafe, 
     if count > 0 {
         // Two pointers, then two values.
         block = g.it.bins[0].scratch.pop() ?? 0
-        if block == 0 { block = Gd.alloc(api(at).alloc, 64) }
+        if block == 0 { block = Gd.alloc(api(at).alloc, address(64)).to_u64() }
         for i in 0..count {
-            put(block + i * 8, block + 16 + i * 24)
+            put_address(block + i * WIDTH, block + 16 + i * 24)
             put_var(block + 16 + i * 24, args[i])
         }
     }
@@ -309,7 +339,7 @@ pub fn Graph.call(mut g: Graph, f: Fun, args: [Var]) -> Var needs { std.Unsafe, 
     let callable = Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b }
     // Checked even for a callback without arguments: what is bound to it may not fit.
     let error = CallError { error: 0, argument: 0, expected: 0 }
-    Gd.call_var(api(at).call_var, mut callable, api(at).n_call, block, count.to_i64(), mut result, mut error)
+    Gd.call_var(api(at).call_var, mut callable, address(api(at).n_call), address(block), count.to_i64(), mut result, mut error)
     if error.error != 0 { report_call(at, callable, error) }
     if result.kind == T_OBJECT { refuse_await(at, mut result) }
     g = wake_again(at)
@@ -355,29 +385,29 @@ priv fn report_call(at: u64, callable: Var, error: CallError) needs { std.Unsafe
 priv struct Text { at: u64, block: u64 }
 
 priv fn Text.new(at: u64) -> Text needs { std.Unsafe, Gd } {
-    let block = Gd.alloc(api(at).alloc, 8)
+    let block = Gd.alloc(api(at).alloc, address(8)).to_u64()
     put(block, 0)
     Text { at, block }
 }
-priv fn Text.add(t: Text, more: std.ffi.CStr) needs { std.Unsafe, Gd } { Gd.add_cstr(api(t.at).add_cstr, t.block, more) }
+priv fn Text.add(t: Text, more: std.ffi.CStr) needs { std.Unsafe, Gd } { Gd.add_cstr(api(t.at).add_cstr, address(t.block), more) }
 priv fn Text.add_var(t: Text, v: Var) needs { std.Unsafe, Gd } {
     let more = Word { w: 0 }
     Gd.stringify(api(t.at).stringify, v, mut more)
-    Gd.add_text(api(t.at).add_text, t.block, more)
+    Gd.add_text(api(t.at).add_text, address(t.block), more)
     Gd.free_word(api(t.at).free_text, mut more)
 }
 /// Prints it as a script error, and lets go of it.
 priv fn Text.report(t: Text) needs { std.Unsafe, Gd } {
     let a = api(t.at)
-    let size = Gd.to_utf8(a.to_utf8, t.block, 0, 0).to_u64()
-    let bytes = Gd.alloc(a.alloc, size + 1)
-    let _ = Gd.to_utf8(a.to_utf8, t.block, bytes, size.to_i64())
+    let size = Gd.to_utf8(a.to_utf8, address(t.block), address(0), 0).to_u64()
+    let bytes = Gd.alloc(a.alloc, address(size + 1)).to_u64()
+    let _ = Gd.to_utf8(a.to_utf8, address(t.block), address(bytes), size.to_i64())
     put8(bytes + size, 0)
-    Gd.print_bytes(a.print_script_error, bytes, c"call", c"xeno", 0, 0)
-    Gd.free(a.free, bytes)
-    let gone = Word { w: word(t.block) }
+    Gd.print_bytes(a.print_script_error, address(bytes), c"call", c"xeno", 0, 0)
+    Gd.free(a.free, address(bytes))
+    let gone = Word { w: address_at(t.block) }
     Gd.free_word(a.free_text, mut gone)
-    Gd.free(a.free, t.block)
+    Gd.free(a.free, address(t.block))
 }
 
 /// Prints an error. Printing can run a script's `Logger`, so nobody may hold the graph meanwhile.
@@ -391,7 +421,7 @@ priv fn refuse_await(at: u64, mut result: Var) needs { std.Unsafe, Gd } {
     // Only RefCounted objects have this bit in their id. Another object may be freed by now.
     if result.a >> 63 == 0 { return }
     let awaits = 0u8
-    Gd.ask_object(api(at).ask_object, api(at).is_class, result.b, api(at).function_state_args, mut awaits)
+    Gd.ask_object(api(at).ask_object, address(api(at).is_class), address(address_in(result.b)), address(api(at).function_state_args), mut awaits)
     if awaits != 0 {
         Gd.print(api(at).print_script_error, c"Trying to call an async function without \"await\".", c"call", c"xeno", 0, 0)
         Gd.free_var(api(at).free_var, mut result)
