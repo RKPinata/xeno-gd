@@ -5,7 +5,7 @@
   </picture>
 </a>
 
-xeno is an addon for Godot 4. You write once what a health bar, a label or a menu shows, and it follows your game from then on, without a setter and a signal for every value. You write GDScript, and the core is native.
+xeno is an addon for Godot 4. You write once what a health bar, a label or a menu shows, and it follows your game from then on. It is easier to write than signals, harder to get wrong, and about as fast. You write GDScript, and the core is native.
 
 <p align="center">
   <a href="https://xeno-gd.vercel.app/"><b>Website</b></a> ·
@@ -46,7 +46,6 @@ class_name Enemy
 extends Node2D
 
 signal health_changed
-signal max_health_changed
 
 var health := 100:
 	set(new_health):
@@ -55,10 +54,10 @@ var health := 100:
 var max_health := 100:
 	set(new_max):
 		max_health = new_max
-		max_health_changed.emit()
+		health_changed.emit()
 ```
 
-<!-- given: class Enemy extends Node: signal health_changed; signal max_health_changed; var health := 100; var max_health := 100 -->
+<!-- given: class Enemy extends Node: signal health_changed; var health := 100; var max_health := 100 -->
 ```gdscript
 # health_bar.gd
 extends ProgressBar
@@ -67,7 +66,6 @@ extends ProgressBar
 
 func _ready():
 	enemy.health_changed.connect(_update)
-	enemy.max_health_changed.connect(_update)
 	_update()
 
 func _update():
@@ -127,10 +125,10 @@ A HUD shows 100 values, and one of them changes. How long until its label is rig
 | | Time | You write |
 | --- | --- | --- |
 | **xeno** | **0.7 µs** | one `X.effect` for each label |
-| A signal for each value | 0.7 µs | a setter, a signal and a connection for each label |
-| One signal that refreshes the HUD | 18 µs | one signal, and a function that writes all 100 labels |
+| A signal for each value | 0.7 µs | a setter, a signal and a connection for each value |
+| One signal that refreshes the HUD | 18 µs | a setter for each value, one signal, and a function that writes all 100 labels |
 
-It is as fast as wiring every label by hand, and 25 times faster than refreshing all of them. [Performance](docs/guide/performance.md) has the other measurements, and how to run them yourself.
+xeno is about as fast as updating that one label by hand, and you write no setters, signals or connections. [Performance](docs/guide/performance.md) has the other measurements, and how to run them yourself.
 
 xeno suits UI and game state: HUDs, menus, inventories, settings. A value that changes on every frame, such as a position, gains nothing from it, so keep that in a plain variable. [Errors and limits](docs/guide/errors-and-limits.md) lists what xeno cannot do.
 

@@ -2,19 +2,7 @@
 
 ## Basic Example
 
-In a Godot script, the health of a player is usually a plain variable:
-
-```gdscript
-# player.gd
-class_name Player
-extends Node2D
-
-var health := 100
-```
-
-A health bar can read `player.health` at any time, but it cannot follow it. When the player takes damage, nothing tells the bar, so the bar keeps showing the old number.
-
-For a value that others should follow, use a **state** instead. A state is an object that holds one value:
+`X.state` creates a **state**: an object that holds one value. Use it for a value that other code shows or reacts to, such as the player's health:
 
 ```gdscript
 # player.gd
@@ -27,9 +15,9 @@ func take_damage(amount: int):
 	health.value -= amount
 ```
 
-`X.state` takes the first value. After that, `.value` reads and writes what the state holds, and the usual operators such as `-=` work on it. Without an argument, `X.state()` starts as `null`.
+Give `X.state` the first value. After that, you read and write it with `.value`, and operators such as `-=` work too. `X.state()` with no first value starts as `null`.
 
-Now the bar can follow the health:
+A health bar can now show the health, and update when it changes:
 
 <!-- given: class Player extends Node: var health := X.state(100) -->
 ```gdscript
@@ -44,15 +32,15 @@ func _ready():
 	)
 ```
 
-Here, `X.effect` creates an effect. The effect reads `player.health.value`, so it **depends on** that state, and is updated when you write a different value. The same goes for a [derived value](./derived.md) that reads a state.
+The effect reads `player.health.value`, so it **depends on** that state. It runs again when you write a different value. A [derived value](./derived.md) that reads a state depends on it too.
 
-You can read and write a state anywhere. Outside an effect or derived value, reading `.value` only returns the current value.
+You can read and write a state anywhere. Outside an effect or derived value, reading `.value` only gives you the current value.
 
 ## Why `.value`?
 
-Why does a state need `.value`, instead of letting others follow the variable itself? When a script reads or assigns a plain variable, other code has no way to notice.
+xeno can't see when a script reads or changes a plain variable. It needs a property with a getter and a setter, which are functions that run when you read or write it.
 
-A property, on the other hand, can have a getter and a setter: functions that run when the property is read and written. `.value` is such a property. Its getter remembers who is reading, and its setter updates everything that depends on it. You can think of a state like this:
+`.value` is a property like that. Its getter remembers which effects and derived values read it, and its setter updates them. It works roughly like this:
 
 <!-- given: func remember_reader(): pass -->
 <!-- given: func update_readers(): pass -->
@@ -69,19 +57,17 @@ var value:
 		update_readers()
 ```
 
-What really happens is explained in [How It Works](./how-it-works.md).
+[How It Works](./how-it-works.md) has the details.
 
 ## Name and Declare It
 
-The downside of `.value` is that you can forget it, and `health` is not the same thing as `health.value`. Three habits prevent most mistakes:
+It's easy to forget `.value`, and `health` is not the same as `health.value`. These habits help:
 
-- **Declare it with `:=` or [its class](#give-the-value-a-type)**, as in `var health := X.state(100)`. The editor then knows that it is a state, and reports `health -= 10` before the game runs.
-
+- **Declare it with `:=` or [its class](#give-the-value-a-type)**, as in `var health := X.state(100)`. The editor then knows it is a state, and shows an error for `health -= 10` before you run the game.
 - **Name it after what it holds**, such as `health` or `is_open`. You don't need a prefix, because `.value` already shows that it is a state.
-
 - **Use the type when you pass it on**, as in `func bind_to(health: ReactiveState)`.
 
-However, two mistakes get past the editor:
+The editor doesn't find these mistakes:
 
 | Without `.value` | What happens |
 | --- | --- |
@@ -90,7 +76,7 @@ However, two mistakes get past the editor:
 
 ## Pass the State to Share the Value
 
-A health bar that works for enemies too should not have to know the player. Instead, it can receive the health to show through a function. We could try to pass the value:
+Say you want a health bar that works for the player and for enemies. Give it a function that takes the health to show. Passing the value doesn't work:
 
 ```gdscript
 # health_bar.gd
@@ -103,7 +89,7 @@ func bind_to(health: int):
 	)
 ```
 
-`player.health.value` is a plain number, so the function receives a copy that never updates. When the receiver should follow later changes, pass the state itself:
+`player.health.value` is a plain number, so the bar gets a copy that never updates. Pass the state itself, as in `bar.bind_to(player.health)`:
 
 ```gdscript
 # health_bar.gd
@@ -117,7 +103,7 @@ func bind_to(health: ReactiveState):
 
 ## Limit a Value
 
-Health should stay between 0 and 100. Instead of clamping it in every script that changes it, wrap the state in a property, and put the limits in its setter:
+Health should stay between 0 and 100. Put the state behind a property that clamps it, so that no script can set it too low or too high:
 
 ```gdscript
 extends CharacterBody2D
@@ -129,29 +115,29 @@ var health: int:
 	set(new_health): _health.value = clampi(new_health, 0, 100)
 ```
 
-Other code now uses `health` without `.value`. The property still goes through the state, so reads and writes are tracked like any other.
+Other code now uses `health` without `.value`. Reads and writes still go through the state, so an effect that reads `health` still depends on it.
 
 ## What Counts as a Change
 
-Not every write updates something. For example, if a player at full health drinks a potion, the script may write 100 to a state that already holds 100, and there is nothing to update.
+If a player at full health drinks a potion, your script may write 100 to a state that already holds 100. Nothing has changed, so nothing runs.
 
-A write counts as a change only if [`is_same()`](https://docs.godotengine.org/en/stable/classes/class_@globalscope.html#class-globalscope-method-is-same) says that the new value differs from the old one. Other writes do nothing:
+xeno compares the old and new value with [`is_same()`](https://docs.godotengine.org/en/stable/classes/class_@globalscope.html#class-globalscope-method-is-same). If they are the same, the write does nothing:
 
 | Old value | Written value | Change? |
 | --- | --- | --- |
 | `1` | `1` | No |
-| `1` | `1.0` | No in `X.state(1)`, which [converts it](#when-another-type-is-written). Yes in `X.state()`, where the type differs |
+| `1` | `1.0` | No in `X.state(1)`, which [converts it](#when-another-type-is-written). Yes in `X.state()`, because the type is different |
 | `"a"` | `"a"` | No |
 | `Vector2(1, 1)` | `Vector2(1, 1)` | No |
 | `NAN` | `NAN` | No |
 | `[1]` | the same array | No, even if its contents changed |
 | `[1]` | another array `[1]` | Yes |
 
-Dictionaries, packed arrays, and objects behave like arrays: only replacing them counts as a change.
+Dictionaries, packed arrays, and objects work like arrays. They only count as changed when you replace them.
 
 ## Change Arrays and Dictionaries
 
-As the last rows show, a state notices when its value is **replaced**. It does not notice when you change an array, dictionary, or object in place:
+xeno sees when you **replace** the value of a state. It doesn't see when you change something inside an array, dictionary, or object:
 
 <!-- given: var items := X.state([]) -->
 ```gdscript
@@ -159,18 +145,18 @@ items.value.append("potion")  # Nothing updates.
 items.value[0] = "elixir"     # Nothing updates.
 ```
 
-Both lines read the array through `.value` and then change it. Nothing is assigned to `.value`, so its setter does not run.
+Both lines read the array and then change it. Neither one writes to `.value`, so xeno doesn't see the change.
 
-There are two ways to make such a change count. The first is to write a new array:
+You can write a new array:
 
 <!-- given: var items := X.state([]) -->
 ```gdscript
 items.value += ["potion"]
 ```
 
-For arrays, `+=` on `.value` creates a new array and writes it, so this counts as a change. It copies the array each time.
+`+=` makes a new array and writes it to `.value`, so it counts as a change. This copies the array each time.
 
-The second is to change the array in place, and then call `X.mark_changed()` with the state:
+Or change the array, then call `X.mark_changed` with the state:
 
 <!-- given: var items := X.state([]) -->
 ```gdscript
@@ -179,42 +165,44 @@ items.value.sort()
 X.mark_changed(items)
 ```
 
-This copies nothing, and each effect that depends on the state runs once. To announce changes in several states together, see [Batching and Tracking](./batching.md#announce-several-in-place-changes).
+This copies nothing, and each effect that depends on the state runs once. If you changed several states, you can [mark them all at once](./batching.md#mark-several-changes-at-once).
 
-Watch out for one case, though: a derived value or an [`X.from`](./from.md) that returns the array itself has the same result as before, so [what depends on it does not run](./derived.md#an-unchanged-result-stops-the-update).
+`X.mark_changed` doesn't get past a derived value or an [`X.from`](./from.md) that returns the array itself. The result is still the same array, so [nothing that depends on it runs](./derived.md#an-unchanged-result-stops-the-update). Return a copy there instead, such as `items.value.duplicate()`.
 
-Vectors, colors, and other types that Godot copies on assignment do not have this problem. Setting a component writes the whole value back:
+Vectors, colors, and other types that Godot copies don't have this problem. When you set one part, Godot writes the whole value back:
 
 <!-- given: var target := X.state(Vector2.ZERO) -->
 ```gdscript
 target.value.x = 5  # Counts as a change.
 ```
 
-This only applies when the state holds the vector directly. A vector inside a dictionary or object in a state is part of an in-place change.
+This only works when the state holds the vector directly. If the vector is inside an array, dictionary, or object in the state, use one of the two ways above.
 
 ## Put States Inside Objects
 
-Each item in an inventory has a title and a count. With one state around the whole inventory, every change of a count has to be announced, and updates everything that reads the inventory.
+Say each item in an inventory has a title and a count. If the inventory is one state, you have to call `X.mark_changed` each time a count changes, and everything that reads the inventory runs.
 
-Instead, give each field a state of its own:
+Give each item its own state for the count instead:
 
 ```gdscript
 class_name Item
-extends Resource
+extends RefCounted
 
-var title := X.state("")
+var title := ""
 var count := X.state(1)
 ```
 
-Effects then depend on single fields, and no `mark_changed` is needed. A label that shows `item.count.value` updates when that count changes, and ignores the other items.
+The title of an item stays the same, so it's a plain variable. The count changes, so it's a state.
 
-The list itself can be a state that holds an array of `Item`. An effect that reads both the array and the counts follows both. To show a row for each item, use [`X.each`](./lists.md).
+A label that shows `item.count.value` now updates when that count changes, and ignores the other items. You don't need `X.mark_changed`.
 
-A state does not look inside what it holds. If `selected` is a state that holds a `Resource`, changing an ordinary property of that resource notifies nobody. The same goes for a state that holds a node that is later freed: the state keeps the invalid object until you write something else.
+The list can be a state too, with an array of `Item` in it. An effect that reads the array and the counts runs when either changes. To show a row for each item, use [`X.each`](./lists.md).
+
+A state doesn't look inside what it holds. If `selected` is a state that holds an `Item`, nothing runs when you change `selected.value.title`. If a state holds a node and the node is freed, the state keeps the invalid object until you write something else.
 
 ## Give the Value a Type
 
-When you declare a state with `:=`, the editor knows that it is a state, but not what it holds. `.value` is then a `Variant`, so name the type when you read it into a variable. Under Godot's default settings, inferring it is a parse error:
+With `:=`, the editor knows that a variable is a state, but not what is in it. `.value` is then a `Variant`, so write the type when you store it in a variable. With Godot's default settings, `:=` is a parse error here:
 
 <!-- given: var health := X.state(100) -->
 <!-- no-check: the second line is the error being shown -->
@@ -223,7 +211,7 @@ var hp: int = health.value  # Works.
 var hp := health.value      # Parse error: the type is inferred from a Variant.
 ```
 
-If you write down the class of the state instead, the editor knows the type of the value, and finds mistakes before the game runs:
+If you write down the class of the state, the editor knows the type of its value and finds mistakes before you run the game:
 
 <!-- no-check: the last lines are the errors being shown -->
 ```gdscript
@@ -234,7 +222,7 @@ health.value = "full"   # Parse error.
 health -= 10            # Parse error: .value is missing.
 ```
 
-This is possible because **a state that starts as one of the types below keeps that type**. `X.state` picks the class from the first value:
+**A state that starts as one of the types below keeps that type.** `X.state` picks the class from the first value:
 
 | First value | Class | `.value` |
 | --- | --- | --- |
@@ -251,11 +239,11 @@ This is possible because **a state that starts as one of the types below keeps t
 | `X.state(^"Player")` | `ReactiveNodePath` | `NodePath` |
 | `X.state()` and every other type | `ReactiveAny` | `Variant`: it can hold anything |
 
-With `:=`, the state is the same, and it keeps its type as well. Only the editor does not know its class.
+With `:=`, you get the same state, and it keeps its type too. The editor just doesn't know its class.
 
 ### When Another Type Is Written
 
-What happens when you write another type to `X.state(100)`? Numbers and booleans are converted, as in any typed variable. Other values are an error, and the state keeps what it had:
+`X.state(100)` always holds an `int`. If you write another number or a boolean to it, it is converted, as in any typed variable. Anything else is an error, and the state keeps its old value:
 
 | Written to `X.state(100)` | Result |
 | --- | --- |
@@ -264,13 +252,12 @@ What happens when you write another type to `X.state(100)`? Numbers and booleans
 | `true` | `1` |
 | `null`, text such as `"80"`, an array, an object | An error |
 
-So the first value matters:
+So be careful with the first value:
 
-- **Start with `100.0` if the value can have a fraction.** With `X.state(100)`, `health.value *= 0.5` loses it.
+- **Start with `100.0` if the value can have a fraction.** With `X.state(100)`, `health.value *= 0.5` drops the fraction.
+- **Start with `X.state()` if the value can be missing.** It is `null` until you write to it, and takes any type.
 
-- **Start with `X.state()` if the value can be missing.** It holds `null` until you write to it, and takes any type.
-
-The other types work the same way. A state converts what Godot can turn into its type, and anything else is an error:
+The other types work the same way. If Godot can convert the value, the state takes it. Anything else is an error:
 
 | State | Also takes |
 | --- | --- |
@@ -279,11 +266,11 @@ The other types work the same way. A state converts what Godot can turn into its
 | `Vector2i`, `Vector3i` | `Vector2`, `Vector3`, without the fraction: `(-2.7, 2.7)` becomes `(-2, 2)` |
 | `Color` | The name or code of a color, such as `"red"` or `"#ff0000"`, and a number such as `0xff0000ff` |
 
-Text that is not a color is an error too, and the state keeps the color it had.
+Text that isn't a color is an error too, and the state keeps its old color.
 
 ### A Type of Your Own
 
-`X.state(enemy)` can hold anything, because it cannot know which class you mean. For a class that you use in many places, extend `ReactiveState` and declare `value` with that type:
+`X.state(enemy)` can hold anything, because xeno can't know which class you mean. For a class that you use a lot, extend `ReactiveState` and declare `value` with that type:
 
 <!-- given: class Enemy extends Node: var title := "" -->
 ```gdscript
@@ -302,9 +289,9 @@ func _ready():
 	)
 ```
 
-Here, `read()` returns the value and tracks the read, and `write()` changes it and updates everything that depends on it. An `EnemyState` starts as `null` and works wherever a state does. The editor completes `target.value.` and knows what it returns.
+`read()` returns the value and remembers what read it. `write()` changes it and updates everything that depends on it. An `EnemyState` starts as `null`, and you can use it anywhere you can use a state. The editor autocompletes `target.value.` and knows the types.
 
-A typed array or an enum cannot be `null`, so give it a first value in `_init`:
+A typed array or an enum can't be `null`, so give it a first value in `_init`:
 
 ```gdscript
 class NamesState extends ReactiveState:
@@ -316,4 +303,4 @@ class NamesState extends ReactiveState:
 		value = []
 ```
 
-If a function takes any kind of state, give its parameter the type `ReactiveState`.
+If a function takes any kind of state, use `ReactiveState` as the type of its parameter.

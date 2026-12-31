@@ -1,16 +1,16 @@
 # How It Works
 
-You never tell xeno what depends on what. You read a value in a function, and the function runs again when the value changes. This page explains how xeno finds that out, and why effects run when they do.
+You never tell xeno what depends on what. You read a value in a function, and the function runs again when the value changes.
 
-You don't need this page to use xeno. It is here for when you are curious, or when you want to know why an effect ran, or didn't.
+You don't need to know how that works to use xeno. It helps when you want to find out why an effect ran, or why it didn't.
 
 ## Links
 
-Internally, xeno keeps a graph of what reads what. It consists of states, derived values, and effects, joined by **links**. A link says that one of them reads another.
+When an effect reads a state, xeno stores a **link** between the two. Derived values have links too: to the values that they read, and to whatever reads them. The states, derived values, and effects, with the links between them, form the **graph**.
 
-You do not create links yourself. While an effect or a getter runs, xeno remembers it as the **active subscriber**. Reading `.value` then does two things: it returns the value, and it links the state or derived value to that subscriber. When nothing is running, a read only returns the value.
+Links are made while your code runs. When an effect or a getter runs, xeno remembers it as the **active subscriber**. If you read a `.value` during that time, you get the value, and xeno adds a link between what you read and the active subscriber. When no effect or getter is running, you only get the value.
 
-Let's take this script as an example:
+Here is an example:
 
 ```gdscript
 extends Control
@@ -30,31 +30,31 @@ func _ready():
 	)
 ```
 
-When the effect runs, it reads `area`. This is the first time that anyone asks for `area`, so its getter runs, and reads `width` and `height`. The same happens for `perimeter`. After that first run there are six links: two into `area`, two into `perimeter`, and two into the effect.
+The effect runs and reads `area`. Nothing has read `area` before, so its getter runs now, and reads `width` and `height`. The same happens for `perimeter`. After this first run, there are six links: two into `area`, two into `perimeter`, and two into the effect.
 
-`width` reaches the effect by two routes, once through `area` and once through `perimeter`. This shape is known as a **diamond**, and it is where simpler approaches go wrong. If `width` changes, does the effect run twice? Could it see the new area next to the old perimeter?
+There are two ways from `width` to the effect, one through `area` and one through `perimeter`. This shape is a **diamond**. When `width` changes, the effect should run once, and it should never show the new area next to the old perimeter.
 
-To avoid both, xeno updates the graph in two phases. This approach is called **push-pull**. Press a button in the diagram to write to one of the states, and watch the marks spread before anything is computed again:
+To get this right, xeno updates the graph in two steps. In the **push** step, it marks everything that may be out of date. In the **pull** step, it runs what has to run. Press a button in the diagram to write to one of the states. The marks spread first, before any value is worked out again:
 
 <ReactiveGraph scenario="diamond"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
 ## Push: Mark What May Be Stale
 
-A write to a state first compares the new value with the old one. If they are the same, nothing else happens.
+When you write to a state, xeno first compares the new value with the old one. If they are the same, nothing else happens.
 
-Otherwise xeno follows the links from the state to everything downstream. It marks each derived value and effect as possibly stale, and puts the effects in a queue. This is the push phase. It runs none of your code, so no getter or effect can see a half-updated graph.
+If they are different, xeno follows the links from the state to every derived value and effect that depends on it, directly or through others. It marks each of them as possibly **stale**, which means out of date, and puts the effects in a queue. None of your code runs during this step, so no getter or effect can see a half-updated graph.
 
-What about the effect that can be reached by two routes? After `width.value = 5`, xeno arrives at it through `area`, and again through `perimeter`. But a derived value or effect that is already marked is not visited again, so the effect is queued only once.
+After `width.value = 5`, xeno gets to the effect twice: through `area`, and then through `perimeter`. The second time, the effect is already marked, so xeno skips it, and the effect is in the queue only once.
 
-Derived values are marked, but not queued. This is what makes them lazy: if nothing reads a derived value, it stays marked, and its getter does not run however many writes follow.
+Derived values are marked, but they don't go in the queue. If nothing reads a derived value, it stays marked, and its getter doesn't run, no matter how often you write to the state.
 
 ## Pull: Run What Has to Run
 
-Next, xeno takes the effects from the queue one by one. This is the pull phase.
+Next, xeno takes the effects from the queue one by one.
 
-"Possibly stale" is not enough reason to run an effect. So xeno first goes through what the effect read last time, in the same order, and brings each entry up to date. A marked derived value does the same with its own dependencies first. As soon as one entry turns out to have a different value, the effect runs.
+A mark only means that something may have changed. So before xeno runs an effect, it checks each value that the effect read last time, in the order it read them. If one of them is a marked derived value, xeno first checks what that one read, and runs its getter if something changed. As soon as one value turns out to be different, xeno stops checking and runs the effect.
 
-We can watch this happen by adding a `print` to each callback of the script above. `width.value = 5` then gives this order:
+You can see this if you add a `print` to each function of the script above. `width.value = 5` then prints:
 
 ```text
 area: 15
@@ -63,15 +63,15 @@ perimeter: 16
 effect ends
 ```
 
-`area` changed, which settles that the effect must run, so xeno doesn't check any further. `perimeter` is computed when the effect reads it. Because reading a marked derived value always brings it up to date first, the effect never combines a new `area` with an old `perimeter`.
+`area` changed, so the effect has to run, and xeno doesn't check `perimeter`. The getter of `perimeter` runs later, when the effect reads it. xeno always brings a marked derived value up to date before you get its value, so the effect never sees a new `area` with an old `perimeter`.
 
-The queue is empty when the write returns. In a [batch](./batching.md), writes only mark, and the pull phase waits for the end of the batch.
+All of this happens during the write. When your next line of code runs, the queue is empty. In a [batch](./batching.md), writes only do the push step. The pull step waits for the end of the batch.
 
 ## Equality Cut-Off
 
-But what if every dependency of an effect turns out to have the same value as before? In that case the effect does not run, and its mark is cleared.
+If everything that an effect read still has the same value, the effect doesn't run, and xeno removes its mark.
 
-For example, swapping the two sides changes both states, but neither the area nor the perimeter:
+For example, this swaps the width and the height. Both states change, but the area and the perimeter stay the same:
 
 <!-- given: var width := X.state(4) -->
 <!-- given: var height := X.state(3) -->
@@ -84,32 +84,34 @@ X.batch(func():
 )
 ```
 
-Both getters run once and return what they returned before, so the effect stays idle. The same check applies between derived values: a getter runs only if something it read has changed.
+Both getters run once and return what they returned before, so the effect doesn't run. Derived values that read other derived values work the same way: a getter only runs if something it read has changed.
 
-[Derived Values](./derived.md#an-unchanged-result-stops-the-update) shows how to make use of this, and [State](./state.md#what-counts-as-a-change) explains when two values count as the same.
+[Derived Values](./derived.md#an-unchanged-result-stops-the-update) shows how to use this, and [State](./state.md#what-counts-as-a-change) shows when two values count as the same.
 
 ## Why an Effect Runs Once per Write
 
-Together, the two phases guarantee that an effect runs at most once per write or batch, sees only current values, and does not run if nothing it read has changed. This holds as long as no effect writes to a state itself.
+An effect is only in the queue once, and it only runs after everything is marked. So an effect:
 
-Compare this with running effects directly during the push phase. The effect above would run once for `area` and once for `perimeter`, and the first of those runs could show a mix of old and new values.
+- runs at most once per write or batch
+- only sees values that are up to date
+- doesn't run if nothing it read has changed
 
-An effect that does write to a state starts a new round of both phases, so effects that read that state may run more than once. This is discussed in more detail in [Write to a State from an Effect](./effect.md#write-to-a-state-from-an-effect).
+This is true as long as no effect writes to a state. If an effect does, both steps start again for that write, and effects that read that state may run more than once. See [Write to a State from an Effect](./effect.md#write-to-a-state-from-an-effect).
 
 ## How Links Follow the Latest Run
 
-As covered in [Effects](./effect.md#dependencies-follow-the-latest-run), an effect depends only on what its latest run read, so links have to be brought up to date on every run.
+An effect only depends on [what its latest run read](./effect.md#dependencies-follow-the-latest-run). So xeno updates the links on every run.
 
-xeno does this by walking through the links of the previous run while the callback reads. A read that matches the next link reuses it, and a different read adds a new one. Links that were not read again are removed at the end. If a callback reads the same things in the same order as last time, the new run creates no links at all.
+While the function runs, xeno goes through the links from the last run, one by one. If the function reads the same thing as last time, xeno keeps the link. If it reads something else, xeno adds a new link. After the run, it removes the links that were not used again. If a function reads the same things in the same order as last time, there are no new links at all.
 
-Writing to a state that has no links marks nothing.
+A state that nothing reads has no links, so a write to it marks nothing.
 
 ## Where to Find It in the Source
 
-If you would like to read the code, these are the files to look at in the [repository](https://github.com/RKPinata/xeno-gd):
+These are the main files in the [repository](https://github.com/RKPinata/xeno-gd):
 
-- `native/graph.blood` holds the graph and the algorithm. `propagate` is the push phase, and `link` and `cut` maintain the links.
-- `native/engine.blood` runs getters, callbacks, and cleanups. `check_dirty` is the pull phase, and `flush` goes through the queue.
+- `native/graph.blood` holds the graph. `propagate` is the push step. `link` and `cut` add and remove links.
+- `native/engine.blood` runs getters, effects, and cleanups. `check_dirty` is the pull step, and `flush` goes through the queue.
 - `addons/xeno/reactive_runtime.gd` decides which node owns which effect.
 - `addons/xeno/reactive_each.gd` makes `X.each` out of effects and scopes.
 

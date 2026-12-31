@@ -1,10 +1,10 @@
 # Recipes
 
-This page has complete examples for common jobs in a game. All but the last are whole scripts that you can copy and adapt. You don't need to read them in order.
+Copy these scripts into your game and change them to fit. You can read them in any order.
 
 ## Share Game State Between Scenes
 
-The player's health is needed in more than one scene: an enemy changes it, the HUD shows it, and it has to survive a scene change. To make this possible, put state and derived values on an [autoload](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html), and any scene can read and write them. This one is registered as `GameState`:
+Say an enemy changes the player's health, the HUD shows it, and it has to survive a scene change. Put such states and derived values on an [autoload](https://docs.godotengine.org/en/stable/tutorials/scripting/singletons_autoload.html), and any scene can use them. This one is registered as `GameState`:
 
 ```gdscript
 # game_state.gd
@@ -23,7 +23,7 @@ func new_game():
 		score.value = 0)
 ```
 
-A HUD then describes what each of its nodes shows:
+The HUD says what each of its nodes shows:
 
 <!-- given: var GameState -->
 ```gdscript
@@ -42,13 +42,13 @@ func _ready():
 	)
 ```
 
-When the HUD is freed, for example by a scene change, its effects stop and the state stays.
+When the HUD is freed, for example by a scene change, its effects stop. The states stay, because they belong to the autoload.
 
-An autoload is a global name, so using one does not tie a lambda to a node. An effect that touches only `GameState` needs `self` as its [owner](./lifetime.md): `X.effect(func(): print(GameState.score.value), self)`.
+An autoload is a global name, so a lambda that only uses `GameState` doesn't belong to a node. Pass `self` as the [owner](./lifetime.md) of such an effect: `X.effect(func(): print(GameState.score.value), self)`.
 
 ## Save, Load, and Reset
 
-When the player quits and comes back later, the game should continue where it was. When they start a new game, nothing of the old one should be left. We could write a function for each that goes through the states one by one. However, every value is then listed in three functions, and if we forget one, nothing tells us. Instead, list the states that belong in a save once, in a dictionary, and let all three functions use it:
+Saving, loading, and starting a new game all need the same list of states. List these states once, in a dictionary, and use it for all three:
 
 ```gdscript
 # game_state.gd
@@ -93,26 +93,28 @@ func set_values(values: Dictionary):
 			_saved[key].value = all[key])
 ```
 
-`is_menu_open` is not in the dictionary, so it is not saved, and loading leaves it alone. A new game is a load without any values: each state gets its first value. The same happens to a value that is missing in a save from an older version of the game. The batch updates the screen once, when everything is set.
+`is_menu_open` isn't in the dictionary, so it isn't saved, and loading leaves it alone. A new game is a load without any values: each state gets its first value. If a save from an older version of the game is missing a value, that state gets its first value too. The batch updates the screen once, when everything is set.
 
-Why do both functions call `duplicate(true)`? The game may [change an array in place](./state.md#change-arrays-and-dictionaries). Without the copies, `items` and `_first_values` would share one array. An item that the player finds would then also be in the next new game.
+`get_values` and `set_values` call `duplicate(true)` because the game may [change what is inside an array](./state.md#change-arrays-and-dictionaries). Without the copies, `items` and `_first_values` would share one array. An item that the player finds would then also be in the next new game.
 
-There are two things to remember when you add a state:
+`store_var` doesn't save objects, and you get no error. If `items` holds objects, such as the `Item` in [Show the Items of an Inventory](#show-the-items-of-an-inventory), save a dictionary with the title and the count of each item, and create the items again when you load.
 
-- **Add it to `_saved`.** Nothing warns you if you forget, and the value then stays the same in a new game.
-- **Declare it above `_saved`.** Godot sets up member variables from top to bottom, so a state that comes later is still `null` there, which is an error when the game starts.
+When you add a state:
 
-You can rename a variable later. As long as its name in the file stays the same, old saves still load.
+- Add it to `_saved`. Nothing warns you if you forget. The state is then not saved, and a new game doesn't reset it.
+- Declare it above `_saved`. Godot sets up member variables from top to bottom, so a state further down is still `null` there, and you get an error when the game starts.
+
+You can rename a variable later. Old saves still load, as long as you don't change its name in the dictionary.
 
 ### Save as JSON
 
-If you want a save as text, for example to send it to a server, use `JSON.stringify(JSON.from_native(get_values()))` and load it with `set_values(JSON.to_native(JSON.parse_string(text)))`. This writes the type next to each value, so all of them stay as they were.
+If you want a save as text, for example to send it to a server, use `JSON.stringify(JSON.from_native(get_values()))` and load it with `set_values(JSON.to_native(JSON.parse_string(text)))`. This writes the type next to each value, so all of them come back as they were.
 
-Plain JSON, such as `{"health": 90}`, has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. But a number **inside** an array or dictionary stays `90.0`, because the state converts only the value that it holds itself. Use `int()` on such numbers before you pass them on.
+Plain JSON, such as `{"health": 90}`, has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. A number inside an array or dictionary stays `90.0`, because the state only converts the value that it holds itself. Use `int()` on such numbers before you pass them on.
 
-Vectors and colors come back as text such as `"(1.0, 0.0, 0.0, 1.0)"`. A state that started as a vector or a color does not take that: the write is an error, and `set_values` stops there, before the values that follow. So save a color as `tint.value.to_html()`, which its state turns back into a color. Save a vector as an array of its numbers, and make a vector of them again when you load.
+Vectors and colors come back as text such as `"(1.0, 0.0, 0.0, 1.0)"`. A state that started as a vector or a color doesn't take this text. The write is an error, and `set_values` stops there, so the values after it aren't loaded. Save a color as `tint.value.to_html()`, which its state turns back into a color. Save a vector as an array of its numbers, and make a vector from them when you load.
 
-If a file comes from a server or can be edited by players, also read each value into a typed variable first. Text where a number should be is then an error at that line, before anything is loaded:
+If the file comes from a server, or players can edit it, read each value into a typed variable first. If there is text where a number should be, you get an error at that line, before anything is loaded:
 
 <!-- given: var data := {"health": 90.0, "items": []} -->
 <!-- given: func set_values(_values: Dictionary): pass -->
@@ -125,7 +127,7 @@ func load_data():
 
 ## Show the Items of an Inventory
 
-The player finds items, uses them, and runs out of them, and the inventory panel has to follow all of it. Give each item a row with [`X.each`](./lists.md), and let the item hold its count in a state:
+The player finds items and uses them up, and the inventory panel shows what is left. Each item keeps its count in a state:
 
 ```gdscript
 # item.gd
@@ -136,7 +138,29 @@ var title := ""
 var count := X.state(1)
 ```
 
-The row shows one item and follows its count:
+The player owns the items:
+
+<!-- given: class Item: var title := ""; var count := X.state(1) -->
+```gdscript
+# player.gd
+class_name Player
+extends Node2D
+
+var items := X.state([])
+
+func add_item(title: String, count: int):
+	var item := Item.new()
+	item.title = title
+	item.count.value = count
+	items.value += [item]
+
+func use_item(item: Item):
+	item.count.value -= 1
+	if item.count.value == 0:
+		items.value = items.value.filter(func(other): return other != item)
+```
+
+A row shows one item and its count:
 
 <!-- given: class Item: var title := ""; var count := X.state(1) -->
 ```gdscript
@@ -152,50 +176,44 @@ func _ready():
 	)
 ```
 
-The panel has two children: an empty `VBoxContainer` called `Rows`, and next to it a label called `Empty`:
+The panel makes a row for each item with [`X.each`](./lists.md). It has two children: an empty `VBoxContainer` named `Rows`, and next to it a label named `Empty`:
 
 <!-- given: class Item: var title := ""; var count := X.state(1) -->
+<!-- given: class Player extends Node: var items := X.state([]); func use_item(_item): pass -->
 <!-- given: class ItemRow extends Button: var item -->
 ```gdscript
 # inventory_panel.gd
 extends VBoxContainer
 
-var items := X.state([])
+@export var player: Player
 
 func _ready():
 	X.each(by_title, $Rows, make_row)
 	X.effect(
-		func(): $Empty.visible = items.value.is_empty()
+		func(): $Empty.visible = player.items.value.is_empty()
 	)
 
 func by_title():
-	var sorted: Array = items.value.duplicate()
+	var sorted: Array = player.items.value.duplicate()
 	sorted.sort_custom(func(a, b): return a.title < b.title)
 	return sorted
 
-func make_row(item):
+func make_row(item: Item):
 	var row := ItemRow.new()
 	row.item = item
-	row.pressed.connect(use_item.bind(item))
+	row.pressed.connect(player.use_item.bind(item))
 	return row
-
-func add_item(title, count):
-	var item := Item.new()
-	item.title = title
-	item.count.value = count
-	items.value += [item]
-
-func use_item(item):
-	item.count.value -= 1
-	if item.count.value == 0:
-		items.value = items.value.filter(func(other): return other != item)
 ```
 
-Here, the rows are sorted by title, and the list itself is not. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again. When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
+The panel sorts its rows by title. The player's array keeps its order, because `by_title` sorts a copy.
+
+When the player uses an item, only the text of its row changes. The button is still the same node, so it keeps the keyboard focus, and the player can press it again. When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
+
+You can free the panel and open it again later. The player still has the items.
 
 ## Bind a Slider or Checkbox to a Setting
 
-In a settings screen, a slider shows the volume, but the player can also change the volume with it. `X.effect` covers only the first half, because it works in one direction. To bind both directions, let `X.effect` write the state to the control, and let the control's signal write back to the state:
+A slider in a settings screen shows the volume, and the player also changes the volume with it. `X.effect` only works in one direction, from the state to the control. For the other direction, connect the control's signal and write to the state:
 
 ```gdscript
 extends Control
@@ -215,38 +233,38 @@ func _ready():
 	$Fullscreen.toggled.connect(func(on): fullscreen.value = on)
 ```
 
-This does not loop, even though each side writes to the other, because neither side reports a change when it is given the value it already has.
+This doesn't loop, because nothing runs when you give a control or a state the value it already has.
 
-A slider rounds to its `step` and clamps to its range. When you later set `volume` to a value that the slider adjusts, the adjusted value is written back to the state. Set `max_value` and `step` in the scene to suit the setting: a new `HSlider` goes from 0 to 100 in steps of 1, and would show 0.8 as 1.
+A slider rounds to its `step` and stays inside its range. If you later set `volume` to a value that the slider has to adjust, the adjusted value is written back to the state. Set `max_value` and `step` in the scene to fit the setting. A new `HSlider` goes from 0 to 100 in steps of 1, and would show 0.8 as 1.
 
 ## Turn a Godot Signal or Property into a State
 
-A grid should have as many columns as fit its width. However, reading an ordinary property such as `size` is not tracked, so nothing would update when the grid is resized. To fix this, copy the property into a state whenever its signal fires, and derived values and effects can follow it:
+Say a side panel should hide when the window is narrow. xeno doesn't track properties of nodes, such as `size`. Copy the property into a state each time its signal fires, and derived values and effects can use it. This script is on a `Control` that fills the window:
 
 ```gdscript
-extends GridContainer
+extends Control
 
 var width := X.state(0.0)
-var column_count := X.derived(
-	func(): return maxi(1, int(width.value / 120))
+var is_narrow := X.derived(
+	func(): return width.value < 600
 )
 
 func _ready():
 	resized.connect(update_width)
 	update_width()
 	X.effect(
-		func(): columns = column_count.value
+		func(): $Sidebar.visible = not is_narrow.value
 	)
 
 func update_width():
 	width.value = size.x
 ```
 
-Call the update once yourself, as `_ready` does here, because the signal reports only later changes. `resized` fires for every pixel, but the effect runs only when the number of columns changes.
+Do the first update yourself, as `_ready` does here, because the signal only fires for later changes. `resized` fires again and again while the player drags the edge of the window. The effect only runs when `is_narrow` changes.
 
 ## Emit a Godot Signal When a Value Changes
 
-Another addon or an older script may know nothing about xeno, and expect a signal for each new value. To support such code, follow the value with an effect and emit from there:
+Another addon or an older script may expect a signal for each new value. Use an effect that reads the value and emits the signal:
 
 ```gdscript
 extends Node
@@ -267,15 +285,15 @@ func _report_health():
 		X.untracked(func(): health_changed.emit(now, before))
 ```
 
-An effect also runs once at the start, so we [compare with the last value](./events.md#compare-with-the-last-value) to report only changes.
+An effect also runs once at the start, so this one [compares with the last value](./events.md#compare-with-the-last-value) and only reports changes.
 
-Why is there an `X.untracked`? Emitting a signal calls the connected functions immediately, while the effect is still running. Without it, every state that they read would run the effect again.
+Emitting a signal calls the connected functions right away, while the effect is still running. `X.untracked` keeps the effect from tracking what those functions read. Without it, the effect would also run again when a state that they read changes.
 
-This is for signals that report a value. An event, such as `died` or `hit`, is better sent by [the function that causes it](./events.md).
+Only do this for signals that report a value. For an event, such as `died` or `hit`, emit the signal in [the function that causes it](./events.md).
 
 ## Tween to a New Value
 
-When the player takes damage, the bar should slide to the new health instead of jumping there. But the next hit may come before the tween is done. So start the tween in an effect and return its `kill` method as the [cleanup](./effect.md#clean-up). It runs before the next run and when the node is freed, so two tweens never compete for the bar:
+When the player takes damage, the bar should slide to the new health. The next hit may come before the tween is done, so the old tween has to stop first. Start the tween in an effect and return its `kill` method as the [cleanup](./effect.md#clean-up). The cleanup runs before the effect runs again and when the node is freed, so two tweens never move the bar at the same time:
 
 ```gdscript
 extends ProgressBar
@@ -290,11 +308,11 @@ func _ready():
 		return tween.kill)
 ```
 
-Set the starting value directly, as the first line of `_ready` does. The effect then has nowhere to go on its first run. Without that line, the bar would slide up from zero when the scene opens.
+Set the bar's value before you create the effect, as `_ready` does here. Without that line, the bar would slide up from zero when the scene opens.
 
 ## Compute the Total Weight of an Inventory
 
-A player who carries too much should slow down. That is a rule of the game, and it should hold whether or not an inventory panel is open. State does not need a node, so we can keep it in a `RefCounted` object, and the same code works in a `Resource`:
+A player who carries too much should slow down, even when no inventory panel is open. States don't need a node, so you can keep them in a `RefCounted` object. The same code works in a `Resource`:
 
 ```gdscript
 class_name Inventory
@@ -305,7 +323,7 @@ var items := X.state([])
 var total_weight := X.derived(_sum_weight)
 var is_overloaded := X.derived(_check_overloaded)
 
-func add(title, weight):
+func add(title: String, weight: float):
 	items.value.append({title = title, weight = weight})
 	X.mark_changed(items)
 
@@ -316,13 +334,13 @@ func _check_overloaded():
 	return total_weight.value > capacity.value
 ```
 
-`append` changes the array in place, so `add` announces it with [`X.mark_changed`](./state.md#change-arrays-and-dictionaries).
+`append` changes what is inside the array, so `add` calls [`X.mark_changed`](./state.md#change-arrays-and-dictionaries) to tell xeno about it.
 
-The derived values are given methods, because a lambda that uses a member would [keep the object from being freed](./derived.md#how-long-a-derived-value-lives).
+Give `X.derived` a method here. A lambda that uses a member would [keep the object from being freed](./derived.md#how-long-a-derived-value-lives).
 
 ## Pause Updates While a Panel Is Hidden
 
-The effects of a hidden panel still run, although nobody sees the result. To avoid that work, read a visibility state first and return early. An effect [depends only on what its latest run read](./effect.md#dependencies-follow-the-latest-run), so while the panel is hidden, changes to the score do not run it:
+The effects of a hidden panel still run, even though nobody sees the result. To skip that work, put the visibility in a state, read it first, and return early. An effect [only depends on what its latest run read](./effect.md#dependencies-follow-the-latest-run), so while the panel is hidden, changes to the score don't run it:
 
 <!-- given: var GameState -->
 ```gdscript
@@ -342,11 +360,11 @@ func update_shown():
 	shown.value = is_visible_in_tree()
 ```
 
-When the panel is shown again, the effect runs once and catches up. Keep the check above every other read: whatever is read before it still runs the effect.
+When the panel is shown again, the effect runs once and catches up. Keep the check above every other read. If the effect reads a value before the check, changes to that value still run it.
 
 ## Test Code That Uses xeno
 
-An effect normally stops when its node is freed, but in a test there may not be one. Instead, create the effects in a [scope](./scopes.md) and stop it at the end. No node is needed, and nothing carries over to the next test. The example below tests the `Inventory` from [Compute the Total Weight of an Inventory](#compute-the-total-weight-of-an-inventory):
+An effect normally stops when its node is freed, but a test may not have a node. Create the effects in a [scope](./scopes.md) and stop it at the end. Then nothing carries over to the next test. This one tests the `Inventory` from [Compute the Total Weight of an Inventory](#compute-the-total-weight-of-an-inventory):
 
 <!-- given: class Inventory: var is_overloaded := X.state(false); func add(_title, _weight): pass -->
 ```gdscript
@@ -369,4 +387,4 @@ func test_overloaded_is_reported_once():
 	scope.stop()
 ```
 
-The first `false` is from the run at the start. Effects run before the write returns, so there is no frame to wait for. Collect results in an array: a lambda gets a copy of a local number or boolean, and assigning to it does not change the original.
+The first `false` is from the run at the start. Effects run before the write returns, so you don't have to wait for a frame. Collect the results in an array. A local number or boolean doesn't work, because the lambda gets a copy of it, and assigning to the copy doesn't change the original.
