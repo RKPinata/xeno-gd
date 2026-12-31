@@ -155,6 +155,22 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
+        <h2>The editor knows the&nbsp;type</h2>
+        <p>A state that starts as a number, text, a vector, or a color keeps that type. Write its class down, and the editor finds a wrong value or a forgotten <code>.value</code> before the game&nbsp;runs.</p>
+        <p><a :href="withBase('/guide/state.html#give-the-value-a-type')">More on types</a></p>
+      </div>
+      <Gdscript class="whole types" :lines="[
+        { code: 'var place: ReactiveVector2 = X.state(Vector2.ZERO)' },
+        { code: '' },
+        { code: 'func _ready():' },
+        { code: 'place.value = &quot;x&quot;', inside: true, error: 'Cannot assign a value of type &quot;String&quot; as &quot;Vector2&quot;.' },
+        { code: '' },
+        { code: 'place += Vector2.ONE', inside: true, error: 'Invalid operands &quot;ReactiveVector2&quot; and &quot;Vector2&quot; for assignment operator.' },
+      ]" />
+    </section>
+
+    <section class="paper">
+      <div class="words">
         <h2>On desktop and on the&nbsp;web</h2>
         <p>You download one folder with the core for every system in it. For the web, you turn on one export option. xeno needs Godot&nbsp;4.5 or later, and has the MIT&nbsp;license.</p>
         <p><a :href="withBase('/guide/getting-started.html#where-it-runs')">Where it runs</a></p>
@@ -216,6 +232,8 @@ dt { font: 800 14px/36px var(--vp-font-family-mono); font-stretch: 80%; }
 .dark .loud { --ground: var(--x-acid); --print: var(--x-ink); --text: var(--x-ink); --quiet: #48592f; }
 .small { margin-top: 20px; }
 .small a { white-space: nowrap; }
+/* Code with no picture beside it, so it is one itself. */
+.types { font-size: 17px; line-height: 30px; }
 .end { padding-bottom: 0; border-bottom: 2.5px solid var(--print); }
 .end .install { margin-top: 28px; }
 .end .words { padding-bottom: 88px; }
