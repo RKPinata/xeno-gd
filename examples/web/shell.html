@@ -24,9 +24,9 @@ const note = document.getElementById('note')
 const progress = document.getElementById('progress')
 const fail = (error) => { progress.remove(); note.textContent = String(error?.message ?? error) }
 
-// The engine is published compressed, so that it loads quickly on servers that
-// do not compress WebAssembly themselves.
-const SIZE = 10.1e6
+// The engine and xeno's core are published compressed, so that they load quickly on servers
+// that do not compress WebAssembly themselves.
+const SIZE = 11.2e6
 const plainFetch = window.fetch
 window.fetch = async (request, options) => {
   const url = typeof request === 'string' ? request : request.url
