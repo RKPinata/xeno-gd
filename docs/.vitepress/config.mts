@@ -22,7 +22,7 @@ const FONTS = [/onest-latin-wght-normal/, /bagel-fat-one-latin-400-normal/, /mar
 
 export default defineConfig({
   title: 'xeno',
-  description: 'An addon for Godot 4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date. It is easier to write than signals, harder to get wrong, and about as fast.',
+  description: 'An addon for Godot 4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date, without a setter and a signal for every value.',
   lang: 'en',
   base,
   srcExclude: ['README.md'],

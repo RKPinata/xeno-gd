@@ -144,7 +144,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="hero">
       <div class="words">
         <h1>Godot UI that updates&nbsp;itself.</h1>
-        <p>xeno is an addon for Godot&nbsp;4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date. It is easier to write than signals, harder to get wrong, and about as&nbsp;fast.</p>
+        <p>xeno is an addon for Godot&nbsp;4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date. You don't write a setter and a signal for every value, so you can't forget&nbsp;one.</p>
         <Install><a :href="withBase('/guide/introduction.html')">Read the guide</a></Install>
       </div>
       <Stage v-model:pointed="heroPointed" class="picture" :steps="hero" :label="`The enemy, with ${hero.values.health} health, and a health bar that shows ${hero.values.$Bar}`" @hit="hitHero" />
@@ -154,8 +154,8 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>A health bar in 5&nbsp;lines, not&nbsp;14</h2>
-        <p>In plain Godot, <code>health</code> and <code>max_health</code> each need a setter that emits a signal, and the bar has to connect to it and do a first update. If you miss a step, the bar shows a wrong number, and Godot reports no error. With xeno, you write only what the bar shows. Reading a value is what connects the bar to&nbsp;it.</p>
+        <h2>A health bar in 5&nbsp;lines, not&nbsp;16</h2>
+        <p>In plain Godot, every value that the bar shows needs a setter, a signal, and a connection, and the bar needs a first update. If you forget one of them, the bar shows an old number, and Godot reports no error. With xeno, you write only what the bar shows. Reading a value is what connects the bar to&nbsp;it.</p>
       </div>
       <Rewrite class="whole" />
     </section>
@@ -188,7 +188,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper row">
       <div class="words">
         <h2>Change one row without rebuilding the&nbsp;list</h2>
-        <p>The shortest way to show an inventory is a <code>for</code> loop that builds all rows again after every change. With 500 rows, that takes 46&nbsp;ms, almost three frames, and the selected row loses its focus. Changing single rows yourself is fast, but it is more code. <code>X.each</code> is as short as the loop, but it only adds, moves, or frees the rows that changed, in 1 to 2&nbsp;ms.</p>
+        <p>You could fill an inventory with a <code>for</code> loop, and build all rows again after every change. With 500 rows, that takes 46&nbsp;ms, almost three frames, and the selected row loses its focus. <code>X.each</code> is that loop, but it stays up to date: only the rows that changed are added, moved, or freed, in 1 to 2&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />
@@ -221,7 +221,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="loud speed">
       <Race>
-        <p>A HUD shows 100 values, and one of them changes. You can refresh all 100 labels, or only the one that changed. In plain Godot, you write setters and signals for either. With xeno, you write none, and only the label that reads the value is updated. That is about as fast as doing it by&nbsp;hand.</p>
+        <p>A HUD shows 100 values, and one of them changes. In plain Godot, the least code is one signal that refreshes the whole HUD, but it writes all 100 labels for one new value. With xeno, only the label that reads the value is updated. That is as fast as a separate signal for each label, without writing and connecting&nbsp;100.</p>
       </Race>
       <p class="small">These times are for a HUD with 100&nbsp;labels. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
