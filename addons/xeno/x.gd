@@ -33,7 +33,7 @@ extends RefCounted
 ## The version of this xeno. To get the newest one, run
 ## [code]godot --headless --path . -s addons/xeno/update.gd[/code] in the folder of your
 ## project.
-const VERSION: String = "0.2.1"
+const VERSION: String = "0.3.0"
 
 ## Knows which node owns which effects. The graph itself is in the native [ReactiveCore].
 static var runtime: ReactiveRuntime = ReactiveRuntime.new():

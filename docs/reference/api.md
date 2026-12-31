@@ -487,7 +487,7 @@ Checks whether a value is a `ReactiveScope`.
 
 ### VERSION
 
-The version of xeno in your project, such as `"0.2.1"`.
+The version of xeno in your project, such as `"0.3.0"`.
 
 - **Type**
 
