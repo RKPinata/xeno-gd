@@ -2,11 +2,11 @@
 
 ## Basic Example
 
-Effects normally stop when a node is freed, as described in [Lifetime and Owners](./lifetime.md). However, sometimes a group of them should end at a moment that you choose. A HUD may stay on screen between the rounds of a game, but follow the score only during a round.
+Effects normally stop when a node is freed, as described in [Lifetime and Owners](./lifetime.md). Sometimes you want to stop a group of them earlier. Say a HUD stays on the screen between rounds, but should only update the score during a round.
 
-We could keep each effect in a variable, and stop them one by one in `end_round()`. But if we then add an effect and forget to stop it, there is no error: it keeps running after the round.
+You could keep each effect in a variable, and stop them one by one in `end_round()`. But if you forget one, it keeps running after the round, and you get no error.
 
-A **scope** solves this. It owns the effects created inside it, and stops them together:
+A **scope** owns the effects that you create inside it, and stops them together:
 
 ```gdscript
 var score := X.state(0)
@@ -26,13 +26,13 @@ func end_round():
 	scope.stop()
 ```
 
-`X.scope` runs the function once. Both effects are created while it runs, so they belong to the scope. `scope.stop()` stops them and runs their cleanups, newest first. State and derived values are not affected by a scope.
+`X.scope` runs the function once. Both effects are created while it runs, so they belong to the scope. `scope.stop()` stops them and runs their cleanups, newest first. States and derived values keep working.
 
-A scope is not an effect, so reading a state directly in the function does not make it run again.
+A scope is not an effect. If you read a state directly in its function, the function doesn't run again when the state changes.
 
 ## Create and Fill a Scope
 
-You don't have to create all the effects at once. Without a function, `X.scope()` creates an empty scope, which you can fill later. Every effect and scope created while `scope.run(fn)` runs belongs to it. You can call `run()` as often as you like, and it returns what `fn` returns:
+You don't have to create all the effects at once. `X.scope()` without a function creates an empty scope, and you can fill it later with `scope.run(fn)`. Every effect or scope that you create while `fn` runs belongs to this scope, unless you pass an owner. You can call `run()` as often as you like. It returns what `fn` returns:
 
 <!-- given: var score := X.state(0) -->
 ```gdscript
@@ -46,11 +46,11 @@ var effect: ReactiveEffect = scope.run(func():
 
 ## The Owner of a Scope
 
-A scope gets its owner by the same [rules](./lifetime.md#the-four-owner-rules) as an effect. The scope in our first example has a function that uses `score` and `$Score`, so by rule 3 it also stops when the node is freed.
+A scope gets its owner by the same [rules](./lifetime.md#the-four-owner-rules) as an effect. In the first example, the function uses `score` and `$Score`, so by rule 3 the scope also stops when the node is freed.
 
-The difference is that a scope may have no owner, which is not an error. As long as something is in it, it then lives until you call `stop()`, even if you no longer keep a reference to it.
+A scope without an owner isn't an error. As long as something is in it, it lives until you call `stop()`, even if you don't keep it in a variable.
 
-This is what happens to an empty scope. It has no callback, so rule 3 finds no node, and `var scope := X.scope()` in a node's script is **not** stopped when the node is freed. Either call `scope.stop()` yourself, or pass the node as the owner:
+An empty scope has no function, so rule 3 finds no node. If you write `var scope := X.scope()` in a node's script, the scope does **not** stop when the node is freed. Call `scope.stop()` yourself, or pass the node as the owner:
 
 ```gdscript
 var scope: ReactiveScope
@@ -61,7 +61,7 @@ func _ready():
 
 ## Run Effects Only While a Node Is in the Tree
 
-A node's effects [keep running while it is outside the tree](./lifetime.md#when-the-owner-goes-away). To avoid that, create a scope each time the node enters, and stop it when the node leaves:
+A node's effects [keep running while it is outside the tree](./lifetime.md#when-the-owner-goes-away). To avoid that, create a scope each time the node enters the tree, and stop it when the node leaves:
 
 ```gdscript
 var ammo := X.state(30)
@@ -77,11 +77,13 @@ func _exit_tree():
 	_scope.stop()
 ```
 
-The effect runs when it is created, so the label is up to date as soon as the node is back. We pass `self` because `_enter_tree()` may be called while another scope is running, for example one that adds this node to the tree. By [rule 2](./lifetime.md#_2-the-scope-that-is-running), our scope would then belong to that one.
+The effect runs when it is created, so the label is correct as soon as the node is back.
+
+Pass `self`, because another scope may be running when Godot calls `_enter_tree()`, such as one that adds this node to the tree. By [rule 2](./lifetime.md#_2-the-scope-that-is-running), the new scope would then belong to that one.
 
 ## Stopping Is Final
 
-Our first example creates a new scope for each round. What if we create one scope and fill it again instead?
+You can't use a scope again after you stop it. That is why the first example creates a new scope for each round. This code only creates one:
 
 <!-- given: var score := X.state(0) -->
 ```gdscript
@@ -99,7 +101,7 @@ func end_round():
 	scope.stop()
 ```
 
-A stopped scope cannot be used again. In the second round, `run()` does not call the function, returns `null`, and prints a warning:
+In the second round, `run()` doesn't call the function. It returns `null` and prints a warning:
 
 ```text
 Cannot run in a stopped scope.
@@ -107,15 +109,18 @@ Cannot run in a stopped scope.
 
 To start over, create a new scope.
 
-`scope.active` tells whether a scope has been stopped. Calling `stop()` twice is safe.
+`scope.active` is `true` until the scope is stopped. Calling `stop()` twice is safe.
 
 ## Nested Scopes
 
-A round can be part of something longer, such as a match. If the match ends early, the round has to end too. Nested scopes do this for you. A scope created while another scope or an effect is running belongs to it, and stops with it:
+Say a round is part of a match. If the match ends early, the round has to end too. A scope that you create while another scope is running belongs to it, and stops with it:
 
 ```gdscript
-var match_scope := X.scope()
+var match_scope: ReactiveScope
 var round_scope: ReactiveScope
+
+func start_match():
+	match_scope = X.scope(Callable(), self)
 
 func start_round():
 	match_scope.run(func(): round_scope = X.scope())
@@ -127,6 +132,6 @@ func end_match():
 	match_scope.stop() # Also stops a round in progress.
 ```
 
-Reads directly in the function of such a nested scope count for the effect around it, if there is one: the effect runs again when they change.
+A scope can belong to an effect in the same way. If you read a state directly in the function of that scope, the effect depends on the state, and runs again when it changes.
 
-To create a scope that does not belong to what is running, create it inside [`X.untracked`](./batching.md#read-without-tracking).
+To create a scope that doesn't belong to what is running, create it inside [`X.untracked`](./batching.md#read-without-tracking).

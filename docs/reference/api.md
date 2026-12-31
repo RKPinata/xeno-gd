@@ -1,14 +1,14 @@
 # API Reference
 
-`X` is the whole public API of xeno: a class of static functions that create states, derived values, effects, and scopes. This page lists every function, in the order of `x.gd`, followed by the members of the objects that they return. If you want to learn the concepts first, start with the [Introduction](../guide/introduction.md).
+`X` is the whole public API of xeno. It is a class of static functions that create states, derived values, effects, and scopes. To learn how to use them, start with the [Introduction](../guide/introduction.md).
 
-A shorter version is available in the editor: press F1 and search for `X`.
+For a shorter version in the editor, press F1 and search for `X`.
 
 ## Values
 
 ### state()
 
-Takes an initial value and returns a state: an object with a [`value`](#state-value) that you can read and write, and that effects can follow.
+Takes the first value and returns a state: an object with a [`value`](#state-value) that you can read and write, and that effects can depend on.
 
 - **Type**
 
@@ -32,7 +32,7 @@ Takes an initial value and returns a state: an object with a [`value`](#state-va
   	health.value -= damage
   ```
 
-  Writing down the class, so that the editor can check the type of the value:
+  With the class written down, so the editor can check the type of the value:
 
   ```gdscript
   var health: ReactiveInt = X.state(100)
@@ -43,7 +43,7 @@ Takes an initial value and returns a state: an object with a [`value`](#state-va
 
 ### derived()
 
-Takes a getter and returns a derived value, whose [`value`](#derived-value) is the cached result of the getter.
+Takes a getter and returns a derived value. Its [`value`](#derived-value) is the cached result of the getter.
 
 - **Type**
 
@@ -54,11 +54,11 @@ Takes a getter and returns a derived value, whose [`value`](#derived-value) is t
 
 - **Details**
 
-  The getter runs on the first read of `value`, and after that only when something it read has changed.
+  The getter runs the first time you read `value`. After that, it only runs again if something it read has changed.
 
-  A getter with a parameter, even an optional one, receives its previous result. The first time, it receives `null`, not the parameter's default value.
+  A getter with a parameter, even an optional one, gets its previous result. The first time, it gets `null`, not the parameter's default value.
 
-  A derived value needs no owner.
+  A derived value doesn't need an owner.
 
 - **Example**
 
@@ -74,7 +74,7 @@ Takes a getter and returns a derived value, whose [`value`](#derived-value) is t
 
 ### from()
 
-Takes a value from another node, which may come and go, and returns it as a derived value. While there is no node, its [`value`](#derived-value) is the fallback.
+Gets a value from another node that may not be there, and returns it as a derived value. While there is no node, its [`value`](#derived-value) is the fallback.
 
 - **Type**
 
@@ -85,23 +85,23 @@ Takes a value from another node, which may come and go, and returns it as a deri
 
 - **Details**
 
-  - `who`: the name of a group, or a node. With a node, the variable has to be `@onready` if the node is exported or a child. For `null`, `from()` pushes an error, and the value is always the fallback.
-  - `read`: receives the node and returns the value to take from it. It is not called while there is no node.
+  - `who`: the name of a group, or a node. If it is an exported node or a child, the variable that holds the result has to be `@onready`. With `null`, `from()` pushes an error, and the value is always the fallback.
+  - `read`: gets the node and returns the value to take from it. It isn't called while there is no node.
   - `fallback`: the value while there is no node.
 
-  The value follows what `read` reads, and whether the node is there. A node is there from the moment it enters the tree, before its `_ready()`, until it leaves the tree.
+  The value depends on what `read` reads, and on whether the node is there. A node is there from the moment it enters the tree, before its `_ready()`, until it leaves the tree.
 
-  If a group has several nodes, it takes the one that joined first, and moves on to the next when that one leaves the tree. Nodes that wait for `queue_free()` are passed over. A name that no node uses is not an error.
+  If a group has several nodes, `from()` uses the one that joined first. When that one leaves the tree, it picks the next. It never picks a node that is waiting for `queue_free()`. A name that no node uses is not an error.
 
 - **Example**
 
-  Taking the health of the player, wherever it is:
+  The health of the player, wherever it is:
 
   ```gdscript
   var player_health := X.from("player", func(p): return p.health.value, 100)
   ```
 
-  Taking the health of one specific node:
+  The health of one specific node:
 
   <!-- given: class Monster extends Node: var health := X.state(100) -->
   ```gdscript
@@ -116,7 +116,7 @@ Takes a value from another node, which may come and go, and returns it as a deri
 
 ### mark_changed()
 
-Announces a change that was made inside a value, such as appending to an array held by a state.
+Tells xeno about a change inside a value, such as a new item in an array.
 
 - **Type**
 
@@ -127,17 +127,17 @@ Announces a change that was made inside a value, such as appending to an array h
 
 - **Details**
 
-  Without this call, such a change goes unnoticed, because the state still holds the same array.
+  Without this call, xeno doesn't see the change, because the state still holds the same array.
 
   - `source`: the changed `ReactiveState`, or a `Callable` that reads every changed state. With a `Callable`, an effect that depends on several of the states runs once.
 
-  Pass the state that changed, **not** a derived value. Passing a derived value as `source` runs its dependents, but does not recompute it.
+  Pass the state that changed, **not** a derived value. If you pass a derived value, everything that depends on it runs, but its getter doesn't.
 
-  A derived value that returns the changed array itself still returns the same array. Therefore, what depends on that derived value does not run.
+  If a derived value returns the changed array itself, its result is still the same array, so nothing that depends on that derived value runs.
 
 - **Example**
 
-  Announcing a change in one state:
+  A change in one state:
 
   <!-- given: var items := X.state([]) -->
   ```gdscript
@@ -145,7 +145,7 @@ Announces a change that was made inside a value, such as appending to an array h
   X.mark_changed(items)
   ```
 
-  Announcing changes in several states together:
+  Changes in several states:
 
   <!-- given: var items := X.state([]) -->
   <!-- given: var equipped := X.state({}) -->
@@ -157,13 +157,13 @@ Announces a change that was made inside a value, such as appending to an array h
 
 - **See also**
   - [Guide: State, Change Arrays and Dictionaries](../guide/state.md#change-arrays-and-dictionaries)
-  - [Guide: Batching and Tracking, Announce Several In-Place Changes](../guide/batching.md#announce-several-in-place-changes)
+  - [Guide: Batching and Tracking, Mark Several Changes at Once](../guide/batching.md#mark-several-changes-at-once)
 
 ## Effects
 
 ### effect()
 
-Runs a function immediately, and again whenever a value that it read changes. Use it to keep a node matching the state.
+Creates an effect: a function that runs right away, and again when a value it read changes. Use it to update nodes.
 
 - **Type**
 
@@ -177,9 +177,16 @@ Runs a function immediately, and again whenever a value that it read changes. Us
   - `fn`: called without arguments. If it returns a `Callable`, that is the cleanup: it runs before the next run and when the effect stops.
   - `owner`: the node that stops the effect when it is freed.
 
-  Without `owner`, the effect belongs to the scope or derived value that is running when it is created, or else to the node that `fn` belongs to. If `fn` belongs to no node, or to the same node as an effect that is running, it belongs to that effect. If none of these exists, `effect()` pushes an error. The effect still runs, but nothing stops it automatically.
+  The effect belongs to the first of these that exists:
 
-  You don't need to keep the returned [`ReactiveEffect`](#reactiveeffect) unless you want to stop the effect yourself.
+  1. `owner`
+  2. The scope or derived value that is running when you create the effect
+  3. The node that `fn` belongs to, unless another effect of that same node is running
+  4. The effect that is running
+
+  If there is none, `effect()` pushes an error. The effect still runs, but nothing stops it automatically.
+
+  You only need to keep the returned [`ReactiveEffect`](#reactiveeffect) if you want to stop the effect yourself.
 
 - **Example**
 
@@ -203,7 +210,7 @@ Runs a function immediately, and again whenever a value that it read changes. Us
 
 ### each()
 
-Keeps one node in a parent for each item of a list, in the order of the list. It adds the node of a new item, and frees the node of an item that has left the list.
+Keeps one node in a parent for each item of a list, in the order of the list. It adds a node for each new item, and frees the node when its item leaves the list.
 
 - **Type**
 
@@ -215,18 +222,18 @@ Keeps one node in a parent for each item of a list, in the order of the list. It
 - **Details**
 
   - `list`: a `ReactiveState` or `ReactiveDerived` that holds an array, or a `Callable` that returns one. A plain array is an error. `null` counts as an empty list.
-  - `parent`: the node to put the new nodes in. It should hold nothing else, and it shows one list at a time: a second one is an error.
-  - `make`: receives an item and returns a new node for it, which is not in the tree yet. It runs once for each item, also if it reads a state that changes later. Effects that it creates stop when the item leaves the list.
+  - `parent`: the node to put the new nodes in. It should have no other children. It can only show one list at a time: a second one is an error.
+  - `make`: gets an item and returns a new node for it. xeno adds the node to the tree after that. `make` runs once for each item, even if it reads a state that changes later. Effects that it creates stop when the item leaves the list.
 
-  Items are matched with `is_same()`. An item that stays in the list keeps its node, also when it moves.
+  Items are compared with `is_same()`. An item that stays in the list keeps its node, even when it moves.
 
-  The list lives as long as `parent`, whatever is running when you call `each()`. To stop it earlier and free its nodes, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+  The list always belongs to `parent`, and stops when `parent` is freed. To stop it earlier and free its nodes, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
 
-  In a debug build, xeno warns when the array was changed in place, for example with `append()`. It also looks at the arrays in states that a sorted or filtered list comes from.
+  In a debug build, xeno warns if you change something inside the array, for example with `append()`, and don't call [`mark_changed()`](#mark-changed). It also checks the arrays in states that a sorted or filtered list is made from.
 
 - **Example**
 
-  Showing a row for each tower, highest level first:
+  A row for each tower, highest level first:
 
   <!-- given: var towers := X.state([]) -->
   <!-- given: var row_scene: PackedScene -->
@@ -261,12 +268,12 @@ Creates a scope: an object that owns the effects created inside it, and stops th
 
 - **Details**
 
-  An effect belongs to the scope if it is created while `fn`, or a later [`run()`](#scope-run), is running.
+  An effect belongs to the scope if you create it while `fn`, or a later [`run()`](#scope-run), is running.
 
-  - `fn`: called once, right away. Its return value is discarded. Leave it out to create an empty scope.
-  - `owner`: as in [`effect()`](#effect).
+  - `fn`: called once, right away. What it returns is ignored. Leave it out to create an empty scope.
+  - `owner`: works as in [`effect()`](#effect).
 
-  Unlike an effect, a scope may go without an owner. It then lives until you call [`stop()`](#scope-stop).
+  Unlike an effect, a scope can have no owner. It then lives until you call [`stop()`](#scope-stop).
 
 - **Example**
 
@@ -288,7 +295,7 @@ Creates a scope: an object that owns the effects created inside it, and stops th
 
 ### batch()
 
-Calls a function, holding back effects until it is done, and returns its result.
+Calls a function and returns its result. Effects wait until the function is done.
 
 - **Type**
 
@@ -299,11 +306,11 @@ Calls a function, holding back effects until it is done, and returns its result.
 
 - **Details**
 
-  Only effects wait. States and derived values that are read inside the batch already give their new values.
+  Only effects wait. Inside the batch, states and derived values already have their new values.
 
-  In nested batches, effects wait for the outermost one.
+  In nested batches, effects wait until the outermost one ends.
 
-  A script error in `fn` does not leave the batch open.
+  If `fn` stops with a script error, the batch still ends.
 
 - **Example**
 
@@ -331,11 +338,11 @@ Calls a function without tracking what it reads, and returns its result.
 
 - **Details**
 
-  Effects created inside do not belong to the running effect either, so they need an `owner`, a callback that belongs to a node, or a scope.
+  Effects that you create inside it don't belong to the running effect. They need an `owner`, a callback that belongs to a node, or a scope.
 
 - **Example**
 
-  Running again when `score` changes, but not when `player_name` does:
+  This runs again when `score` changes, but not when `player_name` does:
 
   <!-- given: var score := X.state(0) -->
   <!-- given: var player_name := X.state("Ada") -->
@@ -361,7 +368,7 @@ Starts a batch that lasts until the matching [`end_batch()`](#end-batch).
 
 - **Details**
 
-  Prefer [`batch()`](#batch), which always closes what it opens.
+  Prefer [`batch()`](#batch), which always ends the batch.
 
 ### end_batch()
 
@@ -376,9 +383,9 @@ Ends a batch that was started with [`start_batch()`](#start-batch).
 
 - **Details**
 
-  If the batch was the outermost one, the waiting effects run before `end_batch()` returns.
+  If it was the outermost batch, the waiting effects run before `end_batch()` returns.
 
-  Pair every `start_batch()` with **exactly one** `end_batch()`. Otherwise, writes [no longer run effects](../guide/batching.md#low-level-functions) anywhere in the game.
+  Every `start_batch()` needs **exactly one** `end_batch()`. Otherwise, writes [no longer run effects](../guide/batching.md#low-level-functions) anywhere in the game.
 
 ### get_batch_depth()
 
@@ -393,7 +400,7 @@ Returns how many batches are open, or 0 outside a batch.
 
 ### get_active_sub()
 
-Returns the effect, scope, or derived value that is currently tracking reads, or `null` if there is none.
+Returns the effect, scope, or derived value that is tracking reads right now, or `null` if there is none.
 
 - **Type**
 
@@ -404,13 +411,13 @@ Returns the effect, scope, or derived value that is currently tracking reads, or
 
 - **Details**
 
-  The result is `null` inside `untracked()` and a cleanup.
+  The result is `null` inside `untracked()` and inside a cleanup.
 
-  Inside the getter of a derived value, the result is an internal node, not the `ReactiveDerived` that `X.derived()` returned. Therefore, `X.is_derived(X.get_active_sub())` is `false`.
+  Inside the getter of a derived value, the result is an internal node, not the `ReactiveDerived` that `X.derived()` returned. So `X.is_derived(X.get_active_sub())` is `false`.
 
 ### set_active_sub()
 
-Changes what tracks reads, and returns what did before.
+Sets what tracks reads, and returns what was set before.
 
 - **Type**
 
@@ -421,7 +428,7 @@ Changes what tracks reads, and returns what did before.
 
 - **Details**
 
-  Pass `null` to pause tracking, then pass the returned value to resume it. Prefer [`untracked()`](#untracked), which does both.
+  Pass `null` to turn tracking off, then pass the returned value to turn it back on. Prefer [`untracked()`](#untracked), which does both.
 
 - **Example**
 
@@ -437,11 +444,11 @@ Changes what tracks reads, and returns what did before.
 
 ## Type Checks
 
-Each of these functions accepts any value, including `null`.
+These functions take any value, including `null`.
 
 ### is_state()
 
-Checks whether a value is a `ReactiveState`, including one of a class of your own. A derived value does not count.
+Checks if a value is a `ReactiveState`. This includes a state of [your own class](../guide/state.md#a-type-of-your-own), but not a derived value.
 
 - **Type**
 
@@ -452,7 +459,7 @@ Checks whether a value is a `ReactiveState`, including one of a class of your ow
 
 ### is_derived()
 
-Checks whether a value is a `ReactiveDerived`.
+Checks if a value is a `ReactiveDerived`.
 
 - **Type**
 
@@ -463,7 +470,7 @@ Checks whether a value is a `ReactiveDerived`.
 
 ### is_effect()
 
-Checks whether a value is a `ReactiveEffect`, which is what [`effect()`](#effect) returns.
+Checks if a value is a `ReactiveEffect`, which is what [`effect()`](#effect) returns.
 
 - **Type**
 
@@ -474,7 +481,7 @@ Checks whether a value is a `ReactiveEffect`, which is what [`effect()`](#effect
 
 ### is_scope()
 
-Checks whether a value is a `ReactiveScope`.
+Checks if a value is a `ReactiveScope`.
 
 - **Type**
 
@@ -521,7 +528,7 @@ The object returned by [`X.state()`](#state). `ReactiveState` is the base class 
 
 ### value {#state-value}
 
-The current value. Reading it tracks the state in the running effect or derived value. Writing a different value updates everything that depends on the state.
+The current value. An effect or derived value that reads it depends on the state. Writing a different value updates everything that depends on the state.
 
 - **Type**
 
@@ -531,13 +538,13 @@ The current value. Reading it tracks the state in the running effect or derived 
 
 - **Details**
 
-  Outside a batch, effects run before the write returns.
+  Outside a batch, effects run before the next line of your code.
 
-  Values are compared with `is_same()`. Writing the same value does nothing, and arrays, dictionaries, and objects count as changed only when they are replaced.
+  Values are compared with `is_same()`. Writing the same value does nothing. Arrays, dictionaries, and objects only count as changed when you replace them.
 
-  If the editor does not know the class of the state, `value` is a `Variant`. In that case, give a variable that you read it into an explicit type.
+  If the editor doesn't know the class of the state, `value` is a `Variant`. Write the type when you read it into a variable.
 
-  Printing a state without `.value` shows `<ReactiveState: 100>`, and does not count as reading it.
+  Printing a state without `.value` shows `<ReactiveState: 100>`, and doesn't count as reading it.
 
 - **Example**
 
@@ -551,7 +558,7 @@ The current value. Reading it tracks the state in the running effect or derived 
 
 ### read() and write() {#state-read}
 
-Read and change the value, in the same way as [`value`](#state-value) does.
+Read and write the value, in the same way as [`value`](#state-value).
 
 - **Type**
 
@@ -563,15 +570,15 @@ Read and change the value, in the same way as [`value`](#state-value) does.
 
 - **Details**
 
-  These are meant for the getter and setter of `value` in [a class of your own](../guide/state.md#a-type-of-your-own). Elsewhere, use `value`.
+  Use these in the getter and setter of `value` in [a class of your own](../guide/state.md#a-type-of-your-own). Elsewhere, use `value`.
 
 ## ReactiveDerived
 
-The object returned by [`X.derived()`](#derived).
+The object returned by [`X.derived()`](#derived) and [`X.from()`](#from).
 
 ### value {#derived-value}
 
-The derived value. Reading it runs the getter if a dependency has changed since the last read, and tracks the derived value in the running effect or derived value.
+The result of the getter. When you read it, the getter runs if something it read has changed since the last time. An effect or derived value that reads `value` depends on this derived value.
 
 - **Type**
 
@@ -588,11 +595,11 @@ The derived value. Reading it runs the getter if a dependency has changed since 
 
 ## ReactiveEffect
 
-The object returned by [`X.effect()`](#effect). The effect lives until it is stopped, whether or not you keep this object.
+The object returned by [`X.effect()`](#effect). The effect lives until it is stopped, even if you don't keep this object.
 
 ### active {#effect-active}
 
-`true` until the effect is stopped, and `false` from then on.
+`true` until the effect is stopped, then `false`.
 
 - **Type**
 
@@ -602,11 +609,11 @@ The object returned by [`X.effect()`](#effect). The effect lives until it is sto
 
 - **Details**
 
-  You can read `active`, but do not write to it. To stop the effect, use [`stop()`](#effect-stop).
+  You can read `active`, but don't write to it. To stop the effect, use [`stop()`](#effect-stop).
 
 ### stop() {#effect-stop}
 
-Stops the effect: unsubscribes it from everything, stops its nested effects, and runs the pending cleanup.
+Stops the effect and the effects that belong to it, and runs its cleanup.
 
 - **Type**
 
@@ -617,9 +624,9 @@ Stops the effect: unsubscribes it from everything, stops its nested effects, and
 
 - **Details**
 
-  Nested effects are stopped first, newest first.
+  The effects that belong to it stop first, newest first.
 
-  Stopping is final. You can call `stop()` twice. You can also call it from within the effect's own run, which then continues to its end.
+  Stopping is final. Calling `stop()` twice is safe. You can also call it inside the effect's own function, which then still runs to its end.
 
 - **See also**
   - [Guide: Effects](../guide/effect.md)
@@ -630,7 +637,7 @@ The object returned by [`X.scope()`](#scope) and [`X.each()`](#each).
 
 ### active {#scope-active}
 
-`true` until the scope is stopped, and `false` from then on.
+`true` until the scope is stopped, then `false`.
 
 - **Type**
 
@@ -640,11 +647,11 @@ The object returned by [`X.scope()`](#scope) and [`X.each()`](#each).
 
 - **Details**
 
-  You can read `active`, but do not write to it. To stop the scope, use [`stop()`](#scope-stop).
+  You can read `active`, but don't write to it. To stop the scope, use [`stop()`](#scope-stop).
 
 ### run() {#scope-run}
 
-Runs a function so that the effects it creates belong to this scope, and returns its result.
+Runs a function and returns its result. Effects that the function creates belong to this scope.
 
 - **Type**
 
@@ -655,9 +662,9 @@ Runs a function so that the effects it creates belong to this scope, and returns
 
 - **Details**
 
-  You can call `run()` any number of times.
+  You can call `run()` as often as you like.
 
-  An effect that is given an `owner` belongs to that node instead of the scope.
+  If you give an effect an `owner`, it belongs to that node instead of the scope.
 
   On a stopped scope, `run()` pushes a warning and returns `null` without calling `fn`.
 
@@ -676,13 +683,13 @@ Stops every effect in this scope, newest first.
 
   On the scope of an [`each()`](#each), it also frees the nodes.
 
-  Stopping is final, and you can call `stop()` twice.
+  Stopping is final. Calling `stop()` twice is safe.
 
 - **See also**
   - [Guide: Scopes](../guide/scopes.md)
 
 ## Internal Classes
 
-`ReactiveNode`, `ReactiveDerivedNode`, `ReactiveCore`, `ReactiveSystem`, `ReactiveRuntime`, and `ReactiveEach` are internal. Scripts can see them, so they show up in autocompletion and in the editor help. The same goes for `X.runtime`, and for any member of the classes above that this page does not list. Do not rely on them in a game.
+`ReactiveNode`, `ReactiveDerivedNode`, `ReactiveCore`, `ReactiveSystem`, `ReactiveRuntime`, and `ReactiveEach` are internal. They show up in autocompletion and in the editor help, but don't use them in your game. This is also true for `X.runtime`, and for any member of the classes above that isn't listed here.
 
-If you are curious about what they do, see [How It Works](../guide/how-it-works.md).
+[How It Works](../guide/how-it-works.md) explains what they do.

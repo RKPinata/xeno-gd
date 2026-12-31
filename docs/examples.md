@@ -1,34 +1,30 @@
 # Example Game
 
-This is a small shooting gallery whose state consists entirely of `X.state` and `X.derived`. The panel on the right draws what depends on what in the running game, so you can see what happens inside xeno while you play. Circles are states, squares are derived values, and hexagons are effects. A shape lights up when it is written, computed, or run:
+This is a small shooting gallery made with xeno. The panel on the right shows what depends on what in the running game, so you can see what xeno does while you play. Circles are states, squares are derived values, and hexagons are effects. A state lights up when it changes, and the others light up when their function runs:
 
 <GodotDemo />
 
-Click an enemy to hit it, and press <kbd>R</kbd> to reload. Here are a few things to try:
+Click an enemy to hit it, and press <kbd>R</kbd> to reload. Some things to try:
 
-- **Turn on "Show accuracy".** The `$Accuracy` effect starts to read `accuracy`, and a line appears between them. Turn it off, and the line is gone. From then on `accuracy` is not computed again until something reads it.
-
-- **Watch `is_empty` while you shoot.** Every shot computes it again, but `$Reload` runs only when the answer changes.
-
-- **Defeat an enemy.** Each enemy has a `health` state and effects of its own. They leave the graph when the enemy is freed.
+- Turn on "Show accuracy". The `$Accuracy` effect starts to read `accuracy`, and a line appears between them. Turn it off, and the line is gone. `accuracy` isn't worked out again until something reads it.
+- Watch `is_empty` while you shoot. It is worked out again on every shot, but `$Reload` only runs when the result changes.
+- Defeat an enemy. Each enemy has its own `health` state and its own effects. They disappear from the graph when the enemy is freed.
 
 ## Run It Yourself
 
-The [repository](https://github.com/RKPinata/xeno-gd) is a Godot 4.7 project, and the game is its main scene. Clone it and unpack [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip) in its folder, which adds the compiled core of xeno. Then open the project in the editor, and press <kbd>F5</kbd>.
+The [repository](https://github.com/RKPinata/xeno-gd) is a Godot 4.7 project, and the game is its main scene. Clone it and unpack [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip) in its folder. This adds the compiled core of xeno, which isn't in the repository. Then open the project in the editor, and press <kbd>F5</kbd>.
 
 ## How It Is Built
 
-These are the files to look at:
-
 | File | What it does |
 | --- | --- |
-| [`state.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/state.gd) | The state: five values and three derived values, without any scene |
+| [`state.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/state.gd) | Five states and three derived values, without any scene |
 | [`hud.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/hud.gd) | One effect for each thing on screen |
 | [`enemy.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/enemy.gd) | An enemy with its own state |
 | [`game.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/game.gd) | Input and spawning |
 | [`graph_view.gd`](https://github.com/RKPinata/xeno-gd/blob/main/examples/graph_view.gd) | The panel that draws the graph |
 
-The state does not know about the scene, and the scene does not know how the state changes. This is the whole of `state.gd`, apart from its comments:
+`state.gd` doesn't use the scene at all. This is the whole file, without its comments:
 
 ```gdscript
 extends RefCounted
@@ -66,6 +62,6 @@ func _get_accuracy() -> int:
 	return roundi(100.0 * hits.value / shots.value) if shots.value > 0 else 0
 ```
 
-There are two things to note here. The derived values are given methods instead of lambdas, because the class is reference counted. We discuss why in [How Long a Derived Value Lives](./guide/derived.md#how-long-a-derived-value-lives). And the writes of a shot are [batched](./guide/batching.md), so each effect runs once per shot rather than once per write.
+The derived values get methods instead of lambdas, because the class is reference counted. [How Long a Derived Value Lives](./guide/derived.md#how-long-a-derived-value-lives) says why. The writes of a shot are [batched](./guide/batching.md), so each effect runs once per shot.
 
-The enemy shows the difference between [a value and an event](./guide/events.md). A dead enemy falls over, so an effect that reads `is_dead` takes care of it. Points are given only once, at the moment it dies. For that, `hit()` sends the signal `died`.
+An enemy has both [a value and an event](./guide/events.md). An effect that reads `is_dead` makes a dead enemy fall over. You get the points once, when the enemy dies, so `hit()` emits the signal `died`.

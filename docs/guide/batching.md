@@ -1,12 +1,12 @@
 # Batching and Tracking
 
-An effect runs as soon as a state that it read is written. This keeps the scene up to date after every line of your code, but sometimes it is more than you want. For example, when a hit changes two states, an effect that reads both of them runs twice. And an effect that needs a value, but should not follow it, still runs when that value changes.
+An effect runs as soon as you write to a state that it read. If a hit changes two states, an effect that reads both runs twice. With `X.batch`, you can make several writes and run each effect once, after the last one.
 
-There is a function for each of these cases. `X.batch` groups several writes so that effects run once, after the last one. `X.untracked` reads a value without depending on it.
+An effect also depends on every state that it reads. With `X.untracked`, it can read a value without depending on it.
 
 ## Group Writes
 
-Let's start with the hit. An effect prints the total of `hp` and `shield`, and `hit()` lowers both:
+This effect prints the total of `hp` and `shield`, and `hit()` lowers both:
 
 ```gdscript
 var hp := X.state(10)
@@ -25,7 +25,7 @@ func hit():
 	shield.value = 3 # 11
 ```
 
-Each of these writes prints a line, although there was only one hit. Notice the 13 in between: it is a total that mixes a new and an old value.
+Each write prints a line, so one hit prints two. The 13 is wrong: it is the new `hp` plus the old `shield`.
 
 To avoid this, make both writes in a batch. The effect then runs once, with both new values:
 
@@ -38,19 +38,18 @@ func hit():
 		shield.value = 3) # 11
 ```
 
-In the diagram below, write to both states with and without a batch, and compare how often the effect runs:
+In the diagram below, write to both states with and without a batch, and compare how many times the effect runs:
 
 <ReactiveGraph scenario="batch"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
 Only effects wait. Everything else inside the batch works as usual:
 
-- **Reads are up to date.** A state returns the value you wrote, and a derived value that depends on it returns the new result.
+- A state returns the value you wrote, and a derived value that depends on it returns the new result.
+- An effect that you create in a batch runs for the first time right away.
 
-- **New effects run at once.** An effect created in a batch has its first run immediately.
+After the batch, an effect runs only if something it read has changed. It only sees the last value you wrote.
 
-After the batch, an effect runs only if something it read has changed, and it sees only the value after the batch.
-
-Setting `hp` to 1 and back to 10 in a batch therefore runs nothing. The exception is when `hp` is read in between:
+If you set `hp` to 1 and back to 10 in a batch, nothing runs, unless something reads `hp` in between:
 
 <!-- given: var hp := X.state(10) -->
 ```gdscript
@@ -59,33 +58,34 @@ X.batch(func():
 	hp.value += 9)  # 10 again, but the 1 was read.
 ```
 
-`+=` reads the 1 before it adds to it, so the change to 1 counts, and effects that read `hp` run, although it is 10 again.
+`+=` reads the 1 before it adds to it, so the change to 1 counts. Effects that read `hp` run, even though it is 10 again.
 
-`X.batch` returns what the function returns. Batches can be nested, for instance when a function that batches calls another one. Effects then wait for the outermost batch.
+`X.batch` returns what its function returns. You can nest batches, for example when a function that uses a batch calls another one that does. Effects then wait until the outermost batch ends.
 
-## Announce Several In-Place Changes
+## Mark Several Changes at Once
 
-A change made inside an array, dictionary, or object goes unnoticed until you announce it with `X.mark_changed(state)`, as described in [State](./state.md#change-arrays-and-dictionaries). But what if one action changes two of them? If we announce them one after the other, we are back at the problem from above: an effect that uses both of them runs twice.
+xeno doesn't see a change inside an array, dictionary, or object until you call `X.mark_changed(state)`, as described in [State](./state.md#change-arrays-and-dictionaries). If you change two of them and call it for each, an effect that uses both runs twice.
 
-Instead, pass a function that reads every changed state. Reading them is all it has to do, and here it returns them in an array. An effect that uses more than one of them then runs once:
+Pass a function that reads every changed state instead. An effect that uses more than one of them then runs once. The function only has to read the states. This one returns them in an array:
 
+<!-- given: class Item: var slot := "hand" -->
 ```gdscript
 var items := X.state([])
 var equipped := X.state({})
 
-func equip(item):
+func equip(item: Item):
 	items.value.erase(item)
 	equipped.value[item.slot] = item
 	X.mark_changed(func(): return [items.value, equipped.value])
 ```
 
-In a batch, effects also wait when you call `X.mark_changed`.
+If you call `X.mark_changed` in a batch, effects wait until the batch ends.
 
 ## Read Without Tracking
 
-Batches are about writes, and `X.untracked` is about reads. An effect runs again when anything it read changes. However, sometimes it needs a value without following it.
+An effect runs again when anything it read changes. Sometimes it needs a value, but shouldn't run again when that value changes.
 
-Let's print who scored after each point. We don't want another line when the player changes their name, though. To read the name without depending on it, use `X.untracked`, which returns what the function returns:
+This effect prints who scored after each point. It shouldn't print another line when the player's name changes, so it reads the name inside `X.untracked`, which returns what its function returns:
 
 ```gdscript
 var score := X.state(0)
@@ -97,9 +97,7 @@ func _ready():
 		print(who, " scored ", score.value))
 ```
 
-This prints a line when `score` changes, but not when `player_name` does.
-
-`X.untracked` affects only tracking. A write inside it still runs effects immediately. Effects created inside it do not belong to the effect around it, so they need [an owner of their own](./lifetime.md#the-four-owner-rules).
+`X.untracked` only turns off tracking. A write inside it still runs effects right away. An effect that you create inside it doesn't belong to the effect around it, so it needs [an owner of its own](./lifetime.md#the-four-owner-rules).
 
 If an effect should depend on one value only, read that value first, and put everything else in `X.untracked`:
 
@@ -113,9 +111,9 @@ X.effect(func():
 
 ## Low-Level Functions
 
-`X.batch` and `X.untracked` are built from functions that you can also call yourself. This helps when a callback does not fit, for example when a batch begins in one function and ends in another.
+`X.batch` and `X.untracked` are made from smaller functions that you can also call yourself. Use those if your code doesn't fit in one function, for example when a batch starts in one function and ends in another.
 
-`X.start_batch()` and `X.end_batch()` begin and end a batch, and `X.get_batch_depth()` returns how many batches are open. Here is the hit from above again, without a callback:
+`X.start_batch()` and `X.end_batch()` start and end a batch, and `X.get_batch_depth()` returns how many batches are open. This does the same as the batch in `hit()` above:
 
 <!-- given: var hp := X.state(10) -->
 <!-- given: var shield := X.state(5) -->
@@ -127,10 +125,10 @@ X.end_batch()
 ```
 
 ::: warning
-**Every `start_batch()` needs exactly one `end_batch()`.** After a missing or an extra `end_batch()`, writes no longer run effects anywhere in the game. A `return` or a script error between the two calls can skip `end_batch()`. `X.batch`, on the other hand, ends the batch even if its function fails.
+**Every `start_batch()` needs exactly one `end_batch()`.** After a missing or an extra `end_batch()`, writes no longer run effects anywhere in the game. A `return` or a script error between the two calls can skip `end_batch()`. `X.batch` always ends its batch, even if its function fails.
 :::
 
-For tracking, `X.get_active_sub()` returns the effect, scope, or derived value that is currently tracking reads, or `null`. `X.set_active_sub(sub)` replaces it and returns the previous one, which you must put back:
+For tracking, `X.get_active_sub()` returns the effect, scope, or derived value that is tracking reads right now, or `null`. `X.set_active_sub(sub)` replaces it and returns the previous one. You have to put that one back:
 
 <!-- given: var player_name := X.state("Ada") -->
 ```gdscript
