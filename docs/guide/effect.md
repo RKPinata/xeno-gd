@@ -54,7 +54,9 @@ extends Node2D
 
 var health := X.state(100)
 var max_health := X.state(150)
-var percent := X.derived(func(): return 100.0 * health.value / max_health.value)
+var percent := X.derived(
+	func(): return 100.0 * health.value / max_health.value
+)
 ```
 
 Showing the percentage changes a node, so that takes `X.effect`:
@@ -67,7 +69,9 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = player.percent.value)
+	X.effect(
+		func(): value = player.percent.value
+	)
 ```
 
 A derived value cannot do this second part. It runs only when something reads it, and nodes do not read it:
@@ -80,7 +84,9 @@ extends ProgressBar
 @export var player: Player
 
 # Wrong: nothing reads shown, so the bar never changes.
-var shown := X.derived(func(): value = player.percent.value)
+var shown := X.derived(
+	func(): value = player.percent.value
+)
 ```
 
 You don't need a derived value for every effect, though. In the first example on this page there is nothing to compute, so `X.effect` is enough. It can also do a calculation itself, as in the [introduction](./introduction.md#why-xeno). Use a derived value when more than one place needs the result.
@@ -195,7 +201,9 @@ extends ProgressBar
 var follow_health: ReactiveEffect
 
 func _ready():
-	follow_health = X.effect(func(): value = player.health.value)
+	follow_health = X.effect(
+		func(): value = player.health.value
+	)
 
 func freeze():
 	follow_health.stop()
@@ -215,7 +223,10 @@ The function in `X.effect` can create effects too. This is useful for something 
 X.effect(func():
 	$Shop.visible = is_open.value
 	if is_open.value:
-		X.effect(func(): $Shop/Gold.text = str(gold.value)))
+		X.effect(
+			func(): $Shop/Gold.text = str(gold.value)
+		)
+)
 ```
 
 An effect that a node creates while another one of its effects runs **belongs to that one**. When the outer effect runs again or stops, the inner one is stopped first. Otherwise, every time the shop opens there would be one more effect for the gold.

@@ -50,7 +50,7 @@ const sentence = computed(() => {
     return news.value.length ? `\`health\` is now ${health.value}, and the bar follows. Now free the bar.` : "The bar follows the enemy's health. Free it, then hit the enemy."
   }
   if (news.value.includes('free')) return 'The bar is gone, and its effect with it. Now hit the enemy.'
-  return `\`health\` is now ${health.value}. No effect ran, and nothing broke.`
+  return `\`health\` is now ${health.value}. No effect ran, and there was no error.`
 })
 const actions = computed(() => {
   if (isDead.value) return [{ label: isFreed.value ? 'Start again' : 'New enemy', run: again }]

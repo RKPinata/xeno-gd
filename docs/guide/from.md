@@ -23,11 +23,15 @@ This works as long as there is a player, and always the same one. But in a game,
 extends Node2D
 
 var player_health := X.from("player", func(p): return p.health.value, 100)
-var is_enraged := X.derived(func(): return player_health.value < 30)
+var is_enraged := X.derived(
+	func(): return player_health.value < 30
+)
 var speed := 50.0
 
 func _ready():
-	X.effect(func(): speed = 120.0 if is_enraged.value else 50.0)
+	X.effect(
+		func(): speed = 120.0 if is_enraged.value else 50.0
+	)
 ```
 
 It takes three things:
@@ -69,7 +73,9 @@ The fallback is required, because a wrong one is easy to miss. What if we had wr
 
 ```gdscript
 var player_health := X.from("player", func(p): return p.health.value, 0)
-var is_enraged := X.derived(func(): return player_health.value < 30) # Wrong: true without a player.
+var is_enraged := X.derived( # Wrong: true without a player.
+	func(): return player_health.value < 30
+)
 ```
 
 `0` looks like a natural value for no health. But the rule asks for less than 30, so all monsters are enraged while there is no player. To pick a fallback, ask **what should happen while there is no such node**, and choose the value that leads to it. A monster should be calm without a player, so its fallback is full health.
@@ -101,7 +107,9 @@ extends ProgressBar
 @onready var health := X.from(monster, func(m): return m.health.value, 0)
 
 func _ready():
-	X.effect(func(): value = health.value)
+	X.effect(
+		func(): value = health.value
+	)
 ```
 
 **With a node, the variable has to be `@onready`.** Godot sets up the member variables first, and fills in what you chose in the inspector after that. Without `@onready`, `monster` is still `null` when `X.from` receives it. xeno then reports an error, and the value is always the fallback:

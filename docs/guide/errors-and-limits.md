@@ -61,7 +61,9 @@ For example, this getter fails as long as there is no weapon:
 
 ```gdscript
 var weapon := X.state(null)
-var damage := X.derived(func() -> int: return weapon.value.damage)
+var damage := X.derived(
+	func() -> int: return weapon.value.damage
+)
 
 func _ready():
 	print(damage.value) # An error, then 0.
@@ -86,7 +88,9 @@ var level := X.state(1)
 var title := X.state("")
 
 func _ready():
-	X.effect(func(): _load_title(level.value))
+	X.effect(
+		func(): _load_title(level.value)
+	)
 
 func _load_title(id):
 	await get_tree().create_timer(0.5).timeout
@@ -137,7 +141,9 @@ States and derived values can be in a `static var`. However, be careful with a l
 ```gdscript
 func _ready():
 	# Wrong: the lambda is from this script, and the variable is in another one.
-	Totals.armor = X.derived(func(): return helmet.value + 1)
+	Totals.armor = X.derived(
+		func(): return helmet.value + 1
+	)
 ```
 
 To avoid this, create the derived value in the script that has the variable, or pass a method instead of a lambda. You can also set the variable to `null` before the game quits.

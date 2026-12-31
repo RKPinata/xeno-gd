@@ -59,7 +59,7 @@ If the user wants you to know xeno in later sessions, copy this file into the pr
    godot --headless --path . -s addons/xeno/update.gd
    ```
 
-   If there is no `update.gd`, the version is 0.2.0 or older. Ask the user to close the editor, remove the folder, and do steps 4 to 7 of [Install](#install). What changed is then in `addons/xeno/CHANGELOG.md`.
+   If there is no `update.gd`, the version is 0.2.1 or older. Ask the user to close the editor, remove the folder, and do steps 4 to 7 of [Install](#install). What changed is then in `addons/xeno/CHANGELOG.md`.
 3. Read "Changed" and "Removed" for the versions after the old one. Search the whole project for each name in them, and change the code as it says.
 4. Do steps 5 and 7 of [Install](#install), and run the tests of the project, if it has any.
 5. Tell the user the old and the new version, what you changed in their code, and to restart the editor if the project is open in it.

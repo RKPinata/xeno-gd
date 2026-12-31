@@ -39,7 +39,9 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = player.health.value)
+	X.effect(
+		func(): value = player.health.value
+	)
 ```
 
 Here, `X.effect` creates an effect. The effect reads `player.health.value`, so it **depends on** that state, and is updated when you write a different value. The same goes for a [derived value](./derived.md) that reads a state.
@@ -96,7 +98,9 @@ extends ProgressBar
 
 # Wrong: health is only a number here, so the bar never changes.
 func bind_to(health: int):
-	X.effect(func(): value = health)
+	X.effect(
+		func(): value = health
+	)
 ```
 
 `player.health.value` is a plain number, so the function receives a copy that never updates. When the receiver should follow later changes, pass the state itself:
@@ -106,7 +110,9 @@ func bind_to(health: int):
 extends ProgressBar
 
 func bind_to(health: ReactiveState):
-	X.effect(func(): value = health.value)
+	X.effect(
+		func(): value = health.value
+	)
 ```
 
 ## Limit a Value
@@ -291,7 +297,9 @@ class EnemyState extends ReactiveState:
 var target := EnemyState.new()
 
 func _ready():
-	X.effect(func(): $Target.text = target.value.title if target.value else "")
+	X.effect(
+		func(): $Target.text = target.value.title if target.value else ""
+	)
 ```
 
 Here, `read()` returns the value and tracks the read, and `write()` changes it and updates everything that depends on it. An `EnemyState` starts as `null` and works wherever a state does. The editor completes `target.value.` and knows what it returns.

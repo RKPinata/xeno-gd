@@ -39,7 +39,7 @@ This downloads the newest release, shows what changed since yours, and replaces 
 
 Look for "Changed" and "Removed" in what it prints, because those are the parts that may need changes in your code. A coding agent can do all of this for you: "Update xeno, following its skills/xeno/SKILL.md."
 
-If there is no `update.gd` in the folder, you have version 0.2.0 or older. In that case, close the project, delete `addons/xeno/`, and install xeno again as above. To see which version you have later on, print [`X.VERSION`](../reference/api.md#version).
+If there is no `update.gd` in the folder, you have version 0.2.1 or older. In that case, close the project, delete `addons/xeno/`, and install xeno again as above. To see which version you have later on, print [`X.VERSION`](../reference/api.md#version).
 
 ### Where It Runs
 
@@ -81,7 +81,9 @@ extends VBoxContainer
 var health := X.state(100)
 
 func _ready():
-	X.effect(func(): $Bar.value = health.value)
+	X.effect(
+		func(): $Bar.value = health.value
+	)
 ```
 
 Run the scene. The bar is full, because `X.effect` runs its function once right away. While the function ran, it read `health.value`, so it now depends on `health`. We call what `X.effect` creates an **effect**.
@@ -106,7 +108,9 @@ Let's also show the health as a number, and the word "Dead" when there is none l
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 ```
 
 `X.derived` computes a value from states and other derived values. We can now use it in a second `X.effect`, in `_ready()`:
@@ -114,7 +118,9 @@ var is_dead := X.derived(func(): return health.value <= 0)
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
 ```gdscript
-X.effect(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
+X.effect(
+	func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value
+)
 ```
 
 Run the scene. The label shows "100 HP", counts down as you take damage, and shows "Dead" at zero.
@@ -130,7 +136,9 @@ However, the rule itself is short: the button is disabled whenever the player is
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
 ```gdscript
-X.effect(func(): $Hit.disabled = is_dead.value)
+X.effect(
+	func(): $Hit.disabled = is_dead.value
+)
 ```
 
 After its first run, this function runs when `is_dead` becomes true, and again when healing makes it false. Hits that leave `is_dead` unchanged do not run it.
@@ -165,12 +173,20 @@ Here is everything we have built so far:
 extends VBoxContainer
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 
 func _ready():
-	X.effect(func(): $Bar.value = health.value)
-	X.effect(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
-	X.effect(func(): $Hit.disabled = is_dead.value)
+	X.effect(
+		func(): $Bar.value = health.value
+	)
+	X.effect(
+		func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value
+	)
+	X.effect(
+		func(): $Hit.disabled = is_dead.value
+	)
 
 	$Hit.pressed.connect(func(): take_damage(30))
 	$Heal.pressed.connect(func(): health.value = mini(health.value + 20, 100))
@@ -207,7 +223,9 @@ extends Node2D
 signal hit
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 
 func take_damage(amount: int):
 	health.value = maxi(health.value - amount, 0)
@@ -228,9 +246,15 @@ extends VBoxContainer
 @export var player: Player
 
 func _ready():
-	X.effect(func(): $Bar.value = player.health.value)
-	X.effect(func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value)
-	X.effect(func(): $Hit.disabled = player.is_dead.value)
+	X.effect(
+		func(): $Bar.value = player.health.value
+	)
+	X.effect(
+		func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value
+	)
+	X.effect(
+		func(): $Hit.disabled = player.is_dead.value
+	)
 	player.hit.connect(_flash)
 
 	$Hit.pressed.connect(func(): player.take_damage(30))

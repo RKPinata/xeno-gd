@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - [One command updates xeno](docs/guide/getting-started.md#update). It downloads the newest release, shows what changed, and replaces `addons/xeno`. It is part of xeno from this version on, so replace the folder by hand one last time.
 - [`X.VERSION`](docs/reference/api.md#version), the version of xeno in your project.
 
+## 0.2.1 - 2026-12-31
+
+### Fixed
+
+- xeno works in Godot 4.5 again. In 0.2.0, its scripts did not compile there.
+- The download no longer holds the library for Windows twice.
+
 ## 0.2.0 - 2026-12-31
 
 ### Added

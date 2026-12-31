@@ -12,7 +12,9 @@ class_name Player
 extends Node2D
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 ```
 
 The corpse only needs the result:
@@ -25,7 +27,9 @@ extends Sprite2D
 @export var player: Player
 
 func _ready():
-	X.effect(func(): visible = player.is_dead.value)
+	X.effect(
+		func(): visible = player.is_dead.value
+	)
 ```
 
 `X.derived` takes a function, which we call the **getter**, and returns an object whose `.value` is what the getter returned. The getter is not the `get` of a property, but it has a similar job: to provide the value when it is read.
@@ -89,7 +93,9 @@ To act on the game when a value changes, use [`X.effect`](./effect.md).
 A formula also has to know its inputs. Only states and other derived values are tracked. Ordinary variables, node properties, and the clock are not, so the following derived value never updates:
 
 ```gdscript
-var is_offscreen := X.derived(func(): return $Player.position.x < 0)
+var is_offscreen := X.derived(
+	func(): return $Player.position.x < 0
+)
 ```
 
 The getter runs once, finds nothing to track, and keeps its first result. To fix this, store the position in a state. If you don't need caching, an ordinary function works as well.

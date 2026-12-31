@@ -15,7 +15,7 @@ const { isDark } = useData()
 
 const lanes = [
   { name: 'xeno', speed: 1, one: '0.7' },
-  { name: 'one signal, refresh all', speed: 1 / TIMES, one: '18' },
+  { name: 'one signal for all', speed: 1 / TIMES, one: '18' },
 ]
 const box = ref<HTMLElement>()
 const strips = ref<HTMLElement[]>([])
@@ -134,18 +134,18 @@ onBeforeUnmount(() => {
 const started = computed(() => isRunning.value || isDone.value)
 const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
 const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
-const sentence = computed(() => (isDone.value ? 'xeno is done. Refreshing the whole HUD needs 24 more frames.' : `${each.value} You watch one frame, slowed down 300 times.`))
+const sentence = computed(() => (isDone.value ? 'xeno is done. With one signal, the same work takes 24 more frames.' : `One frame at 60 FPS, 300 times slower. ${each.value}`))
 </script>
 
 <template>
   <div ref="box" class="race">
-    <h2><b>25×</b> <span>faster than refreshing the HUD</span></h2>
+    <h2><b>25×</b> <span>faster than a full HUD refresh</span></h2>
     <div class="side">
       <div class="text"><slot /></div>
       <Controls class="controls" label="Run one frame both ways" :sentence="sentence" :actions="[{ label: isRunning ? 'Running' : isDone ? 'Run it again' : 'Run one frame', run, off: isRunning }]" />
     </div>
     <div v-for="(lane, i) in lanes" :key="lane.name" class="lane">
-      <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}</span> <span class="fact">{{ lane.one }} µs<span class="more"> a change</span></span></p>
+      <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}<span v-if="started" class="more"> changes</span></span> <span class="fact">{{ lane.one }} µs<span class="more"> a change</span></span></p>
       <div ref="strips" class="strip" role="img" :aria-label="isDone ? `${lane.name}: ${done(lane.speed)} changes in one frame` : `${lane.name}, before the frame`">
         <svg aria-hidden="true" :style="{ clipPath: `inset(-2px -2px -2px ${time * lane.speed * 100}%)` }"><path :d="outlines[0]" /></svg>
         <svg aria-hidden="true" :style="{ clipPath: `inset(-2px ${100 - time * lane.speed * 100}% -2px -2px)` }"><path :d="outlines[1]" /></svg>

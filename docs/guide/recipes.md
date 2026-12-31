@@ -13,7 +13,9 @@ extends Node
 var health := X.state(100)
 var max_health := X.state(100)
 var score := X.state(0)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 
 func new_game():
 	X.batch(func():
@@ -32,8 +34,12 @@ func _ready():
 	X.effect(func():
 		$Health.max_value = GameState.max_health.value
 		$Health.value = GameState.health.value)
-	X.effect(func(): $Score.text = "Score: %d" % GameState.score.value)
-	X.effect(func(): $GameOver.visible = GameState.is_dead.value)
+	X.effect(
+		func(): $Score.text = "Score: %d" % GameState.score.value
+	)
+	X.effect(
+		func(): $GameOver.visible = GameState.is_dead.value
+	)
 ```
 
 When the HUD is freed, for example by a scene change, its effects stop and the state stays.
@@ -141,7 +147,9 @@ extends Button
 var item: Item
 
 func _ready():
-	X.effect(func(): text = "%s: %d" % [item.title, item.count.value])
+	X.effect(
+		func(): text = "%s: %d" % [item.title, item.count.value]
+	)
 ```
 
 The panel has two children: an empty `VBoxContainer` called `Rows`, and next to it a label called `Empty`:
@@ -156,7 +164,9 @@ var items := X.state([])
 
 func _ready():
 	X.each(by_title, $Rows, make_row)
-	X.effect(func(): $Empty.visible = items.value.is_empty())
+	X.effect(
+		func(): $Empty.visible = items.value.is_empty()
+	)
 
 func by_title():
 	var sorted: Array = items.value.duplicate()
@@ -194,10 +204,14 @@ var volume := X.state(0.8)
 var fullscreen := X.state(false)
 
 func _ready():
-	X.effect(func(): $Volume.value = volume.value)
+	X.effect(
+		func(): $Volume.value = volume.value
+	)
 	$Volume.value_changed.connect(func(new_value): volume.value = new_value)
 
-	X.effect(func(): $Fullscreen.button_pressed = fullscreen.value)
+	X.effect(
+		func(): $Fullscreen.button_pressed = fullscreen.value
+	)
 	$Fullscreen.toggled.connect(func(on): fullscreen.value = on)
 ```
 
@@ -213,12 +227,16 @@ A grid should have as many columns as fit its width. However, reading an ordinar
 extends GridContainer
 
 var width := X.state(0.0)
-var column_count := X.derived(func(): return maxi(1, int(width.value / 120)))
+var column_count := X.derived(
+	func(): return maxi(1, int(width.value / 120))
+)
 
 func _ready():
 	resized.connect(update_width)
 	update_width()
-	X.effect(func(): columns = column_count.value)
+	X.effect(
+		func(): columns = column_count.value
+	)
 
 func update_width():
 	width.value = size.x
@@ -337,7 +355,10 @@ func test_overloaded_is_reported_once():
 	var reports := []
 	var scope := X.scope()
 	scope.run(func():
-		X.effect(func(): reports.append(inventory.is_overloaded.value)))
+		X.effect(
+			func(): reports.append(inventory.is_overloaded.value)
+		)
+	)
 
 	inventory.add("Anvil", 40.0)
 	assert(reports == [false])

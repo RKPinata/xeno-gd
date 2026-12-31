@@ -34,6 +34,16 @@ jobs:
         run: godot --headless --path . -s res://tools/docs/check_snippets.gd
       - name: Fuzzers
         run: python3 tools/fuzz/fuzz.py && python3 tools/fuzz/more.py
+      # Last, because it takes the place of the other Godot. The tests need that one.
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: "4.5"
+      - name: The oldest Godot that xeno supports
+        run: native/checks/run.sh oldest typed held values lifetime threads
+        env:
+          T: 30
+      - name: Update from an older version in it
+        run: python3 tools/update/test.py
 
   docs:
     runs-on: ubuntu-latest

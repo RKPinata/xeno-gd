@@ -52,8 +52,11 @@ onBeforeUnmount(() => {
 })
 
 // --- the hero ------------------------------------------------------------------
-// The enemy, its bar, and the one line between them. A hit does all of it at once.
+// The enemy, its bar, and the code between them: a state, and the line that follows
+// it. A hit does all of it at once.
 const line = [
+  { code: 'var health := X.state(100)' },
+  { code: '' },
   { code: 'func _ready():' },
   { code: 'X.effect(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
 ]
@@ -73,9 +76,9 @@ const hitHero = () => {
 }
 onBeforeUnmount(() => clearTimeout(follow))
 const heroSentence = computed(() => {
-  if (hero.isAtStart) return 'This line keeps the bar up to date. Hit the enemy to see it run.'
+  if (hero.isAtStart) return '`X.effect` keeps the bar up to date. Hit the enemy to see it run.'
   if (hero.values.health <= 0) return 'The enemy is down, and the bar shows 0.'
-  return `\`health\` is now ${hero.values.health}. The line ran again, and the bar follows.`
+  return `\`health\` is now ${hero.values.health}, so \`X.effect\` ran again and updated the bar.`
 })
 
 // --- how it works --------------------------------------------------------------
@@ -112,12 +115,12 @@ const pointed = computed({
 watch(() => [steps.at.write, steps.at.step], () => { pointedAt.value = undefined })
 const sentence = computed(() => {
   const step = steps.current
-  if (!step) return 'Hit the enemy and follow the change in slow motion. In a game, all the steps are done before the next line of your code runs.'
+  if (!step) return 'Follow one hit, step by step. In a game, all the steps are done before the next line of your code runs.'
   return {
     health: `\`health\` is now ${step.value}. The bar still shows ${step.before}.`,
-    $Bar: `\`X.effect\` runs again, because it reads \`health\`. The bar now shows ${step.value}.`,
-    is_dead: `\`is_dead\` is computed again, because an effect reads it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so that effect does not run.`}`,
-    fall: '`is_dead` has changed, so the effect that reads it runs again, and calls `fall`.',
+    $Bar: `The first effect reads \`health\`, so it runs again. The bar now shows ${step.value}.`,
+    is_dead: `\`is_dead\` reads \`health\` too, so it is computed again. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so the second effect does not run.`}`,
+    fall: 'The second effect reads `is_dead`, which has changed. So it runs, and calls `fall()`.',
   }[step.name]!
 })
 
@@ -141,8 +144,8 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="hero">
       <div class="words">
         <h1>Godot UI that updates&nbsp;itself.</h1>
-        <p>xeno is an addon for Godot&nbsp;4. You write once what a health bar, a label, or a menu shows, and it follows your game from then on. You no longer write a setter, a signal, and a connection for every&nbsp;value.</p>
-        <Install><a :href="withBase('/guide/introduction.html')">Read the guide</a><a href="#example">See a game<span class="wide"> that uses it</span></a></Install>
+        <p>xeno is an addon for Godot&nbsp;4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date. You don't write a setter and a signal for every value, so you can't forget&nbsp;one.</p>
+        <Install><a :href="withBase('/guide/introduction.html')">Read the guide</a></Install>
       </div>
       <Stage v-model:pointed="heroPointed" class="picture" :steps="hero" :label="`The enemy, with ${hero.values.health} health, and a health bar that shows ${hero.values.$Bar}`" @hit="hitHero" />
       <Gdscript v-model:pointed="heroPointed" class="script" :lines="line" :marks="hero.marks" />
@@ -151,17 +154,18 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>Eleven lines you no longer&nbsp;write</h2>
-        <p>In plain Godot, every value that the bar shows needs a setter, a signal, and a connection. If you forget one, the bar shows an old number, and there is no error. With xeno, the bar reads the value, and that line runs again whenever the value&nbsp;changes.</p>
+        <h2>A health bar in 5&nbsp;lines, not&nbsp;16</h2>
+        <p>In plain Godot, every value that the bar shows needs a setter, a signal, and a connection, and the bar needs a first update. If you forget one of them, the bar shows an old number, and Godot reports no error. With xeno, you write only what the bar shows. Reading a value is what connects the bar to&nbsp;it.</p>
       </div>
       <Rewrite class="whole" />
     </section>
 
     <section ref="howBox" class="paper how">
       <div class="words">
-        <h2>Follow one hit, step&nbsp;by&nbsp;step</h2>
-        <p><code>X.effect</code> runs your function once, and remembers which values it read. When one of them changes, it runs again. You keep no list of connections, so there is none to forget, and only what reads the changed value&nbsp;runs.</p>
-        <p><a :href="withBase('/guide/effect.html')">How an effect knows when to run</a></p>
+        <h2>xeno makes the connections for&nbsp;you</h2>
+        <p><code>X.state</code> holds a value that others can follow. <code>X.effect</code> runs your function right away, and remembers which values it read. When one of them changes, xeno runs the function again. To show the health in a label too, add one more <code>X.effect</code>. The rest stays as it&nbsp;is.</p>
+        <p><code>X.derived</code> computes a value from others, such as <code>is_dead</code>. What reads it runs only when the result&nbsp;changes.</p>
+        <p><a :href="withBase('/guide/effect.html')">More on effects</a></p>
       </div>
       <Gdscript v-model:pointed="pointed" class="script" :lines="script" :marks="steps.marks" />
       <Stage v-model:pointed="pointed" class="picture" :steps="steps" :label="`The enemy, with ${steps.values.health} health, and a health bar that shows ${steps.values.$Bar}`" @hit="steps.next" />
@@ -170,30 +174,21 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>Start with one scene, or&nbsp;use&nbsp;it&nbsp;everywhere</h2>
-        <p>There is no plugin to enable, so you can try xeno on one health bar, and leave the rest of your project as it is. It needs Godot&nbsp;4.5 or later, and is free under the MIT&nbsp;license.</p>
-        <p><a :href="withBase('/guide/introduction.html#when-to-use-xeno')">When to use xeno</a></p>
-        <p><a :href="withBase('/guide/getting-started.html#where-it-runs')">Where it runs</a></p>
+        <h2>Try it on one health bar&nbsp;first</h2>
+        <p>xeno is one folder in your project, with no plugin to enable and no autoload. You can use it in a single scene, and leave the rest of your game as it is. It needs Godot&nbsp;4.5 or later, and is free under the MIT&nbsp;license.</p>
+        <p><a :href="withBase('/guide/introduction.html#when-to-use-xeno')">When to use xeno, and when not to</a></p>
+        <p><a :href="withBase('/guide/getting-started.html#where-it-runs')">All platforms, and web export</a></p>
       </div>
       <dl class="whole">
         <div class="uses"><dt>Good for</dt><dd>Health bars and HUDs</dd><dd>Inventories and shops</dd><dd>Menus and settings</dd><dd>Stats, prices, and totals</dd></div>
-        <div class="logos"><dt>Runs on</dt><dd v-for="{ name, logo } in PLATFORMS" :key="name"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="logo" /></svg>{{ name }}</dd></div>
+        <div class="logos"><dt>Runs on</dt><dd v-for="{ name, only, box, logo } in PLATFORMS" :key="name"><svg :viewBox="box" aria-hidden="true"><path :d="logo" /></svg>{{ name }}<span v-if="only">{{ only }}</span></dd></div>
       </dl>
-    </section>
-
-    <section id="example" class="loud">
-      <div class="words">
-        <h2>Watch it work in a&nbsp;game</h2>
-        <p>This is a small shooting game, made in Godot with xeno. The score, the ammo, and every health bar follow the game's values. The panel on the right draws those values while you play, and lights up whatever a shot sets&nbsp;off.</p>
-        <p><a :href="withBase('/examples.html')">How the game is built</a></p>
-      </div>
-      <div class="whole"><GodotDemo /></div>
     </section>
 
     <section class="paper row">
       <div class="words">
-        <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 46&nbsp;ms. Instead, <code>X.each</code> keeps one node for each item, in the order of your list. Removing an item takes 1&nbsp;ms.</p>
+        <h2>Change one row without rebuilding the&nbsp;list</h2>
+        <p>You could fill an inventory with a <code>for</code> loop, and build all rows again after every change. With 500 rows, that takes 46&nbsp;ms, almost three frames, and the selected row loses its focus. <code>X.each</code> is that loop, but it stays up to date: only the rows that changed are added, moved, or freed, in 1 to 2&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />
@@ -201,40 +196,49 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>Free the bar. Its&nbsp;effect&nbsp;stops.</h2>
-        <p>What happens to an <code>X.effect</code> when its bar is freed? It belongs to the node that made it, so it stops too, and never writes to a bar that is gone. You don't have to disconnect anything.</p>
-        <p><a :href="withBase('/guide/lifetime.html')">More on lifetime</a></p>
+        <h2>Free a node, and its updates stop&nbsp;too</h2>
+        <p>An effect belongs to the node whose script creates it, here the bar. When the bar is freed, its effect stops too, so it never writes to a node that is gone. As with a signal connected to a node's method, there is nothing to&nbsp;disconnect.</p>
+        <p><a :href="withBase('/guide/lifetime.html')">More on when effects stop</a></p>
       </div>
       <Freed />
     </section>
 
     <section class="paper">
       <div class="words">
-        <h2>The editor knows the&nbsp;type</h2>
-        <p>A state that starts as a number, text, a vector, or a color keeps that type. Write its class down, and the editor finds a wrong value or a forgotten <code>.value</code> before the game&nbsp;runs.</p>
+        <h2>Catch mistakes before the game&nbsp;runs</h2>
+        <p>A state that starts as a number, text, a vector, or a color keeps that type. Write its class down, such as <code>ReactiveInt</code>, and the editor reports a value of the wrong type, or a <code>.value</code> that you&nbsp;forgot.</p>
         <p><a :href="withBase('/guide/state.html#give-the-value-a-type')">More on types</a></p>
       </div>
       <Gdscript class="whole types" :lines="[
-        { code: 'var place: ReactiveVector2 = X.state(Vector2.ZERO)' },
+        { code: 'var health: ReactiveInt = X.state(100)' },
         { code: '' },
         { code: 'func _ready():' },
-        { code: 'place.value = &quot;x&quot;', inside: true, error: 'Cannot assign a value of type &quot;String&quot; as &quot;Vector2&quot;.' },
+        { code: 'health.value = &quot;full&quot;', inside: true, error: 'Cannot assign a value of type &quot;String&quot; as &quot;int&quot;.' },
         { code: '' },
-        { code: 'place += Vector2.ONE', inside: true, error: 'Invalid operands &quot;ReactiveVector2&quot; and &quot;Vector2&quot; for assignment operator.' },
+        { code: 'health -= 10', inside: true, error: 'Invalid operands &quot;ReactiveInt&quot; and &quot;int&quot; for assignment operator.' },
       ]" />
     </section>
 
     <section class="loud speed">
       <Race>
-        <p>A HUD shows 100 values, and one of them changes. In plain Godot, you could refresh the whole HUD with one signal. That is little code, but it writes all 100 labels for one new value. With xeno, only the label that reads the value is updated, as fast as if you had connected it&nbsp;yourself.</p>
+        <p>A HUD shows 100 values, and one of them changes. In plain Godot, the least code is one signal that refreshes the whole HUD, but it writes all 100 labels for one new value. With xeno, only the label that reads the value is updated. That is as fast as a separate signal for each label, without writing and connecting&nbsp;100.</p>
       </Race>
-      <p class="small">This is with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but then you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
+      <p class="small">These times are for a HUD with 100&nbsp;labels. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
+    </section>
+
+    <section class="paper">
+      <div class="words">
+        <h2>See it in a whole&nbsp;game</h2>
+        <p>In this small shooting gallery, the score, the ammo, and every health bar follow the state of the game. The panel on the right draws that state, and what depends on it. Click an enemy, and the parts that run light&nbsp;up.</p>
+        <p><a :href="withBase('/examples.html#how-it-is-built')">How the game is built</a></p>
+      </div>
+      <div class="whole"><GodotDemo /></div>
     </section>
 
     <section class="end">
       <div class="words">
-        <h2>Put xeno in your game</h2>
-        <Install><a :href="withBase('/guide/getting-started.html')">Build a first scene</a></Install>
+        <h2>Add xeno to your game</h2>
+        <Install><a :href="withBase('/guide/getting-started.html')">Build your first scene</a></Install>
       </div>
       <div>
         <p class="last"><button type="button" @click="peek?.hit()">Hit the enemy</button> <span role="status">{{ missed }}</span></p>
@@ -254,7 +258,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 .dark .paper { --ground: #183029; --skin: #183029; --shade: #10231f; --quiet: #93aa9d; }
 section { color: var(--text); background: var(--ground); }
 section { display: grid; grid-template-columns: 520px minmax(0, 1fr); column-gap: 40px; padding: 88px var(--edge); }
-h2 { font-size: 32px; line-height: 36px; font-weight: 700; }
+h2 { font-size: 32px; line-height: 36px; font-weight: 700; text-wrap: balance; }
 p { text-wrap: pretty; }
 .words p { margin-top: 16px; max-width: 500px; }
 .home :deep(.words code) { font: 600 14px var(--vp-font-family-mono); font-stretch: 80%; }
@@ -281,7 +285,8 @@ dl > div { display: grid; gap: 4px 40px; }
 dt { grid-column: 1 / -1; font: 800 14px/36px var(--vp-font-family-mono); font-stretch: 80%; }
 .uses { grid-template-columns: 1fr 1fr; font-size: 20px; line-height: 30px; }
 .logos { grid-template-columns: repeat(4, 1fr); margin-top: 40px; font-size: 15px; line-height: 20px; }
-.logos svg { width: 56px; height: 56px; margin: 8px 0 12px; fill: var(--print); }
+.logos svg { width: auto; height: 56px; margin: 8px 0 12px; fill: var(--print); }
+.logos span { display: block; font-weight: 500; color: var(--quiet); }
 /* What is loud again: the page, printed the other way around. */
 .loud { --ground: var(--x-ink); --print: var(--x-acid); --text: #eef4e2; --quiet: #93aa9d; }
 .speed { display: block; padding-block: 64px 56px; }
@@ -304,7 +309,7 @@ dt { grid-column: 1 / -1; font: 800 14px/36px var(--vp-font-family-mono); font-s
 .hero { align-content: center; min-height: min(100vh, 960px); padding-top: calc(var(--vp-nav-height) + 16px); padding-bottom: 40px; }
 @media (min-width: 1000px) {
   .hero .words { grid-area: 1 / 1 / 4 / 2; align-self: center; }
-  .hero > .picture { grid-area: 1 / 2; height: clamp(300px, 100vh - 300px, 500px); }
+  .hero > .picture { grid-area: 1 / 2; height: clamp(300px, 100vh - 336px, 500px); }
   .hero > .script { grid-area: 2 / 2; align-self: start; margin-top: 24px; }
   .hero > .controls { margin-top: 8px; }
 }
@@ -351,20 +356,19 @@ h1 { font: 400 66px/0.94 var(--x-font-display); }
 }
 @media (max-width: 607px) {
   .home { --edge: 20px; }
-  h2 { font-size: 28px; line-height: 32px; text-wrap: balance; }
+  h2 { font-size: 28px; line-height: 32px; }
   dl > div { column-gap: 12px; }
   .uses { row-gap: 8px; font-size: 16px; line-height: 22px; }
   .logos { font-size: 13px; }
-  .logos svg { width: 44px; height: 44px; }
+  .logos svg { height: 44px; }
   /* As large as it gets with the button and the code still in view. */
   .how .picture { height: clamp(240px, 100svh - 396px, 300px); }
-  .hero > .picture { height: clamp(220px, 100svh - 560px, 300px); }
+  .hero > .picture { height: clamp(188px, 100svh - 592px, 300px); }
   section > :deep(.script) { font-size: 12.5px; line-height: 19px; }
   section > :deep(.script code) { min-height: 19px; tab-size: 24px; }
   section > :deep(.script .dot) { top: 1.5px; }
   /* The margin gives it slack: Safari rounds the tab up, and would put all of it on the next line. */
   section > :deep(.script .mark) { max-width: calc(100% - 19px); margin-right: -12px; padding-left: 21px; text-indent: -16px; }
-  .wide { display: none; }
   .end { row-gap: 40px; }
   .end .words { padding-bottom: 0; }
   .peek { height: 172px; }

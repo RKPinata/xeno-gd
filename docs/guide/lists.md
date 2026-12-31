@@ -42,7 +42,9 @@ extends Button
 var tower: Tower
 
 func _ready():
-	X.effect(func(): text = "%s, level %d" % [tower.title, tower.level.value])
+	X.effect(
+		func(): text = "%s, level %d" % [tower.title, tower.level.value]
+	)
 	pressed.connect(func(): tower.level.value += 1)
 ```
 
@@ -99,7 +101,9 @@ A row does not need a scene of its own for this. The effect can also be in the f
 ```gdscript
 func make_row(tower):
 	var row := Label.new()
-	X.effect(func(): row.text = "%s, level %d" % [tower.title, tower.level.value])
+	X.effect(
+		func(): row.text = "%s, level %d" % [tower.title, tower.level.value]
+	)
 	return row
 ```
 
@@ -220,7 +224,9 @@ When there is nothing to show, the player may wonder why. To show a label instea
 ```gdscript
 func _ready():
 	X.each(shown, $Rows, make_row)
-	X.effect(func(): $Empty.visible = shown.value.is_empty())
+	X.effect(
+		func(): $Empty.visible = shown.value.is_empty()
+	)
 ```
 
 ## Put a List Inside a Row

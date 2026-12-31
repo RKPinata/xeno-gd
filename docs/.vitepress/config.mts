@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
-import { xenoCode } from './theme/shiki'
+import { wrapLines, xenoCode } from './theme/shiki'
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -22,7 +22,7 @@ const FONTS = [/onest-latin-wght-normal/, /bagel-fat-one-latin-400-normal/, /mar
 
 export default defineConfig({
   title: 'xeno',
-  description: 'An addon for Godot 4. You write once what a health bar, a label, or a menu shows, and it follows your game from then on, without a setter and a signal for every value.',
+  description: 'An addon for Godot 4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date, without a setter and a signal for every value.',
   lang: 'en',
   base,
   srcExclude: ['README.md'],
@@ -45,6 +45,7 @@ export default defineConfig({
   }),
   markdown: {
     theme: xenoCode,
+    codeTransformers: [wrapLines],
   },
   themeConfig: {
     // The logo spells the name, so there is no title beside it.
