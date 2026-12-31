@@ -17,11 +17,17 @@ extends Control
 
 var width := X.state(4)
 var height := X.state(3)
-var area := X.derived(func(): return width.value * height.value)
-var perimeter := X.derived(func(): return 2 * (width.value + height.value))
+var area := X.derived(
+	func(): return width.value * height.value
+)
+var perimeter := X.derived(
+	func(): return 2 * (width.value + height.value)
+)
 
 func _ready():
-	X.effect(func(): $Info.text = "%d, %d" % [area.value, perimeter.value])
+	X.effect(
+		func(): $Info.text = "%d, %d" % [area.value, perimeter.value]
+	)
 ```
 
 When the effect runs, it reads `area`. This is the first time that anyone asks for `area`, so its getter runs, and reads `width` and `height`. The same happens for `perimeter`. After that first run there are six links: two into `area`, two into `perimeter`, and two into the effect.

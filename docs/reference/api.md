@@ -64,7 +64,9 @@ Takes a getter and returns a derived value, whose [`value`](#derived-value) is t
 
   ```gdscript
   var health := X.state(100)
-  var is_dead := X.derived(func(): return health.value <= 0)
+  var is_dead := X.derived(
+  	func(): return health.value <= 0
+  )
   ```
 
 - **See also**
@@ -189,7 +191,9 @@ Runs a function immediately, and again whenever a value that it read changes. Us
   @export var player: Player
 
   func _ready():
-  	X.effect(func(): value = player.health.value)
+  	X.effect(
+  		func(): value = player.health.value
+  	)
   ```
 
 - **See also**
@@ -269,7 +273,11 @@ Creates a scope: an object that owns the effects created inside it, and stops th
   <!-- given: var health := X.state(100) -->
   ```gdscript
   var scope := X.scope()
-  scope.run(func(): X.effect(func(): print(health.value)))
+  scope.run(func():
+  	X.effect(
+  		func(): print(health.value)
+  	)
+  )
   scope.stop()
   ```
 

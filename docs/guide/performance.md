@@ -89,7 +89,9 @@ extends Node
 var time_left := X.state(60.0)
 
 func _ready():
-	X.effect(func(): $Clock.text = str(ceili(time_left.value)))
+	X.effect(
+		func(): $Clock.text = str(ceili(time_left.value))
+	)
 
 func _process(delta: float):
 	time_left.value = maxf(time_left.value - delta, 0.0)
@@ -106,7 +108,9 @@ var time_left := 60.0
 var seconds_left := X.state(60)
 
 func _ready():
-	X.effect(func(): $Clock.text = str(seconds_left.value))
+	X.effect(
+		func(): $Clock.text = str(seconds_left.value)
+	)
 
 func _process(delta: float):
 	time_left = maxf(time_left - delta, 0.0)
@@ -168,8 +172,12 @@ Here, a change in health rebuilds the list too. Instead, use one effect for each
 <!-- given: var items := X.state([]) -->
 <!-- given: func make_row(_item): pass -->
 ```gdscript
-X.effect(func(): $Health.value = health.value)
-X.effect(func(): $Title.text = title.value)
+X.effect(
+	func(): $Health.value = health.value
+)
+X.effect(
+	func(): $Title.text = title.value
+)
 X.each(items, $Items, make_row)
 ```
 

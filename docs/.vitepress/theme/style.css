@@ -110,8 +110,14 @@ code, pre, kbd, samp { font-stretch: 80%; font-variant-ligatures: none; }
   .vp-doc [class*='language-'] > button.copy { opacity: 1; }
   .vp-doc [class*='language-'] > span.lang { display: none; }
 }
-/* Plain text is there to be read and copied, so it wraps, clear of that button. */
-.vp-doc .language-text code { white-space: pre-wrap; width: auto; padding-right: 60px; }
+/* Code wraps, so that it can be read without scrolling sideways. What wraps is indented
+   by two more tabs, as in Godot's style guide, so it does not look like the next line. */
+.vp-doc [class*='language-'] code { --tab: 4; width: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: var(--tab); }
+.vp-doc [class*='language-'] .line { --hang: calc((var(--tabs, 0) + 2) * var(--tab) * 1ch); display: block; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); }
+@media (max-width: 639px) { .vp-doc [class*='language-'] code { --tab: 2; } }
+/* The copy button ends above the second line, and the first one wraps before it. */
+.vp-doc [class*='language-'] > button.copy { top: 4px; right: 8px; }
+.vp-doc [class*='language-'] code::before { content: ''; float: right; width: 32px; height: 1lh; }
 
 /* The sidebar marks where you are the way the diagrams mark a node that runs. */
 .VPSidebarItem.level-1 .item { position: relative; }

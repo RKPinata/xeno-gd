@@ -11,10 +11,14 @@ Let's start with the hit. An effect prints the total of `hp` and `shield`, and `
 ```gdscript
 var hp := X.state(10)
 var shield := X.state(5)
-var total := X.derived(func(): return hp.value + shield.value)
+var total := X.derived(
+	func(): return hp.value + shield.value
+)
 
 func _ready():
-	X.effect(func(): print(total.value)) # 15
+	X.effect(
+		func(): print(total.value) # 15
+	)
 
 func hit():
 	hp.value = 8     # 13
