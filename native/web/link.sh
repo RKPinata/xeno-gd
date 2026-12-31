@@ -30,7 +30,14 @@ done
 [ -f "$work/runtime.o" ] || { echo "Blood's allocator is not where it was. See native/web/link.sh" >&2; exit 1; }
 
 "${CC:-clang}" --target=wasm32-unknown-emscripten -fPIC -O2 -c "$here/godot.c" -o "$work/godot.o"
-"$(tool wasm-ld)" "${flags[@]}" --experimental-pic --shared --allow-undefined --export=xeno_init -o "$out" "${objects[@]}" "$work/godot.o"
+objects+=("$work/godot.o")
+flags+=(--export=xeno_init)
+
+# A library may miss anything, and only fails when it needs that. So link a program first, which may not,
+# except for what Godot has.
+printf '%s\n' malloc free calloc realloc posix_memalign > "$work/godots"
+"$(tool wasm-ld)" "${flags[@]}" --allow-undefined-file="$work/godots" -o "$work/program.wasm" "${objects[@]}"
+"$(tool wasm-ld)" "${flags[@]}" --experimental-pic --shared -o "$out" "${objects[@]}"
 
 # If Blood ever gets memory in another way, this is where to notice.
 if "$(tool llvm-objdump)" -d "$out" | grep -q 'memory\.grow'; then
