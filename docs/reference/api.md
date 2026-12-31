@@ -483,6 +483,22 @@ Checks whether a value is a `ReactiveScope`.
   static func is_scope(value: Variant) -> bool
   ```
 
+## Version
+
+### VERSION
+
+The version of xeno in your project, such as `"0.3.0"`.
+
+- **Type**
+
+  <!-- no-check: signature -->
+  ```gdscript
+  const VERSION: String
+  ```
+
+- **See also**
+  - [Quick Start: Update](../guide/getting-started.md#update)
+
 ## ReactiveState
 
 The object returned by [`X.state()`](#state). `ReactiveState` is the base class of all states:

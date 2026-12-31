@@ -7,7 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - [Instructions for coding agents](skills/xeno-report/SKILL.md) that find out whether a problem comes from xeno, and draft the issue. [How to use them](CONTRIBUTING.md#report-a-bug).
-- `addons/xeno/VERSION`, which says which version you have.
+
+## 0.3.0 - 2026-12-31
+
+### Added
+
+- [One command updates xeno](docs/guide/getting-started.md#update). It downloads the newest release, shows what changed, and replaces `addons/xeno`. It is part of xeno from this version on, so replace the folder by hand one last time.
+- [`X.VERSION`](docs/reference/api.md#version), the version of xeno in your project.
 
 ## 0.2.1 - 2026-12-31
 

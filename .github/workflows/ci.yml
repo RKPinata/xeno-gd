@@ -28,6 +28,8 @@ jobs:
         run: native/build.sh
       - name: Tests
         run: native/test.sh
+      - name: Update from an older version
+        run: python3 tools/update/test.py
       - name: Examples in the docs
         run: godot --headless --path . -s res://tools/docs/check_snippets.gd
       - name: Fuzzers
@@ -40,6 +42,8 @@ jobs:
         run: native/checks/run.sh oldest typed held values lifetime threads
         env:
           T: 30
+      - name: Update from an older version in it
+        run: python3 tools/update/test.py
 
   docs:
     runs-on: ubuntu-latest
