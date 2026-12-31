@@ -6,7 +6,7 @@ import { onBeforeUnmount, ref, useId } from 'vue'
 
 const REPO = 'https://github.com/RKPinata/xeno-gd'
 const PROMPT = `Install xeno in this Godot project from ${REPO}, following its skills/xeno/SKILL.md.`
-const TABS = ['Agent', 'By hand']
+const TABS = ['Coding agent', 'By hand']
 const open = ref(0)
 const id = useId()
 
@@ -45,13 +45,13 @@ const move = (event: KeyboardEvent) => {
         </div>
         <button v-if="open === 0" type="button" class="action" @click="copy">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path v-if="state === 'copied'" d="M3.500 10.500l4.500 4.500 8.500-10" /><path v-else d="M7 7h9.500v9.500H7zM13 7V3.500H3.500V13H7" /></svg>
-          {{ state === 'copied' ? 'Copied' : state ? 'Press Ctrl+C' : 'Copy' }}
+          {{ state === 'copied' ? 'Copied' : state ? 'Now copy it' : 'Copy' }}
         </button>
         <a v-else class="action" :href="`${REPO}/releases/latest/download/xeno.zip`">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.500 9L10 13.500 14.500 9M3.500 17h13" /></svg>
           Download
         </a>
-        <span class="said" role="status">{{ state === 'copied' ? 'Copied' : '' }}</span>
+        <span class="said" role="status">{{ state === 'copied' ? 'Copied. Paste it into your coding agent.' : state ? 'This page may not copy. The text is selected, so you can copy it yourself.' : '' }}</span>
       </div>
       <div class="ways">
         <ol :id="`${id}-0`" role="tabpanel" :aria-labelledby="`${id}-tab-0`" :class="{ shut: open !== 0 }">
@@ -60,7 +60,7 @@ const move = (event: KeyboardEvent) => {
         </ol>
         <ol :id="`${id}-1`" role="tabpanel" :aria-labelledby="`${id}-tab-1`" :class="{ shut: open !== 1 }">
           <li>Download <b>xeno.zip</b>.</li>
-          <li>Unpack it in the folder of your project, so that you have <b>addons/xeno</b>. There is no plugin to enable.</li>
+          <li>Unzip it into your project folder, so that you have <b>addons/xeno</b>. There is nothing to enable.</li>
         </ol>
       </div>
     </div>

@@ -64,11 +64,11 @@ const ring = (at: Place) => `${pathOf(outlineOf(at, 6).walk(0, 2 * Math.PI))}Z`
 const marks = ref<Record<string, Mark>>({})
 /** The line of code that is pointed at: it lights up what it made. */
 const pointed = ref<string>()
-const sentence = ref('Six pets, six nodes. Pick one and level it up.')
+const sentence = ref('Six pets, with one node each. Pick one and level it up.')
 const did = { changed: true, now: true }
 const others = () => {
   const count = pets.value.length - 1
-  return count > 1 ? ` The other ${count} did not change.` : count ? ' The other one did not change.' : ''
+  return count > 1 ? ` Nothing ran for the other ${count}.` : count ? ' Nothing ran for the other one.' : ''
 }
 
 const levelUp = () => {
@@ -77,7 +77,7 @@ const levelUp = () => {
   one.level++
   changed.value = one.id
   marks.value = { sort: did }
-  sentence.value = `${one.name} is level ${one.level}${spot(one.id) < before ? ', moves up' : ''} and stays selected.${others()}`
+  sentence.value = `${one.name} is now level ${one.level}${spot(one.id) < before ? ' and moves up' : ''}.${others()}`
 }
 const add = () => {
   while (pets.value.some(({ name }) => name === NAMES[made % NAMES.length])) made++ // no two of the same name
@@ -99,7 +99,7 @@ const remove = () => {
   changed.value = undefined
   leaving.value = one.id
   marks.value = { list: did }
-  sentence.value = `${one.name} left, and its node is freed.${others()}`
+  sentence.value = `${one.name} is removed, and its node is freed.${others()}`
   // It turns red, then it goes, and then the others close the gap.
   const close = () => {
     pets.value = pets.value.filter(({ id }) => id !== one.id)
@@ -124,7 +124,7 @@ const isBusy = computed(() => leaving.value !== undefined)
     { code: '' },
     { code: 'func make_card(pet):' },
     { code: 'var card := Card.instantiate()', name: 'make', inside: true },
-    { code: 'card.pet = pet  # follows its own level', inside: true },
+    { code: 'card.pet = pet  # follows this pet only', inside: true },
     { code: 'return card', inside: true },
   ]" />
   <Specimen class="picture" :cast="cast" label="The pets, highest level first">
