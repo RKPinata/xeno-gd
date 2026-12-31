@@ -11,7 +11,7 @@ const arrows = (event: KeyboardEvent) => {
   event.preventDefault()
   go()
 }
-const label = computed(() => steps.isPlaying ? 'Pause' : steps.isAtStart ? 'Step through' : !steps.isDone ? 'Next step' : steps.isOver ? again : trigger)
+const label = computed(() => steps.isPlaying ? 'Pause' : steps.isAtStart ? 'Hit the enemy' : !steps.isDone ? 'Next step' : steps.isOver ? again : trigger)
 const main = ref<HTMLButtonElement>()
 const watch = async () => {
   steps.play()

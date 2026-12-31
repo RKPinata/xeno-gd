@@ -17,7 +17,7 @@ onMounted(() => {
   <figure class="demo">
     <iframe v-if="playing" :src="withBase('/demo/index.html')" title="The example game" allow="fullscreen" />
     <button v-else-if="available" class="poster" type="button" @click="playing = true">
-      <img :src="withBase('/example.webp')" alt="The example game: X-shaped enemies on the left, the live reactive graph on the right" width="1200" height="675">
+      <img :src="withBase('/example.webp')" alt="The example game: X-shaped enemies on the left, the live reactive graph on the right" width="1200" height="675" loading="lazy">
       <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15L20 12z" /></svg>Play, 11 MB</span>
     </button>
     <video v-else ref="video" :poster="withBase('/example.webp')" width="1200" height="674" muted loop playsinline controls>

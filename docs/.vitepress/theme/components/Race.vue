@@ -87,16 +87,20 @@ const reveal = () => {
   if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 }
 const run = () => {
-  cancelAnimationFrame(handle)
   nextTick(reveal)
+  start()
+}
+const start = () => {
+  cancelAnimationFrame(handle)
+  first?.disconnect() // from now on, only the reader runs it
   if (!prints.length) prepare()
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { time.value = 1; draw(); return }
   isRunning.value = true
   time.value = 0
-  let start = 0
+  let from = 0
   const loop = (now: number) => {
-    start ||= now
-    time.value = Math.min(1, (now - start) / SECONDS / 1000)
+    from ||= now
+    time.value = Math.min(1, (now - from) / SECONDS / 1000)
     if (time.value === 1) isRunning.value = false
     else handle = requestAnimationFrame(loop)
     draw()
@@ -105,6 +109,7 @@ const run = () => {
 }
 
 let watchers: { disconnect: () => void }[] = []
+let first: IntersectionObserver | undefined
 onMounted(() => {
   const measure = new ResizeObserver(() => { size.value = [strips.value[0].clientWidth, strips.value[0].clientHeight] })
   measure.observe(strips.value[0])
@@ -115,7 +120,10 @@ onMounted(() => {
     if (!prints.length) prepare()
   }, { rootMargin: '400px' })
   near.observe(box.value!)
-  watchers = [measure, near]
+  // The first time, it runs as soon as both strips are in view, and does not scroll.
+  first = new IntersectionObserver((entries) => { if (entries.at(-1)!.isIntersecting) start() }, { threshold: 0.9 })
+  first.observe(strips.value[1])
+  watchers = [measure, near, first]
 })
 watch([size, isDark], () => { if (prints.length) { prepare(); draw() } }, { flush: 'post' })
 onBeforeUnmount(() => {
