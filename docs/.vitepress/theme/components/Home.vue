@@ -272,6 +272,8 @@ p { text-wrap: pretty; }
   /* A list has the whole width for its row. */
   .row > :deep(.script) { grid-area: 1 / 2; align-self: start; margin-top: 0; }
   .row > :deep(.picture) { grid-area: 2 / 1 / 3 / 3; margin-top: 40px; }
+  /* Its small heading is level with the large one beside it. */
+  dl.whole { margin-top: -6px; }
 }
 dd { margin: 0; }
 dl { margin: 0; font-weight: 700; }
