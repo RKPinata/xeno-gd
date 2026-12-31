@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// One frame of changes to a HUD, with xeno and with one signal that refreshes all of
-// it, side by side and 300 times slower. Every change prints one mark, so what got
-// done is what you can see of its strip. The times are from tools/bench/hud.gd.
+// The changes to a HUD that xeno gets done in one frame, with xeno and with one signal
+// that refreshes all of it, side by side. Every change prints one mark, so what got done
+// is what you can see of its strip. The first frame is 300 times slower than it is. Then
+// xeno is done, and the frames that the other one still needs go by faster, so that it
+// does not seem to be stuck. The times are from tools/bench/hud.gd.
 import { useData } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Controls from './Controls.vue'
@@ -10,7 +12,8 @@ import { FRONT, outlineOf, pathOf, project, type Place, type Point } from './out
 
 const FRAME = 23500 // changes that fit in 16.7 ms with xeno
 const TIMES = 25 // how much longer one takes when it refreshes all 100 labels
-const SECONDS = 5 // for one frame: 300 times as long as it is
+const SECONDS = 5 // for the first frame: 300 times as long as it is
+const REST = 5 // seconds for all the other frames
 const { isDark } = useData()
 
 const lanes = [
@@ -21,10 +24,12 @@ const box = ref<HTMLElement>()
 const strips = ref<HTMLElement[]>([])
 const canvases = ref<HTMLCanvasElement[]>([])
 const size = ref<[number, number]>([1200, 190])
-/** How much of the frame has passed. Before the first run there is nothing. */
+/** How many frames have passed. Before the first run there is nothing. */
 const time = ref(0)
 const isRunning = ref(false)
-const isDone = computed(() => time.value === 1)
+const isDone = computed(() => time.value === TIMES)
+/** How much of its work a lane has done. */
+const part = (speed: number) => Math.min(1, time.value * speed)
 const marks = computed(() => (size.value[0] < 700 ? FRAME / 10 : FRAME)) // a small strip has no room for all of them
 
 // They turn from one to the next, like the pictures of a film.
@@ -67,9 +72,10 @@ const draw = () => {
     const context = canvas.getContext('2d')!
     context.clearRect(0, 0, canvas.width, canvas.height)
     const scale = canvas.width / width
-    const front = width * time.value * lanes[i].speed
-    // The marks of the last moment are still red.
-    const old = isRunning.value ? Math.max(0, front - Math.max(8, width * 0.05 * lanes[i].speed)) : front
+    const front = width * part(lanes[i].speed)
+    // The marks of the last quarter of a second are still red.
+    const recent = 0.25 * (time.value < 1 ? 1 / SECONDS : (TIMES - 1) / REST)
+    const old = isRunning.value && front < width ? Math.max(0, front - Math.max(8, width * recent * lanes[i].speed)) : front
     const copy = (from: HTMLCanvasElement, a: number, b: number) => {
       const [left, wide] = [Math.round(a * scale), Math.round((b - a) * scale)]
       if (wide > 0) context.drawImage(from, left, 0, wide, canvas.height, left, 0, wide, canvas.height)
@@ -94,14 +100,16 @@ const start = () => {
   cancelAnimationFrame(handle)
   first?.disconnect() // from now on, only the reader runs it
   if (!prints.length) prepare()
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { time.value = 1; draw(); return }
+  // Without motion there are two pictures: after the first frame, and after the last.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { time.value = time.value === 1 ? TIMES : 1; draw(); return }
   isRunning.value = true
   time.value = 0
   let from = 0
   const loop = (now: number) => {
     from ||= now
-    time.value = Math.min(1, (now - from) / SECONDS / 1000)
-    if (time.value === 1) isRunning.value = false
+    const passed = (now - from) / 1000
+    time.value = passed < SECONDS ? passed / SECONDS : Math.min(TIMES, 1 + ((passed - SECONDS) / REST) * (TIMES - 1))
+    if (isDone.value) isRunning.value = false
     else handle = requestAnimationFrame(loop)
     draw()
   }
@@ -131,10 +139,24 @@ onBeforeUnmount(() => {
   for (const watcher of watchers) watcher.disconnect()
 })
 
-const started = computed(() => isRunning.value || isDone.value)
-const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
+const started = computed(() => isRunning.value || time.value > 0)
+const done = (speed: number) => (Math.round((FRAME * part(speed)) / 100) * 100).toLocaleString('en-US')
 const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
-const sentence = computed(() => (isDone.value ? 'xeno is done. With one signal, the same work takes 24 more frames.' : `One frame at 60 FPS, 300 times slower. ${each.value}`))
+const sentence = computed(() => {
+  if (isDone.value) return `The same work took xeno 1 frame, and one signal ${TIMES}.`
+  if (time.value < 1) return `One frame at 60 FPS, 300 times slower. ${each.value}`
+  return `xeno is done. One signal needs ${TIMES - 1} more frames${isRunning.value ? ', now sped up' : ''}.`
+})
+const label = computed(() => {
+  if (isRunning.value) return 'Running'
+  if (isDone.value) return 'Run it again'
+  return time.value ? 'Run the rest' : 'Run both'
+})
+const summary = (lane: typeof lanes[number]) => {
+  if (isRunning.value || !time.value) return `${lane.name}, before it is done`
+  const frames = Math.min(time.value, 1 / lane.speed)
+  return `${lane.name}: ${done(lane.speed)} changes in ${frames === 1 ? 'one frame' : `${frames} frames`}`
+}
 </script>
 
 <template>
@@ -142,15 +164,15 @@ const sentence = computed(() => (isDone.value ? 'xeno is done. With one signal, 
     <h2><b>25×</b> <span>faster than a full HUD refresh</span></h2>
     <div class="side">
       <div class="text"><slot /></div>
-      <Controls class="controls" label="Run one frame both ways" :sentence="sentence" :actions="[{ label: isRunning ? 'Running' : isDone ? 'Run it again' : 'Run one frame', run, off: isRunning }]" />
+      <Controls class="controls" label="Run the same work both ways" :sentence="sentence" :actions="[{ label, run, off: isRunning }]" />
     </div>
     <div v-for="(lane, i) in lanes" :key="lane.name" class="lane">
       <p class="head"><b>{{ lane.name }}</b> <span class="count" :class="{ news: started }">{{ started ? done(lane.speed) : '' }}<span v-if="started" class="more"> changes</span></span> <span class="fact">{{ lane.one }} µs<span class="more"> a change</span></span></p>
-      <div ref="strips" class="strip" role="img" :aria-label="isDone ? `${lane.name}: ${done(lane.speed)} changes in one frame` : `${lane.name}, before the frame`">
-        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px -2px -2px ${time * lane.speed * 100}%)` }"><path :d="outlines[0]" /></svg>
-        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px ${100 - time * lane.speed * 100}% -2px -2px)` }"><path :d="outlines[1]" /></svg>
+      <div ref="strips" class="strip" role="img" :aria-label="summary(lane)">
+        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px -2px -2px ${part(lane.speed) * 100}%)` }"><path :d="outlines[0]" /></svg>
+        <svg aria-hidden="true" :style="{ clipPath: `inset(-2px ${100 - part(lane.speed) * 100}% -2px -2px)` }"><path :d="outlines[1]" /></svg>
         <canvas ref="canvases" />
-        <i v-if="started" class="front" :style="{ left: `${time * lane.speed * 100}%` }" />
+        <i v-if="started" class="front" :style="{ left: `${part(lane.speed) * 100}%` }" />
       </div>
     </div>
   </div>
