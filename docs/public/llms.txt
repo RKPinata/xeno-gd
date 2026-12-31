@@ -13,7 +13,7 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 - [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
 - [Derived Values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
 - [Effects](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/effect.md)
-- [On Change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
+- [Values and Events](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/events.md)
 - [Lists](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lists.md): one node for each item of an array
 - [Lifetime and Owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)
 

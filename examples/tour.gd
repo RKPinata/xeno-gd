@@ -12,21 +12,27 @@ class Game:
 		print("    (adding up income)")
 		return towers.value.reduce(func(sum, t): return sum + t.level.value * 5, 0))
 	var is_over := X.derived(func(): return lives.value <= 0)
+	# ---- a signal: not a value but something that happens, sent by the function that causes it
+	signal life_lost
+	func lose_life():
+		lives.value -= 1
+		life_lost.emit()
 
 class Tower:
 	var title: String
 	var level := X.state(1)
 	func _init(t): title = t
 
-# ---- X.effect: keep something on screen matched to the values it reads
+# ---- X.effect: run a function now, and again when a value it read changes
 class Hud extends Node:
 	var game: Game
 	func _ready():
 		X.effect(func(): print("    HUD: %d gold, +%d per wave" % [game.gold.value, game.income.value]))
-		# ---- X.on_change: something happened, react to it once. `self` is the owner: free the HUD
-		# and it stops. X.effect above finds that out by itself, because it uses `game`.
-		X.on_change(game.lives, func(now, before): print("    HUD: flash red, lost %d" % (before - now)), self)
-		X.on_change(game.is_over, func(over): if over: print("    HUD: game over screen"), self)
+		X.effect(func(): if game.is_over.value: print("    HUD: game over screen"))
+		# These stop when the HUD is freed. xeno knows that they are its own, because they use `game`.
+		# A flash belongs to the moment, so it follows the signal.
+		game.life_lost.connect(_flash)
+	func _flash(): print("    HUD: flash red")
 
 # ---- cleanup: what an effect returns runs before the next run and when it stops
 class Music extends Node:
@@ -58,7 +64,11 @@ func _initialize():
 	game.gold.value += 10
 
 	step("Lose a life:")
-	game.lives.value -= 1
+	game.lose_life()
+
+	step("Load a save where the game is over. The screen appears, but nothing flashes:")
+	game.lives.value = 0
+	game.lives.value = 2
 
 	step("Wave 5. The old music stops first:")
 	game.wave.value = 5

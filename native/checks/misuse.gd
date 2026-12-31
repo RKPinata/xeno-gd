@@ -43,7 +43,6 @@ func callbacks() -> void:
 			"derived": func(): X.derived(fn).value,
 			"derived twice": func(): var d := X.derived(fn); d.value; s.value += 1; d.value,
 			"cleanup": func(): X.scope(func(): X.effect(func(): return fn)).stop(),
-			"on_change": func(): X.scope(func(): X.on_change(s, fn)); s.value += 1,
 		}
 		for use: String in uses:
 			errors.clear()
@@ -146,7 +145,7 @@ func odd_moments() -> void:
 				it.append(X.derived(func(): hit.call(4); X.effect(func(): a.value; return func(): hit.call(5)); return a.value))
 				it.append(X.effect(func(): if it.size() > 2 and it[2]: it[2].value; hit.call(6)))
 				it.append(X.scope(func(): X.effect(func(): a.value; X.scope(func(): X.effect(func(): a.value; hit.call(2))))))
-				it.append(X.on_change(a, func(): hit.call(4))))
+				it.append(X.effect(func(): a.value; X.untracked(hit.bind(4)))))
 			for i in 4: a.value += 1
 			X.batch(func(): a.value += 1; hit.call(moment); a.value += 1)
 			it[0].stop()

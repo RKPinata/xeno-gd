@@ -67,3 +67,5 @@ func _get_accuracy() -> int:
 ```
 
 There are two things to note here. The derived values are given methods instead of lambdas, because the class is reference counted. We discuss why in [How Long a Derived Value Lives](./guide/derived.md#how-long-a-derived-value-lives). And the writes of a shot are [batched](./guide/batching.md), so each effect runs once per shot rather than once per write.
+
+The enemy shows the difference between [a value and an event](./guide/events.md). A dead enemy falls over, so an effect that reads `is_dead` takes care of it. Points are given only once, at the moment it dies. For that, `hit()` sends the signal `died`.

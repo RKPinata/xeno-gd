@@ -144,15 +144,11 @@ pub fn Graph.stop_effect(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     g.unpin(n)
 }
 
-/// The callback may capture its own effect: a reference cycle. So may what `X.on_change` holds.
+/// The callback may capture its own effect: a reference cycle.
 priv fn Graph.free_callback(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
-    let (fun, source, seen) = (g.it.nodes[n].fun, g.it.nodes[n].other, g.it.nodes[n].value)
+    let fun = g.it.nodes[n].fun
     g.it.nodes[n].fun = NO_FUN
-    g.it.nodes[n].other = NIL
-    g.it.nodes[n].value = NIL
     g.free_fun(fun)
-    g.free_now(source)
-    g.free_now(seen)
 }
 
 pub fn Graph.stop_scope(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
@@ -363,10 +359,14 @@ priv fn leave_to_main(mut g: Graph) needs { std.Unsafe, Gd } {
 priv fn Graph.run_if_dirty(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     let flags = g.it.nodes[n].flags
     if flags & DIRTY != 0 || (flags & PENDING != 0 && g.check_dirty(g.it.nodes[n].deps, n)) {
-        // The object behind the callback was freed. For `X.on_change`, see report_change.
-        if g.it.nodes[n].active && g.it.nodes[n].source == 0 && !is_valid(g.it.api, g.it.nodes[n].fun) { g.stop_effect(n) }
+        // The object behind the callback was freed.
+        if g.it.nodes[n].active && !is_valid(g.it.api, g.it.nodes[n].fun) { g.stop_effect(n) }
         if g.it.nodes[n].active && flags & HAS_CHILD != 0 { g.stop_children(n) }
-        if g.it.nodes[n].active && !g.it.nodes[n].cleanup.is_empty() { g.run_cleanup(n) }
+        if g.it.nodes[n].active && !g.it.nodes[n].cleanup.is_empty() {
+            g.run_cleanup(n)
+            // Which may just have freed that object itself.
+            if g.it.nodes[n].active && !is_valid(g.it.api, g.it.nodes[n].fun) { g.stop_effect(n) }
+        }
         if !g.it.nodes[n].active { return }
         g.it.nodes[n].deps_tail = 0
         g.it.nodes[n].flags = RUNNING
@@ -384,7 +384,7 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
     let before = g.enter(n)
     g.it.run_depth += 1
     g.it.nodes[n].runs += 1
-    let result = if g.it.nodes[n].source == 0 { g.call(g.it.nodes[n].fun, []) } else { g.report_change(n) }
+    let result = g.call(g.it.nodes[n].fun, [])
     g.it.nodes[n].runs -= 1
     g.it.run_depth -= 1
     g.leave(before)
@@ -405,39 +405,6 @@ pub fn Graph.execute(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {
         if g.it.nodes[n].runs == 0 { g.free_callback(n) }
     }
     g.unpin(n)
-}
-
-/// One run of `X.on_change`: reads the source, and calls back unless this is the first time.
-@inline(never)
-priv fn Graph.report_change(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
-    let fun = g.it.nodes[n].fun
-    // Its own cleanup may just have freed the object behind it.
-    if !is_valid(g.it.api, fun) {
-        g.stop_effect(n)
-        return NIL
-    }
-    let source = g.it.nodes[n].source.to_u64()
-    let old = g.it.nodes[n].value
-    g.it.nodes[n].value = NIL
-    let value = if g.it.nodes[source].kind == .State { g.read_state(source) } else { g.read_derived(source) }
-    // The callback may cause both to be replaced, so it gets copies of its own.
-    let new = own(g.it.api, value)
-    let seen = g.it.nodes[n].seen
-    g.it.nodes[n].seen = true
-    g.it.nodes[n].value = own(g.it.api, new)
-    let result = NIL
-    if seen {
-        let before = g.enter(0)
-        result = match g.it.nodes[n].wants {
-            0 => g.call(fun, []),
-            1 => g.call(fun, [new]),
-            _ => g.call(fun, [new, old]),
-        }
-        g.leave(before)
-    }
-    g.trash(new)
-    g.trash(old)
-    result
 }
 
 priv fn Graph.run_cleanup(mut g: Graph, n: u64) needs { std.Unsafe, Gd } {

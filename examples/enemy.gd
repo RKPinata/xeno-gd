@@ -28,16 +28,19 @@ func setup(graph: GraphView) -> void:
 	graph.track("health", health, self)
 	graph.track("is_dead", is_dead, self)
 	graph.track("$Bar", X.effect(func(): $Bar.value = health.value), self)
-	graph.track("fall()", X.on_change(is_dead, _fall), self)
+	graph.track("fall()", X.effect(func(): if is_dead.value: _fall()), self)
 
 
+## A dead enemy lies down, whatever killed it, so an effect sees to that. Dying gives
+## points once, so it is an event, and the hit that caused it sends the signal.
 func hit() -> void:
 	health.value -= 1
 	create_tween().tween_property(self, "_hurt", 0.0, 0.35).from(1.0)
+	if is_dead.value:
+		died.emit()
 
 
-func _fall(_dead: bool) -> void:
-	died.emit()
+func _fall() -> void:
 	$Bar.hide()
 	var tween := create_tween().set_parallel()
 	tween.tween_property(self, "rotation", 1.4, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)

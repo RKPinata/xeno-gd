@@ -152,6 +152,7 @@ Runs a function immediately, and again whenever a value that it read changes. Us
 
 - **See also**
   - [Guide: Effects](../guide/effect.md)
+  - [Guide: Values and Events](../guide/events.md)
   - [Guide: Lifetime and Owners](../guide/lifetime.md)
 
 ### sync_each()
@@ -194,41 +195,6 @@ Keeps one node in a container for each item of a list, in the order of the list.
 
 - **See also**
   - [Guide: Lists](../guide/lists.md)
-
-### on_change()
-
-Calls a function with the new and the old value each time a source changes, and not before.
-
-- **Type**
-
-  <!-- no-check: signature -->
-  ```gdscript
-  static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveEffect
-  ```
-
-- **Details**
-
-  - `source`: a `ReactiveState`, a `ReactiveDerived`, or a getter `Callable`. With a getter, the callback is called only when the getter's result changes.
-  - `callback`: takes the new value and the old value, or only the new value, or nothing. If it returns a `Callable`, that is a cleanup, as in [`effect()`](#effect). What the callback itself reads is not tracked.
-  - `owner`: as in [`effect()`](#effect). The node of a getter passed as `source` does not count.
-
-  There are a few special cases:
-
-  - Vararg callables such as `some_signal.emit` get no arguments. To pass the value on, wrap them in a lambda.
-  - After [`mark_changed()`](#mark-changed) on the source, the new and the old value are the same, for example the same array.
-  - A batch that puts a state back to its earlier value does not call the callback, unless the state was [read in between](../guide/batching.md#group-writes).
-
-- **Example**
-
-  ```gdscript
-  var health := X.state(100)
-
-  func _ready():
-  	X.on_change(health, func(now, before): if now < before: $HurtSound.play())
-  ```
-
-- **See also**
-  - [Guide: On Change](../guide/on-change.md)
 
 ### scope()
 
@@ -382,7 +348,7 @@ Returns the effect, scope, or derived value that is currently tracking reads, or
 
 - **Details**
 
-  The result is `null` inside `untracked()`, an `on_change()` callback, and a cleanup.
+  The result is `null` inside `untracked()` and a cleanup.
 
   Inside the getter of a derived value, the result is an internal node, not the `ReactiveDerived` that `X.derived()` returned. Therefore, `X.is_derived(X.get_active_sub())` is `false`.
 
@@ -441,7 +407,7 @@ Checks whether a value is a `ReactiveDerived`.
 
 ### is_effect()
 
-Checks whether a value is a `ReactiveEffect`, which is what [`effect()`](#effect) and [`on_change()`](#on-change) return.
+Checks whether a value is a `ReactiveEffect`, which is what [`effect()`](#effect) returns.
 
 - **Type**
 
@@ -543,7 +509,7 @@ The derived value. Reading it runs the getter if a dependency has changed since 
 
 ## ReactiveEffect
 
-The object returned by [`X.effect()`](#effect) and [`X.on_change()`](#on-change). The effect lives until it is stopped, whether or not you keep this object.
+The object returned by [`X.effect()`](#effect). The effect lives until it is stopped, whether or not you keep this object.
 
 ### active {#effect-active}
 

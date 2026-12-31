@@ -161,7 +161,7 @@ priv const DERIVED: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 
 priv const EFFECT: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveEffect" inherits="ReactiveNode">
-	<brief_description>A callback that runs again when something it read changes. Create one with [method X.effect] or [method X.on_change].</brief_description>
+	<brief_description>A callback that runs again when something it read changes. Create one with [method X.effect].</brief_description>
 	<description>
 		An effect runs until it is stopped, whether or not you keep this object. Its owner stops it, usually the node that created it, so most code never needs [method stop].
 		[codeblock]

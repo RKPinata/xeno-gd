@@ -71,7 +71,7 @@ func step() -> void:
 		19: str(it).left(10)
 		20: keep(X.get_active_sub()) if X.get_active_sub() else null
 		21: if it is ReactiveDerived: keep(it.node)
-		22: X.scope(func(): X.on_change(it, act) if it is ReactiveState or it is ReactiveDerived else null)
+		22: if it is ReactiveState or it is ReactiveDerived: X.scope(func(): X.effect(func(): it.value; return X.untracked(plain)))
 		23: if it is ReactiveState: X.mark_changed(it)
 		_:
 			if it is ReactiveState: it.value = value() if rng.randi() % 2 else it.value

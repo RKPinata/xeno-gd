@@ -1,6 +1,6 @@
 # Quick Start
 
-In this section, we will install xeno and build a small health display with two buttons, one that hurts the player and one that heals it. We start with a single value, and add `X.state`, `X.effect`, `X.derived`, and `X.on_change` one at a time.
+In this section, we will install xeno and build a small health display with two buttons, one that hurts the player and one that heals it. We start with a single value, and add `X.state`, `X.effect`, and `X.derived` one at a time. At the end, we add something that xeno is not for.
 
 ## Install
 
@@ -121,20 +121,27 @@ X.effect(func(): $Hit.disabled = is_dead.value)
 
 After its first run, this function runs when `is_dead` becomes true, and again when healing makes it false. Hits that leave `is_dead` unchanged do not run it.
 
-## React to a Change
+## React to a Hit
 
-So far, we have described how things should be for the current health. But some things belong to the moment a value changes, and should not happen when the scene starts. For example, we may want the bar to flash red when the player takes damage. For this, use `X.on_change`. Add it to `_ready()`:
+So far, we have described how things should be for the current health. But some things belong to a moment, and should not happen when the scene starts. For example, we may want the bar to flash red when the player takes damage. An effect is not the place for that: it would also flash at the start, and when the player heals.
+
+Instead, let the code that deals the damage do it. Add a function to the script:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
-X.on_change(health, func(now, before):
-	if now < before:
-		create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
+func take_damage(amount: int):
+	health.value = maxi(health.value - amount, 0)
+	create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED)
 ```
 
-The first argument is what to follow. The second is a function that receives the new and the old value, which tells us whether the health went down.
+Then call it from the button, in place of the line that we connected to `$Hit` before:
 
-Run the scene. The bar flashes when you take damage. It does not flash at the start, because nothing has changed yet, and not when you heal. In a game, this is also the place to play a sound or shake the screen.
+<!-- given: func take_damage(_amount): pass -->
+```gdscript
+$Hit.pressed.connect(func(): take_damage(30))
+```
+
+Run the scene. The bar flashes when you take damage, but not at the start, and not when you heal. In a game, this is also the place to play a sound or shake the screen.
 
 ## The Complete Script
 
@@ -150,12 +157,13 @@ func _ready():
 	X.effect(func(): $Bar.value = health.value)
 	X.effect(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
 	X.effect(func(): $Hit.disabled = is_dead.value)
-	X.on_change(health, func(now, before):
-		if now < before:
-			create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
 
-	$Hit.pressed.connect(func(): health.value = maxi(health.value - 30, 0))
+	$Hit.pressed.connect(func(): take_damage(30))
 	$Heal.pressed.connect(func(): health.value = mini(health.value + 20, 100))
+
+func take_damage(amount: int):
+	health.value = maxi(health.value - amount, 0)
+	create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED)
 ```
 
 If you press **Take 30 damage** four times and then **Heal 20**, you should see this:
@@ -173,27 +181,32 @@ What happens to our effects when the HUD is freed? The script does not have to s
 
 ## Move the Health to the Player
 
-One script is enough to try things out. In a game, however, health belongs to the player, and the HUD only follows it. So let's move the state and the derived value to the player, along with the functions that change the health:
+One script is enough to try things out. In a game, however, health belongs to the player, and the HUD only follows it. So let's move the state and the derived value to the player, along with the functions that change the health.
+
+The flash stays in the HUD, because the player should not have to know that there is a bar. But how does the HUD find out about a hit? `take_damage` tells it with a Godot signal:
 
 ```gdscript
 # player.gd
 class_name Player
 extends Node2D
 
+signal hit
+
 var health := X.state(100)
 var is_dead := X.derived(func(): return health.value <= 0)
 
 func take_damage(amount: int):
 	health.value = maxi(health.value - amount, 0)
+	hit.emit()
 
 func heal(amount: int):
 	health.value = mini(health.value + amount, 100)
 ```
 
-The effects stay with the nodes that they change. They now read the health of the player:
+The effects stay with the nodes that they change. They now read the health of the player, and the flash is connected to the signal:
 
 <!-- given: class Healable extends Node: func heal(_amount): pass -->
-<!-- given: class Player extends Healable: var health := X.state(100); var is_dead := X.state(false); func take_damage(_amount): pass -->
+<!-- given: class Player extends Healable: signal hit; var health := X.state(100); var is_dead := X.state(false); func take_damage(_amount): pass -->
 ```gdscript
 # hud.gd
 extends VBoxContainer
@@ -204,12 +217,13 @@ func _ready():
 	X.effect(func(): $Bar.value = player.health.value)
 	X.effect(func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value)
 	X.effect(func(): $Hit.disabled = player.is_dead.value)
-	X.on_change(player.health, func(now, before):
-		if now < before:
-			create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
+	player.hit.connect(_flash)
 
 	$Hit.pressed.connect(func(): player.take_damage(30))
 	$Heal.pressed.connect(func(): player.heal(20))
+
+func _flash():
+	create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED)
 ```
 
 Put a `Player` node and the HUD in the same scene, select the HUD, and assign the player in the inspector.

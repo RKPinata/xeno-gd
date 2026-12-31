@@ -70,7 +70,7 @@ export default defineConfig({
           { text: 'State', link: '/guide/state' },
           { text: 'Derived Values', link: '/guide/derived' },
           { text: 'Effects', link: '/guide/effect' },
-          { text: 'On Change', link: '/guide/on-change' },
+          { text: 'Values and Events', link: '/guide/events' },
           { text: 'Lists', link: '/guide/lists' },
           { text: 'Lifetime and Owners', link: '/guide/lifetime' },
         ],

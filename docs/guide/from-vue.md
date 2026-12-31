@@ -41,7 +41,7 @@ func _ready():
 | `computed(fn)` | `X.derived(fn)`, read-only |
 | `computed({ get, set })` | none, use [a property](#derived-values-are-read-only) |
 | `watchEffect(fn)` | `X.effect(fn, owner)` |
-| `watch(source, cb, options)` | `X.on_change(source, cb, owner)` |
+| `watch(source, cb, options)` | none, use [an effect or a signal](#there-is-no-watch) |
 | `v-for` | `X.sync_each(source, container, build)`, [without a `:key`](#lists-have-no-key) |
 | `onWatcherCleanup(fn)` | return a `Callable` from the callback |
 | the stop handle | `.stop()` on the returned effect |
@@ -64,7 +64,7 @@ X.mark_changed(items)               # now it does, like triggerRef()
 items.value = items.value + ["axe"] # a new array also works
 ```
 
-For the same reason, `X.on_change` has no `deep` option. Changes made in place are discussed in more detail in [State](./state.md#change-arrays-and-dictionaries).
+For the same reason, there is nothing like the `deep` option of `watch()`. Changes made in place are discussed in more detail in [State](./state.md#change-arrays-and-dictionaries).
 
 Where you would use `reactive()`, make a class whose members are states:
 
@@ -122,32 +122,33 @@ Most of the time, the callback uses its node, and there is nothing to pass. But 
 
 In Vue, a `watchEffect()` that is created inside another one keeps running when the outer one runs again, so each outer run adds one more. In xeno, the inner effect belongs to the outer effect, which stops it before running again, unless the inner one belongs to another node. See [Effects](./effect.md#create-effects-inside-effects) for an example.
 
-## `on_change` Is Not Quite `watch`
+## There Is No `watch`
 
-`X.on_change` takes a source and a callback, as `watch()` does, but no options. The callback runs on changes only, and `owner` is the last argument:
+`watchEffect()` has a counterpart, but `watch()` does not. In Vue, it is the place for everything that should happen when a value changes. In Godot, there are two better places, depending on what you want to do:
+
+- **To keep something matching a value, use `X.effect`.** This is a `watch()` with `immediate: true`. It covers the start as well, so there is no second line that sets things up.
+
+- **To react to something that happened, connect to a signal.** A Vue app often has to watch a value to find out that something happened. In Godot, the function that causes it can send a signal, and that is how the rest of the engine works. [Values and Events](./events.md) helps you to tell the two apart.
+
+What you know from the arguments of `watch()` is still possible:
+
+| `watch()` | xeno |
+| --- | --- |
+| A getter as the source | [a derived value](./derived.md), which the effect reads. The effect runs only when its result changes |
+| Several sources | read all of them in the effect |
+| A callback that is not tracked | put it in [`X.untracked`](./batching.md#read-without-tracking) |
+| The old value | [remember it in a member variable](./events.md#compare-with-the-last-value) |
+| Not at the start | compare with that same variable |
+| `once` | call `.stop()` on the effect |
+
+For example, this runs when `health` changes, but not when `player_name` does:
 
 <!-- given: var health := X.state(100) -->
+<!-- given: var player_name := X.state("Ann") -->
 ```gdscript
-X.on_change(health, func(now, old): print(old, " -> ", now), self)
-```
-
-Two things work as in Vue:
-
-- The callback receives the new value, then the old one. It may take fewer parameters.
-- The callback is not tracked. A state it reads does not cause it to run again.
-
-The rest is different:
-
-- There is no `immediate`. Use `X.effect`, or [call the function once yourself](./on-change.md#also-run-it-at-the-start).
-- There is no `once` and no pausing. Call `.stop()` on the returned effect instead.
-- Vue calls a watcher again when its callback writes to the source. xeno does not do so at once, but [a later update may](./on-change.md#write-to-the-source-from-the-callback). Other effects see the written value right away.
-
-Unlike `watch()`, `X.on_change` does not accept an array of sources. Instead, return the array from a getter, which gives a new array whenever one of them changes:
-
-<!-- given: var health := X.state(100) -->
-<!-- given: var shield := X.state(50) -->
-```gdscript
-X.on_change(func(): return [health.value, shield.value], func(now): print(now), self)
+X.effect(func():
+	var now: int = health.value
+	X.untracked(func(): print(player_name.value, " has ", now)))
 ```
 
 ## Lists Have No `:key`

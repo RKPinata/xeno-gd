@@ -17,9 +17,9 @@ func _ready() -> void:
 		%Graph.track(property, state.get(property))
 	%Hud.setup(state, %Graph)
 
-	# Every wave adds an enemy. The first wave starts now.
-	_start_wave(state.wave.value)
-	X.on_change(state.wave, _start_wave)
+	# Every wave has one more enemy. The ones that are here already go on when this
+	# runs again, because each owns its effects.
+	X.effect(func(): _spawn_up_to(state.wave.value + 1))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -37,10 +37,6 @@ func _shoot(at: Vector2) -> void:
 			enemy.hit()
 			return
 	state.shoot(false)
-
-
-func _start_wave(wave: int) -> void:
-	_spawn_up_to(wave + 1)
 
 
 func _spawn_up_to(count: int) -> void:

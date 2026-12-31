@@ -105,15 +105,15 @@ Reading a value is the connection. `X.effect` runs now, and again when something
 | [`X.derived(getter)`](docs/guide/derived.md) | A value derived from others, read-only |
 | [`X.effect(fn)`](docs/guide/effect.md) | Runs a function now, and again when something it read changes |
 | [`X.sync_each(list, container, build)`](docs/guide/lists.md) | Keeps one node for each item of a list |
-| [`X.on_change(source, callback)`](docs/guide/on-change.md) | Does something when a value changes, with the new and the old value |
 | [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |
 | [`X.scope()`](docs/guide/scopes.md) | Groups effects, to stop them together |
 
 The [API reference](docs/reference/api.md) has the rest. It is also in the editor: press <kbd>F1</kbd> and search for `X`.
 
-Two things to know before you start:
+Three things to know before you start:
 
 - **Effects need an owner**, which stops them when it is freed. An effect finds its node by itself if its lambda uses `self`, a member or `$Path`. Otherwise pass one: `X.effect(fn, self)`. See [Lifetime and Owners](docs/guide/lifetime.md).
+- **Effects are for values, not events.** What happens once, such as a sound or a drop, is a Godot signal from the function that causes it. See [Values and Events](docs/guide/events.md).
 - **Changes inside an array, dictionary or object go unnoticed.** Assign a new value, or call `X.mark_changed(state)`. See [State](docs/guide/state.md).
 
 ## Speed

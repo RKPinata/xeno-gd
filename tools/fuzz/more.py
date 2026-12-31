@@ -20,7 +20,6 @@ GDScript, did exactly the same. The programs are those of generate.py with these
   open, close                     start_batch and end_batch, across steps
   active i [refs]                 read refs with another active sub
   mark i, mark_made i             mark_changed with a state or a derived value
-  on_change S i n A C             with a callback that takes n arguments
   target A C, free_target i       an effect whose callback belongs to an object that gets freed
   owned i A C, free_owner i       effects that a node owns
   fail                            abort the running callback with a script error
@@ -68,7 +67,7 @@ class More(Generator):
         kinds = {"made": 30, "drop_made": 5, "hold": 6, "drop_ref": 3, "active": 3, "mark": 3, "mark_made": 3, "fail": 2, "close": 4}
         if effects:
             kinds |= {"make": 12, "drop_handle": 6, "open": 3, "free_target": 3, "free_owner": 2, "run_scope": 8,
-                      "on_change": 10, "target": 5, "owned": 5, "bad_effect": 1}
+                      "target": 5, "owned": 5, "bad_effect": 1}
         kind = self.rnd.choices(list(kinds), list(kinds.values()))[0]
         inner = max(depth - 1, 0)
         if kind == "make":
@@ -81,13 +80,6 @@ class More(Generator):
             return [kind, self.handle(), [self.ref() for _ in range(self.rnd.randint(0, 3))]]
         if kind == "mark":
             return [kind, self.ref()]
-        if kind == "on_change":
-            source = self.rnd.choice(["ref", "computed", "getter"])
-            if source == "computed" and not computeds:
-                source = "ref"
-            what = {"ref": self.ref, "computed": lambda: self.rnd.randrange(computeds),
-                    "getter": lambda: self.definition(0, computeds)}[source]()
-            return [kind, source, what, self.rnd.randrange(3), *self.callback(inner, computeds)]
         if kind == "target":
             return [kind, *self.callback(inner, computeds)]
         if kind == "owned":

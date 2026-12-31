@@ -90,6 +90,17 @@ func test_should_rerun_effect_once_when_writing_a_signal_after_reading_it() -> v
 	assert_eq(src1.value, 2)
 
 
+func test_effect_sees_a_change_made_in_place() -> void:
+	# Not in upstream's tests.
+	var a: ReactiveState = X.state([1])
+	var sizes: Array[int] = []
+	X.effect(func() -> void: sizes.push_back((a.value as Array).size()))
+	(a.value as Array).push_back(2)
+	assert_eq(sizes, [1])
+	X.mark_changed(a)
+	assert_eq(sizes, [1, 2])
+
+
 func test_effect_created_and_notified_while_triggering() -> void:
 	# Not in upstream's tests.
 	var a: ReactiveState = X.state(0)

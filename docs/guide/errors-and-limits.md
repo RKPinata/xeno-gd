@@ -12,7 +12,7 @@ xeno reports a mistake where it notices it, which is inside the addon. To find t
 | `A derived value is read-only.` | You assigned to the `.value` of a derived value. The assignment is ignored. Write to the states it reads instead. |
 | `Cannot run in a stopped scope.` | A warning. `scope.run` did nothing, because [stopping is final](./scopes.md#stopping-is-final). |
 | `Derived values read each other in a circle. One of them gets the previous value of another.` | The getter of a derived value reads a derived value that depends on it, directly or through others. Compute one of them without reading the others. |
-| `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.on_change`, `X.sync_each`, or `X.mark_changed`, for example `health.value` instead of `health`. Release builds skip the check, so changes go unnoticed and a list stays empty. |
+| `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.sync_each` or `X.mark_changed`, for example `items.value` instead of `items`. Release builds skip the check, so changes go unnoticed and a list stays empty. |
 | `A state that has effects was changed on another thread. They will not run until the next change on the main thread. Use set_deferred("value", ...) instead.` | The state has its new value, but what follows it is out of date. Defer the write. See [Threads](#threads). |
 | `X.sync_each needs a node to put the rows in, and functions that it can call.` | The container is `null`, for example because of a wrong path, or a function does not exist. No rows are made. |
 | `The function given to X.sync_each has to return the row, not add it.` | The function called `add_child` and returned nothing. Leave out the `add_child` and return the node. |
@@ -28,7 +28,7 @@ The messages below are Godot's own. When a function that you passed to xeno cann
 | --- | --- |
 | `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. An effect takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
 | `Invalid assignment of property or key 'value' with value of type 'Nil' on a base object of type 'ReactiveInt'.` | The state started as a number and [keeps that type](./state.md#when-another-type-is-written). It ignores the write, and the function that made it stops. If the value can be missing, start with `X.state()`. |
-| `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 1.` | A typed parameter received a value that does not fit, usually `null`. The number says which parameter. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
+| `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 1.` | A typed parameter received a value that does not fit, usually `null`. The number says which parameter. The parameter of a getter that [receives its previous result](./derived.md#getting-the-previous-result) is `null` the first time, so leave it untyped. |
 | `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the effect belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
 | `Trying to call an async function without "await".` | The callback contains `await`. See [below](#callbacks-cannot-await). |
 | ``Parent node is busy setting up children, `add_child()` failed.`` | `X.sync_each` was called in `_ready` of a node inside the container. Call it from the container itself or from a [node above it](./lists.md#limits). |
@@ -80,8 +80,7 @@ var level := X.state(1)
 var title := X.state("")
 
 func _ready():
-	_load_title(level.value)
-	X.on_change(level, func(id): _load_title(id))
+	X.effect(func(): _load_title(level.value))
 
 func _load_title(id):
 	await get_tree().create_timer(0.5).timeout
@@ -91,7 +90,7 @@ func _load_title(id):
 
 But what if `level` changes again before the title is there? In that case, the check after the `await` drops the result, because it belongs to an earlier level.
 
-The callback is a lambda that calls `_load_title`. Passing `_load_title` itself to `X.on_change` would report the error, because it contains the `await`.
+The callback is a lambda that calls `_load_title`. An `await` in the lambda itself would report the error, and so would passing a method that contains one.
 
 ## Threads
 

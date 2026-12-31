@@ -1,6 +1,6 @@
 ---
 name: xeno
-description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.effect, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.effect, X.sync_each). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
@@ -57,17 +57,18 @@ If the user wants you to know xeno in later sessions, copy this file into the pr
 class_name Enemy
 extends Node2D
 
+signal died
+
 var health := X.state(100)
 var is_dead := X.derived(func(): return health.value <= 0)
 
 func _ready():
-	X.on_change(is_dead, _fall)
+	X.effect(func(): $Sprite.modulate = Color.RED if is_dead.value else Color.WHITE)
 
 func hit():
+	if is_dead.value: return
 	health.value -= 25
-
-func _fall(dead):
-	if dead: queue_free()
+	if is_dead.value: died.emit()
 ```
 
 <!-- given: class Enemy extends Node: var health := X.state(100) -->
@@ -87,7 +88,7 @@ func _ready():
 | work out a value from others | `X.derived(getter)`, read-only |
 | keep a node matching the state, from the start | `X.effect(fn)` |
 | show a list, with one node for each item | `X.sync_each(items, container, make_row)`, where `make_row(item)` returns a new node |
-| do something at the moment a value changes: a sound, a save, a spawn | `X.on_change(source, callback)`, which gets the new and the old value |
+| do something at the moment it happens: a sound, a drop, "Level up!" | not xeno, but a Godot signal, sent by the function that causes it |
 | write several values, and update once | `X.batch(fn)` |
 | announce a change inside an array, dictionary or object | `X.mark_changed(state)` |
 | stop several effects together | `X.scope(fn)`, then `stop()` |
@@ -99,7 +100,7 @@ These are all the functions most code needs. Do not guess others: the full list 
 1. Make the variable a state, and remove its setter and the signal that announced it, if nothing else connects to that signal.
 2. Search the whole project for the variable, scenes and other scripts included. Every read and write now needs `.value`.
 3. In each node that showed it, replace the connection and the first update with one `X.effect`.
-4. Keep signals that announce an event, such as `died`, and emit them from `X.on_change`. It runs once per change, so an event that a setter emitted on every write below zero now comes once. Tell the user where that differs.
+4. Keep signals that announce an event, such as `died`. The setter that emitted them is gone, so emit them from the function that causes the event, after its write. If several places write the value, give them one function to call, such as `take_damage(amount)`. Tell the user where that differs.
 
 A variable with `@export` cannot be a state. Keep it for the inspector, and make a state from it in `_ready()`.
 
@@ -110,7 +111,8 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **An effect needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.effect(fn, self)`. If it changes a node created in the same function, pass that node.
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
 - **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.effect` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
-- **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
+- **A value is an effect, an event is a signal.** Ask: if a save is loaded where this is already true, should it happen again? If yes, use `X.effect`. If no, send a signal from the function that causes it. An effect also runs at the start, and cannot tell why a value changed.
+- **Pass the state, not its value:** `X.sync_each(items, ...)`, never `X.sync_each(items.value, ...)`.
 - **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
 - **Do not create effects in a method that an effect of another node calls.** Each run adds one more. A node that is spawned in an effect is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
@@ -122,7 +124,7 @@ Keep a plain setter where one node uses a value that rarely changes. Keep Godot 
 
 ## Read more
 
-- [Effects](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/effect.md), [On Change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
+- [Effects](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/effect.md), [Values and Events](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/events.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
 - [Lists](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lists.md), to sort and filter rows, and for what keeps a row
 - [Lifetime and Owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This effect has no owner"
 - [Errors and Limits](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/errors-and-limits.md), for every other message

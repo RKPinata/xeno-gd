@@ -198,46 +198,6 @@ This does not loop, even though each side writes to the other, because neither s
 
 A slider rounds to its `step` and clamps to its range. When you later set `volume` to a value that the slider adjusts, the adjusted value is written back to the state. Set `max_value` and `step` in the scene to suit the setting: a new `HSlider` goes from 0 to 100 in steps of 1, and would show 0.8 as 1.
 
-## Use State for Values and Signals for Events
-
-When an enemy hits the player, the health bar should go down, and a sound should play. This looks like one thing, but it is two. Health is state: at any moment it has a value. A hit is an event: it happens and is over. Keep state in `X.state`, and announce events with Godot signals, because xeno has no events of its own:
-
-```gdscript
-# player.gd
-extends Node
-
-signal hit(damage)
-
-var health := X.state(100)
-
-func take_damage(damage: int):
-	health.value -= damage
-	hit.emit(damage)
-```
-
-The HUD follows the health with `X.effect` and connects to the event:
-
-```gdscript
-# hud.gd
-extends CanvasLayer
-
-@export var player: Node
-
-func _ready():
-	X.effect(func(): $Health.value = player.health.value)
-	player.hit.connect(func(damage):
-		$Damage.text = "-%d" % damage
-		$HitSound.play())
-```
-
-Could we use only a state, or only a signal? Each would do the other's job badly:
-
-- **A state misses events that look the same.** Setting a state to the value it already has [is not a change](./state.md#what-counts-as-a-change), so a `last_damage` state would play no sound for the second of two hits of 10.
-
-- **A signal says nothing about the present.** A HUD that is added in the middle of a fight shows the right health at once, because its effect runs when it is created. With only a signal that reports each new health, it would be wrong until the next hit.
-
-If the event is a change of the state itself, you do not need a signal: [`X.on_change`](./on-change.md) on `health` can play the sound and compute the damage from the new and the old value. Use a signal when the event can happen without a change, such as a hit that a shield absorbs, or when other code should [connect to it as usual](#emit-a-godot-signal-when-a-value-changes).
-
 ## Turn a Godot Signal or Property into a State
 
 A grid should have as many columns as fit its width. However, reading an ordinary property such as `size` is not tracked, so nothing would update when the grid is resized. To fix this, copy the property into a state whenever its signal fires, and derived values and effects can follow it:
@@ -261,27 +221,36 @@ Call the update once yourself, as `_ready` does here, because the signal reports
 
 ## Emit a Godot Signal When a Value Changes
 
-Another addon or an older script may know nothing about xeno, and expect a signal. To support such code, follow the value with `X.on_change` and emit from the callback. It can then connect as usual:
+Another addon or an older script may know nothing about xeno, and expect a signal for each new value. To support such code, follow the value with an effect and emit from there:
 
 ```gdscript
 extends Node
 
 signal health_changed(new_health, old_health)
-signal died
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var _last_health: int = health.value
 
 func _ready():
-	X.on_change(health, func(now, before): health_changed.emit(now, before))
-	X.on_change(is_dead, func(dead): if dead: died.emit())
+	X.effect(_report_health)
+
+func _report_health():
+	var now: int = health.value
+	var before := _last_health
+	_last_health = now
+	if now != before:
+		X.untracked(func(): health_changed.emit(now, before))
 ```
 
-Do not pass `health_changed.emit` itself as the callback: it would be [called without arguments](./on-change.md#callback-parameters).
+An effect also runs once at the start, so we [compare with the last value](./events.md#compare-with-the-last-value) to report only changes.
+
+Why is there an `X.untracked`? Emitting a signal calls the connected functions immediately, while the effect is still running. Without it, every state that they read would run the effect again.
+
+This is for signals that report a value. An event, such as `died` or `hit`, is better sent by [the function that causes it](./events.md).
 
 ## Tween to a New Value
 
-When the player takes damage, the bar should slide to the new health instead of jumping there. But the next hit may come before the tween is done. So start the tween in `X.on_change` and return its `kill` method as the [cleanup](./effect.md#clean-up). It runs before the next change and when the node is freed, so two tweens never compete for the bar:
+When the player takes damage, the bar should slide to the new health instead of jumping there. But the next hit may come before the tween is done. So start the tween in an effect and return its `kill` method as the [cleanup](./effect.md#clean-up). It runs before the next run and when the node is freed, so two tweens never compete for the bar:
 
 ```gdscript
 extends ProgressBar
@@ -290,13 +259,13 @@ var health := X.state(100)
 
 func _ready():
 	value = health.value
-	X.on_change(health, func(new_health):
+	X.effect(func():
 		var tween := create_tween()
-		tween.tween_property(self, "value", new_health, 0.3)
+		tween.tween_property(self, "value", health.value, 0.3)
 		return tween.kill)
 ```
 
-Set the starting value directly, as the first line of `_ready` does. With `X.effect` in place of `X.on_change`, the bar would animate up from zero when the scene opens.
+Set the starting value directly, as the first line of `_ready` does. The effect then has nowhere to go on its first run. Without that line, the bar would slide up from zero when the scene opens.
 
 ## Compute the Total Weight of an Inventory
 
@@ -361,15 +330,15 @@ func test_overloaded_is_reported_once():
 	var reports := []
 	var scope := X.scope()
 	scope.run(func():
-		X.on_change(inventory.is_overloaded, func(now): reports.append(now)))
+		X.effect(func(): reports.append(inventory.is_overloaded.value)))
 
 	inventory.add("Anvil", 40.0)
-	assert(reports == [])
+	assert(reports == [false])
 	inventory.add("Shield", 15.0)
 	inventory.add("Helmet", 5.0)
-	assert(reports == [true])
+	assert(reports == [false, true])
 
 	scope.stop()
 ```
 
-Effects run before the write returns, so there is no frame to wait for. Collect results in an array: a lambda gets a copy of a local number or boolean, and assigning to it does not change the original.
+The first `false` is from the run at the start. Effects run before the write returns, so there is no frame to wait for. Collect results in an array: a lambda gets a copy of a local number or boolean, and assigning to it does not change the original.

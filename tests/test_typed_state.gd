@@ -75,15 +75,15 @@ func test_numbers_are_converted_like_in_a_typed_variable() -> void:
 
 func test_the_same_number_from_json_is_no_change() -> void:
 	var health: ReactiveState = X.state(90)
-	var changes: Array = []
-	X.on_change(health, func(now: int) -> void: changes.push_back(now))
+	var seen: Array = []
+	X.effect(func() -> void: seen.push_back(health.read()))
 	var saved: Dictionary = JSON.parse_string('{"health": 90, "later": 50}')
 	assert_true(saved.health is float)
 	health.value = saved.health
-	assert_eq(changes, [])
+	assert_eq(seen, [90])
 	health.value = saved.later
-	assert_eq(changes, [50])
-	assert_true(changes[0] is int)
+	assert_eq(seen, [90, 50])
+	assert_true(seen[1] is int)
 
 
 func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
@@ -110,18 +110,15 @@ func test_a_state_without_a_type_of_its_own_keeps_what_it_gets() -> void:
 func test_a_class_of_your_own() -> void:
 	var target := EnemyState.new()
 	var seen: Array = []
-	var changes: Array = []
 	assert_true(X.is_state(target))
 	assert_null(target.value)
 	X.effect(func() -> void: seen.push_back(target.value.title if target.value else "nobody"))
-	X.on_change(target, func(now: Enemy, before: Enemy) -> void: changes.push_back([now, before]))
 	var slime := Enemy.new("Slime")
 	target.value = slime
 	target.value = slime
 	var title := target.value.title  # Would not compile if this were a Variant.
 	assert_eq(title, "Slime")
 	assert_eq(seen, ["nobody", "Slime"])
-	assert_eq(changes, [[slime, null]])
 	slime.title = "Big slime"
 	X.mark_changed(target)
 	assert_eq(seen, ["nobody", "Slime", "Big slime"])

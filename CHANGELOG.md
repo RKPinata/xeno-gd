@@ -20,10 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `X.on_change`. It mixed two things: [values and events](docs/guide/events.md). To keep something matching a value, use `X.effect`, which also runs at the start. For something that happens once, such as a sound, send a Godot signal from the function that causes it. If you need the old value, [remember it](docs/guide/events.md#compare-with-the-last-value).
 - The version in pure GDScript. Only the one with the native core is left, so xeno does not run on phones and Macs with an Intel processor for now. The API is the same.
 
 ### Fixed
 
+- An effect whose cleanup frees the object of its own callback stops, instead of calling it once more, which was an error.
 - An effect that writes to a state behind a derived value it has read no longer misses later changes of that state. This happened if its writes reached the derived value twice in one run, for example with two writes.
 - An effect that has nested effects no longer runs again in the middle of its own run, possibly without end, when it writes to a state that a nested one reads. It also no longer stops reacting if it stops that nested effect in the same batch.
 - A cleanup that is a method, such as `return buff.undo`, also runs when the effect stops if only the effect's own function held the object.

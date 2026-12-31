@@ -11,7 +11,7 @@ import Rewrite from './Rewrite.vue'
 import Stage from './Stage.vue'
 import Stepper from './Stepper.vue'
 import Team from './Team.vue'
-import { onChange, useSteps } from './steps'
+import { useSteps } from './steps'
 
 // --- the press: one renderer for every picture on the page ---------------------
 // Without it (no WebGL, or not yet) each picture shows a flat drawing instead,
@@ -62,7 +62,7 @@ const script = [
   { code: 'func _ready():' },
   { code: 'X.effect(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
   { code: 'var is_dead := X.derived(func(): return health.value <= 0)', name: 'is_dead', inside: true },
-  { code: 'X.on_change(is_dead, fall)', name: 'fall', inside: true },
+  { code: 'X.effect(func(): if is_dead.value: fall())', name: 'fall', inside: true },
   { code: '' },
   { code: 'func fall(): $Animation.play("fall")' },
 ]
@@ -70,7 +70,7 @@ const steps = useSteps((model) => {
   const health = model.ref('health', 100)
   model.effect('$Bar', () => model.read(health))
   const isDead = model.computed('is_dead', () => model.read(health) <= 0)
-  onChange(model, 'fall', isDead)
+  model.effect('fall', () => model.read(isDead))
   return health
 }, (health) => health - HIT, (values) => values.is_dead)
 // Pointing gives way to the step: what a step has just marked keeps its red.
@@ -86,8 +86,8 @@ const sentence = computed(() => {
   return {
     health: `\`health\` is now ${step.value}. The bar still shows ${step.before}.`,
     $Bar: `\`X.effect\` runs again, because it reads \`health\`. The bar now shows ${step.value}.`,
-    is_dead: `\`is_dead\` is computed again, because \`X.on_change\` follows it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so \`fall\` is not called.`}`,
-    fall: '`is_dead` has changed, so `X.on_change` calls `fall`.',
+    is_dead: `\`is_dead\` is computed again, because an effect reads it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so that effect does not run.`}`,
+    fall: '`is_dead` has changed, so the effect that reads it runs again, and calls `fall`.',
   }[step.name]!
 })
 

@@ -12,12 +12,15 @@ extends RefCounted
 ##
 ## func _ready():
 ##     X.effect(func(): value = player.health.value)
-##     X.on_change(player.is_dead, func(dead): if dead: $DeathSound.play())
+##     X.effect(func(): visible = not player.is_dead.value)
 ## [/codeblock]
-## [method effect] and [method on_change] each create an effect. Effects run
-## synchronously, as soon as the write (or the outermost batch) that caused them
-## completes. They only run again on the main thread, so from another one write
-## with [code]state.set_deferred("value", new_value)[/code].
+## [method effect] creates an effect. Effects run synchronously, as soon as the write
+## (or the outermost batch) that caused them completes. They only run again on the main
+## thread, so from another one write with
+## [code]state.set_deferred("value", new_value)[/code].
+##
+## An effect is for what is true now. For something that happens, such as a hit, send a
+## Godot signal from the function that causes it.
 ##
 ## [b]Lifetime.[/b] Every effect and scope has one owner, which stops it: the
 ## [code]owner[/code] node you pass, else the scope or derived value that is running
@@ -100,21 +103,6 @@ static func sync_each(
 	return ReactiveEach.new(parent, build, sort_key).start(source)
 
 
-## Calls [param callback] with the new and old value (it may take fewer
-## arguments) each time [param source] changes, and not before. [param source] is
-## a [ReactiveState], a [ReactiveDerived] or a getter [Callable]. The callback
-## itself is not tracked. If it returns a [Callable], that cleans up like in
-## [method effect].
-##
-## Vararg callables such as [code]some_signal.emit[/code] get no arguments; wrap
-## them in a lambda.
-static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveEffect:
-	var target: Variant = derived(source as Callable) if source is Callable else source
-	assert(target is ReactiveState or target is ReactiveDerived,
-			"Expected a ReactiveState, a ReactiveDerived or a Callable.")
-	return ReactiveCore.on_change(callback, runtime.parent_of(owner, callback, true), target)
-
-
 ## Creates a scope that owns the effects created while [param fn], or a later
 ## [method ReactiveScope.run], is running. Without an owner of its own, it lives
 ## until you call [method ReactiveScope.stop].
@@ -178,7 +166,7 @@ static func is_derived(value: Variant) -> bool:
 	return value is ReactiveDerived
 
 
-## Whether [param value] is a [ReactiveEffect], from [method effect] or [method on_change].
+## Whether [param value] is a [ReactiveEffect], from [method effect].
 static func is_effect(value: Variant) -> bool:
 	return value is ReactiveEffect
 

@@ -85,13 +85,15 @@ var shown := X.derived(func(): value = player.percent.value)
 
 You don't need a derived value for every effect, though. In the first example on this page there is nothing to compute, so `X.effect` is enough. It can also do a calculation itself, as in the [introduction](./introduction.md#why-xeno). Use a derived value when more than one place needs the result.
 
-## Effect vs. On Change
+## Effect vs. Signal
 
-[`X.on_change`](./on-change.md) creates an effect too, but it waits for a change before it runs. To choose between them, ask yourself: should this happen when the scene starts?
+An effect runs right away, and it cannot tell why a value has changed. So it is not the place for something that happens once, such as a sound. To find out whether something belongs in an effect, ask yourself: if a save is loaded where this is already true, should it happen again?
 
 - **Yes:** use `X.effect`. A bar, a label, a color, or a visibility should always match the state.
 
-- **No:** use `X.on_change`. A sound, a save, or a new enemy belongs to the moment something changes.
+- **No:** use a Godot signal. A sound or a "Level up!" belongs to the moment something happens.
+
+[Values and Events](./events.md) shows how the two work together.
 
 To keep one node for each item of a list, such as the rows of an inventory, use [`X.sync_each`](./lists.md).
 

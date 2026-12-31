@@ -65,6 +65,15 @@ class Observer extends RefCounted:
 		seen.push_back(count.value)
 
 
+## Something that shows a value, and goes away when there is another one.
+class Popup_ extends Object:
+	var count: ReactiveState
+
+	func show_value() -> Callable:
+		count.value
+		return free
+
+
 signal _pressed
 
 var _count: ReactiveState
@@ -175,22 +184,11 @@ func test_explicit_owner_takes_precedence_over_the_running_effect() -> void:
 	assert_eq(_seen, [0, 1])
 
 
-func test_scope_and_on_change_accept_an_owner() -> void:
+func test_scope_accepts_an_owner() -> void:
 	var node: Node = Node.new()
 	var scope: ReactiveScope = X.scope(Callable(), node)
-	var on_change: ReactiveEffect = X.on_change(_count, func() -> void: pass, node)
 	node.free()
 	assert_false(scope.active)
-	assert_false(on_change.active)
-
-
-func test_on_change_belongs_to_the_node_of_its_callback() -> void:
-	var node: Counter = Counter.new(_count, _seen)
-	_at_root(func() -> void: X.on_change(_count, node.observe))
-	_count.value = 1
-	assert_eq(_seen, [1])
-	node.free()
-	assert_null(_count.subs)
 
 
 func test_lambda_that_does_not_use_self_belongs_to_no_node() -> void:
@@ -210,7 +208,6 @@ func test_only_an_effect_without_an_owner_is_reported() -> void:
 
 	X.effect(read, node)
 	X.effect(node.observe)
-	X.on_change(count, node.observe)
 	X.effect(func() -> void: X.effect(read), node)
 	var scope: ReactiveScope = X.scope()
 	scope.run(func() -> void: X.effect(read))
@@ -219,12 +216,9 @@ func test_only_an_effect_without_an_owner_is_reported() -> void:
 
 	var effect: ReactiveEffect = X.effect(read)
 	assert_eq(runtime.unowned, 1, "effect")
-	var on_change: ReactiveEffect = X.on_change(count, func() -> void: pass)
-	assert_eq(runtime.unowned, 2, "on_change")
 	assert_true(effect.active, "Reported, but it works")
 
 	effect.stop()
-	on_change.stop()
 	node.free()
 	assert_null(count.subs)
 	X.runtime = original
@@ -252,21 +246,19 @@ func test_node_spawned_in_an_effect_keeps_its_own_effects() -> void:
 		assert_null(count.subs)
 
 
-func test_scope_and_on_change_of_a_spawned_node_belong_to_it() -> void:
+func test_scope_of_a_spawned_node_belongs_to_it() -> void:
 	var rerun: ReactiveState = X.state(0)
 	var node: Counter = Counter.new(_count, _seen)
-	var made: Array = []
+	var made: Array[ReactiveScope] = []
 	X.effect(func() -> void:
 		rerun.value
 		if made.is_empty():
-			made.push_back(X.scope(node.observe))
-			made.push_back(X.on_change(_count, node.observe)))
+			made.push_back(X.scope(node.bind)))
 	rerun.value = 1
 	assert_true(made[0].active)
-	assert_true(made[1].active)
 	node.free()
 	assert_false(made[0].active)
-	assert_false(made[1].active)
+	assert_null(_count.subs)
 
 
 func test_effect_of_the_same_node_belongs_to_the_one_that_is_running() -> void:
@@ -294,8 +286,9 @@ func test_effect_that_another_node_makes_in_an_effect_is_made_again_by_each_run(
 	var node: Counter = Counter.new(a, _seen)
 	X.effect(func() -> void:
 		rerun.value
-		X.on_change(a, node.observe))
+		X.effect(node.observe))
 	rerun.value = 1
+	_seen.clear()
 	a.value = 1
 	assert_eq(_seen, [1, 1])
 	node.free()
@@ -343,41 +336,45 @@ func test_effect_stops_when_the_object_behind_its_callback_is_gone() -> void:
 	observer.count = _count
 	observer.seen = _seen
 	var effect: ReactiveEffect = X.effect(observer.observe)
-	var on_change: ReactiveEffect = X.on_change(_count, observer.observe)
 	observer = null
 	_count.value = 1
 	assert_eq(_seen, [0])
 	assert_false(effect.active)
-	assert_false(on_change.active)
+
+
+func test_effect_stops_when_its_own_cleanup_frees_its_object() -> void:
+	var popup: Popup_ = Popup_.new()
+	popup.count = _count
+	var effect: ReactiveEffect = X.effect(popup.show_value)
+	assert_true(effect.active)
+	_count.value = 1
+	assert_false(is_instance_valid(popup))
+	assert_false(effect.active)
+	assert_engine_error_count(0)
 
 
 func test_cleanup_of_an_object_that_only_the_callback_holds() -> void:
-	for is_on_change: bool in [false, true]:
-		for how: String in ["stop", "scope", "owner"]:
-			var log: Array[String] = []
-			var node: Node = Node.new()
-			var scope: ReactiveScope = X.scope(Callable(), node)
-			var refs: Array[WeakRef] = _follow_with_a_buff(log, scope, is_on_change)
-			_count.value += 1
-			assert_eq(log, [])
-			match how:
-				"stop": refs[0].get_ref().stop()
-				"scope": scope.stop()
-				"owner": node.free()
-			assert_eq(log, ["undo"], how)
-			assert_null(refs[1].get_ref(), "The callback is let go of")
-			if how != "owner":
-				node.free()
+	for how: String in ["stop", "scope", "owner"]:
+		var log: Array[String] = []
+		var node: Node = Node.new()
+		var scope: ReactiveScope = X.scope(Callable(), node)
+		var refs: Array[WeakRef] = _follow_with_a_buff(log, scope)
+		assert_eq(log, [])
+		match how:
+			"stop": refs[0].get_ref().stop()
+			"scope": scope.stop()
+			"owner": node.free()
+		assert_eq(log, ["undo"], how)
+		assert_null(refs[1].get_ref(), "The callback is let go of")
+		if how != "owner":
+			node.free()
 
 
 # In a function of its own, so that no local variable is left that holds the buff.
-func _follow_with_a_buff(
-	log: Array[String], scope: ReactiveScope, is_on_change: bool
-) -> Array[WeakRef]:
+func _follow_with_a_buff(log: Array[String], scope: ReactiveScope) -> Array[WeakRef]:
 	var buff: Buff = Buff.new(log)
 	X.set_active_sub(scope)
-	var run: Callable = func() -> Callable: return buff.undo
-	var effect: ReactiveEffect = X.on_change(_count, run) if is_on_change else X.effect(run)
+	var effect: ReactiveEffect = X.effect(func() -> Callable: return buff.undo)
 	X.set_active_sub(_scope)
 	return [weakref(effect), weakref(buff)]
 
@@ -387,8 +384,6 @@ func test_stop_works_when_nothing_else_holds_the_effect_or_scope() -> void:
 	var node: Node = Node.new()
 	var makers: Dictionary[String, Callable] = {
 		"effect": func() -> Callable: return X.effect(_observe, node).stop,
-		"on_change": func() -> Callable:
-			return X.on_change(_count, func(new: int) -> void: _seen.push_back(new), node).stop,
 		"scope": func() -> Callable: return X.scope(X.effect.bind(_observe), node).stop,
 		"scope without an owner": func() -> Callable:
 			var scope: ReactiveScope = X.scope()
@@ -503,7 +498,6 @@ func test_stop_works_when_only_what_it_reads_holds_it() -> void:
 	var read: Callable = func() -> void: count.value
 	var makers: Dictionary[String, Callable] = {
 		"effect": func() -> Callable: return X.effect(read).stop,
-		"on_change": func() -> Callable: return X.on_change(count, read).stop,
 		"scope": func() -> Callable: return X.scope(read).stop,
 		"scope that was made active": func() -> Callable:
 			X.set_active_sub(X.scope())
@@ -515,7 +509,7 @@ func test_stop_works_when_only_what_it_reads_holds_it() -> void:
 		assert_not_null(count.subs, kind)
 		_pressed.emit()
 		assert_null(count.subs, kind)
-	assert_push_error_count(2, "The effects have no owner")
+	assert_push_error_count(1, "The effect has no owner")
 
 
 func test_forgotten_effect_or_scope_works_on_after_it_has_lost_a_link() -> void:

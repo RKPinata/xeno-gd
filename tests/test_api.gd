@@ -2,6 +2,8 @@ extends ReactivityTest
 ## The API surface: upstream's exports (tests/build.spec.ts) and the parts that
 ## only exist in this port.
 
+signal _picked
+
 
 func test_state_and_derived_values_are_read_and_written_through_value() -> void:
 	var count: ReactiveState = X.state(1)
@@ -19,6 +21,16 @@ func test_derived_value_getter_receives_its_previous_value() -> void:
 	assert_eq(sum.value, 1)
 	a.value = 5
 	assert_eq(sum.value, 6)
+
+
+func test_derived_value_gives_a_vararg_getter_only_its_bound_arguments() -> void:
+	var seen: Array[Array] = []
+	_picked.connect(func(...args: Array) -> void: seen.push_back(args))
+	for count: int in 4:
+		var bound: Array[String] = ["a", "b", "c"]
+		X.derived(_picked.emit.bindv(bound.slice(0, count))).value
+	assert_eq(seen, [[], ["a"], ["a", "b"], ["a", "b", "c"]])
+	assert_engine_error_count(0)
 
 
 func test_derived_value_is_read_only() -> void:

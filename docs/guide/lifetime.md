@@ -24,7 +24,7 @@ If your effects look like this one, feel free to skip the rest of this page, and
 - An effect [runs more often each time](#effects-that-pile-up).
 - You create effects in a class that [is not a node](#objects-that-are-not-nodes).
 
-`X.effect` and `X.on_change` both create an effect, so everything on this page applies to both. State and derived values need no owner. [Derived Values](./derived.md#how-long-a-derived-value-lives) explains how a derived value is freed.
+State and derived values need no owner. [Derived Values](./derived.md#how-long-a-derived-value-lives) explains how a derived value is freed.
 
 ## The Four Owner Rules
 
@@ -50,7 +50,7 @@ func bind_text(label: Label, source: ReactiveState):
 	X.effect(func(): label.text = str(source.value), label)
 ```
 
-The other functions take the owner last as well: `X.on_change(source, callback, owner)` and `X.scope(fn, owner)`.
+`X.scope(fn, owner)` takes the owner last as well.
 
 ### 2. The Scope That Is Running
 
@@ -95,7 +95,7 @@ An effect can create other effects. If both are made by the same node, the inner
 
 If the inner callback belongs to **another** node, rule 3 comes first, and that node is the owner. This is what you want for a node that is [spawned inside an effect](#nodes-spawned-inside-effects).
 
-Nothing counts as running inside `X.untracked`, an `X.on_change` callback, or a cleanup. An effect created there needs an owner by rule 1 or 3.
+Nothing counts as running inside `X.untracked` or a cleanup. An effect created there needs an owner by rule 1 or 3.
 
 ### Lists
 
@@ -238,13 +238,13 @@ var kills := X.state(0)
 var _scope := X.scope()
 
 func start():
-	_scope.run(func(): X.on_change(kills, _on_kills_changed))
+	_scope.run(func(): X.effect(_show_kills))
 
 func finish():
 	_scope.stop()
 
-func _on_kills_changed(count):
-	print(count, " of 10 wolves")
+func _show_kills():
+	print(kills.value, " of 10 wolves")
 ```
 
 Here `start()` creates the effect inside the scope, so it belongs to the scope by rule 2, and `finish()` stops it.

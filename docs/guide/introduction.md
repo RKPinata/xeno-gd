@@ -96,7 +96,7 @@ We never listed what the bar depends on, so there is no list to forget something
 
 ## The Building Blocks
 
-Most code needs only five functions:
+Most code needs only four functions:
 
 - **`X.state`** holds a value. We read and write it through `.value`. See [State](./state.md).
 
@@ -106,9 +106,7 @@ Most code needs only five functions:
 
 - **`X.sync_each`** does the same for a list, by keeping one node for each item. See [Lists](./lists.md).
 
-- **`X.on_change`** does something at the moment a value changes, such as playing a sound. It does nothing until then. See [On Change](./on-change.md).
-
-What `X.effect` and `X.on_change` create is called an **effect**.
+What `X.effect` creates is called an **effect**.
 
 Let's give our player a derived value that tells whether it is dead:
 
@@ -122,7 +120,7 @@ var max_health := X.state(100)
 var is_dead := X.derived(func(): return health.value <= 0)
 ```
 
-The health bar stays as it is. A corpse appears when the player dies, together with a sound:
+The health bar stays as it is. A corpse appears when the player dies:
 
 <!-- given: class Player extends Node: var is_dead := X.state(false) -->
 ```gdscript
@@ -133,10 +131,9 @@ extends Sprite2D
 
 func _ready():
 	X.effect(func(): visible = player.is_dead.value)
-	X.on_change(player.is_dead, func(dead): if dead: $DeathSound.play())
 ```
 
-Both lines in `_ready()` follow `is_dead`, but they behave differently when the scene starts. `X.effect` runs immediately, so the corpse is hidden right away. `X.on_change` waits for a change, so there is no sound until the player actually dies.
+`X.effect` runs immediately, so the corpse is hidden right away, and it appears when `is_dead` becomes `true`. What about a sound? It should play at the moment the player dies, and not whenever the player is dead, so it does not belong in an effect. For that, Godot has signals. See [Values and Events](./events.md).
 
 The diagram below runs a small model of xeno in your browser. Take damage until the health runs out, and watch which parts run. The bar updates on every hit, but the corpse only when `is_dead` changes:
 
@@ -162,7 +159,7 @@ There are cases where plain Godot serves you better:
 
 - **Values that change on every frame**, such as positions. Tracking them adds a cost and saves nothing, so set the property in `_process()` instead. This is discussed in more detail in [Performance](./performance.md).
 
-- **Events.** A state holds the current value. For something that happens at a moment and leaves nothing behind, such as a footstep or an explosion, use a Godot signal. The two [work well together](./recipes.md#use-state-for-values-and-signals-for-events).
+- **Events.** A state holds the current value. For something that happens at a moment and leaves nothing behind, such as a footstep or an explosion, use a Godot signal. The two [work well together](./events.md).
 
 - **A value with one reader that rarely changes.** A setter is enough.
 

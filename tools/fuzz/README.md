@@ -15,7 +15,6 @@ For maintainers. xeno's algorithm is that of alien-signals: `native/graph.blood`
 | `getActiveSub`, `setActiveSub` | `get_active_sub`, `set_active_sub`, and `untracked(fn)` |
 | `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_state`, `is_derived`, `is_effect`, `is_scope` |
 | `createReactiveSystem({...})` | extend `ReactiveSystem` |
-| none | `X.on_change(source, callback, owner)` |
 
 Below, *computed* is upstream's name for a derived value. So it is in the ported tests and in the fuzzer.
 

@@ -297,15 +297,15 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
     State, Derived, Effect, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
-    GetActive, ActiveId, ActiveFn, SetActive, MarkChanged, OnChange, Usage,
+    GetActive, ActiveId, ActiveFn, SetActive, MarkChanged, Usage,
     LinkNode, LinkNext, LinkVersion,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 36] = [
+priv const OPS: [Op; 35] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
     .State, .Derived, .Effect, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
-    .GetActive, .ActiveId, .ActiveFn, .SetActive, .MarkChanged, .OnChange, .Usage,
+    .GetActive, .ActiveId, .ActiveFn, .SetActive, .MarkChanged, .Usage,
     .LinkNode, .LinkNext, .LinkVersion,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
@@ -329,7 +329,7 @@ priv fn arguments_of(op: Op) -> i64 {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
         .Usage | .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
         .Effect | .Unlink | .Propagate | .CheckDirty => 2,
-        .Link | .OnChange => 3,
+        .Link => 3,
         _ => 0,
     }
 }
@@ -380,16 +380,6 @@ pub fn method(info: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, count
                 let g = Graph.wake(at, move ticket)
                 // What user code gave us goes straight to the caller.
                 put_var(result, with_callback(mut g, op, me, fun, args))
-                close(move g)
-            },
-            .OnChange => {
-                let (ok, fun) = fun_arg(at, args, 0, error)
-                if !ok { return }
-                // Asks Godot, so before we take the graph.
-                let source = id_arg(at, args, 2)
-                let .Some(ticket) = open(at) else { return }
-                let g = Graph.wake(at, move ticket)
-                put_var(result, on_change(mut g, fun, g.find(source), args))
                 close(move g)
             },
             .Link | .Unlink | .Propagate | .CheckDirty | .ShallowPropagate => put_var(result, system_method(at, op, me, args)),
@@ -478,23 +468,6 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
     }
     g.free_fun(fun)
     result
-}
-
-/// `source` is a state or a derived value: x.gd checks that.
-priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
-    let at = g.it.api
-    let n = g.add_node(.Effect, WATCHING | RECURSED_CHECK)
-    let works = source != 0 && is_valid(at, fun)
-    let count = if works { argument_count(at, fun) } else { 0 }
-    g.it.nodes[n].fun = fun
-    // Below 0 for a vararg callable with bound arguments, such as `some_signal.emit.bind(1)`.
-    g.it.nodes[n].wants = if count >= 2 { 2 } else if count == 1 { 1 } else { 0 }
-    g.it.nodes[n].source = source.to_u32()
-    g.it.nodes[n].other = own(at, var_at(argument(args, 2)))
-    let held = g.object_of(n)
-    g.adopt(n, g.find(int_arg(args, 1)))
-    if works { g.execute(n) } else { g.stop_effect(n) }
-    held
 }
 
 priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
@@ -932,7 +905,6 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         let _ = add_op(s, core, c"get_active_fn", .ActiveFn, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
-        let _ = add_op(s, core, c"on_change", .OnChange, F_STATIC)
         let _ = add_op(s, core, c"get_usage", .Usage, F_STATIC)
 
         let system = a.n_system

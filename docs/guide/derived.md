@@ -84,7 +84,7 @@ Results are compared in [the same way as the values of states](./state.md#what-c
 
 You don't control when a getter runs, or whether it runs at all: it waits until something reads the value. So **do not change a node, play a sound, or write to a state in a getter.** A getter is like a formula in a spreadsheet: it describes how to get one value from others, and does nothing else.
 
-To act on the game when a value changes, use [`X.effect`](./effect.md) or [`X.on_change`](./on-change.md).
+To act on the game when a value changes, use [`X.effect`](./effect.md).
 
 A formula also has to know its inputs. Only states and other derived values are tracked. Ordinary variables, node properties, and the clock are not, so the following derived value never updates:
 
@@ -113,7 +113,7 @@ The first time there is no previous result, so `was_critical` is `null`. This is
 An optional parameter counts too. If you pass a method such as `func get_rank(detailed = false)`, `detailed` receives the previous result.
 
 ::: warning
-The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. To record something on every change, use a state and [`X.on_change`](./on-change.md) instead.
+The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. To record something on every change, use a state instead, and [write it from an effect](./effect.md#write-to-a-state-from-an-effect).
 :::
 
 If the previous result is an array, do not change it in place and return it. The result is then the same array as before, so nothing that depends on it updates. Return a new array instead.

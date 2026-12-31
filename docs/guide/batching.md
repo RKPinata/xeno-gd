@@ -44,7 +44,7 @@ Only effects wait. Everything else inside the batch works as usual:
 
 - **New effects run at once.** An effect created in a batch has its first run immediately.
 
-After the batch, an effect runs only if something it read has changed. `X.on_change` sees one change, from the value before the batch to the value after it.
+After the batch, an effect runs only if something it read has changed, and it sees only the value after the batch.
 
 Setting `hp` to 1 and back to 10 in a batch therefore runs nothing. The exception is when `hp` is read in between:
 
@@ -55,7 +55,7 @@ X.batch(func():
 	hp.value += 9)  # 10 again, but the 1 was read.
 ```
 
-`+=` reads the 1 before it adds to it, so the change to 1 counts. Effects that read `hp` run, and `X.on_change(hp, …)` calls back with 10 as both the new and the old value.
+`+=` reads the 1 before it adds to it, so the change to 1 counts, and effects that read `hp` run, although it is 10 again.
 
 `X.batch` returns what the function returns. Batches can be nested, for instance when a function that batches calls another one. Effects then wait for the outermost batch.
 
@@ -97,7 +97,15 @@ This prints a line when `score` changes, but not when `player_name` does.
 
 `X.untracked` affects only tracking. A write inside it still runs effects immediately. Effects created inside it do not belong to the effect around it, so they need [an owner of their own](./lifetime.md#the-four-owner-rules).
 
-If an effect should depend on one value and leave everything else untracked, [`X.on_change`](./on-change.md) is shorter.
+If an effect should depend on one value only, read that value first, and put everything else in `X.untracked`:
+
+<!-- given: var score := X.state(0) -->
+<!-- given: func save_game(_score): pass -->
+```gdscript
+X.effect(func():
+	var now: int = score.value
+	X.untracked(func(): save_game(now)))
+```
 
 ## Low-Level Functions
 

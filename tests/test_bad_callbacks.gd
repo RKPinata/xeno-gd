@@ -33,10 +33,6 @@ func test_every_way_to_pass_one() -> void:
 			"untracked": func() -> void: X.untracked(fn),
 			"mark_changed": func() -> void: X.mark_changed(fn),
 			"derived": func() -> void: X.derived(fn).value,
-			"on_change": func() -> void:
-				var a: ReactiveState = X.state(0)
-				X.on_change(a, fn)
-				a.value = 1,
 			"cleanup": func() -> void: X.effect(func() -> Callable: return fn).stop(),
 		}
 		for use: String in uses:
@@ -45,20 +41,8 @@ func test_every_way_to_pass_one() -> void:
 	await wait_process_frames(2)
 
 
-func test_on_change_outlives_arguments_that_do_not_fit() -> void:
-	var a: ReactiveState = X.state("x")
-	var seen: Array[String] = []
-	X.on_change(a, func(new: String) -> void: seen.push_back(new))
-	attempt(func() -> void: a.value = null)
-	a.value = "y"
-	assert_eq(seen, ["y"])
-
-
 func test_bound_arguments_that_do_not_fit_are_reported() -> void:
 	var fn: Callable = (func(_text: String) -> void: pass).bind(5)
-	var a: ReactiveState = X.state(0)
 	X.effect(fn)
 	X.derived(fn).value
-	X.on_change(a, fn)
-	a.value = 1
-	assert_engine_error_count(3)
+	assert_engine_error_count(2)

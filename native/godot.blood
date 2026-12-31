@@ -433,17 +433,11 @@ priv fn refuse_await(at: u64, mut result: Var) needs { std.Unsafe, Gd } {
 /// reference to a derived value, whose effects then stop. So this is a call of user code too.
 pub fn Graph.free_fun(mut g: Graph, f: Fun) needs { std.Unsafe, Gd } {
     if f.is_empty() { return }
-    g.free_now(Var { kind: T_CALLABLE, pad: 0, a: f.a, b: f.b })
-}
-
-/// The same for a value. `Graph.trash` waits until the outermost call into the core is done.
-pub fn Graph.free_now(mut g: Graph, v: Var) needs { std.Unsafe, Gd } {
-    if v.is_plain() { return }
     let at = g.it.api
     g.it.calls += 1
     (move g).rest()
-    let gone = v
-    Gd.free_var(api(at).free_var, mut gone)
+    let gone = f
+    Gd.free_fun(api(at).free_fun, mut gone)
     g = wake_again(at)
     g.it.calls -= 1
 }

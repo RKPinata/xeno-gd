@@ -15,7 +15,7 @@ var scope: ReactiveScope
 func start_round():
 	scope = X.scope(func():
 		X.effect(func(): $Score.text = str(score.value))
-		X.on_change(score, func(): $ScoreSound.play()))
+		X.effect(func(): $Goal.visible = score.value >= 100))
 
 func end_round():
 	scope.stop()
