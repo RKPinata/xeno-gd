@@ -8,6 +8,7 @@ var _owner_scopes: Dictionary[int, ReactiveScope] = {}
 # The same for the ids of those scopes, which are all that a new effect needs.
 var _scope_ids: Dictionary[int, int] = {}
 var _paused: ReactiveNode
+var _is_watching: bool = false
 
 var _run_depth: int:
 	get:
@@ -18,6 +19,8 @@ var _run_depth: int:
 ## in or of the node that [method maker_of] finds, else whatever is running. 0 if
 ## there is none of these.
 func parent_of(owner: Node, callback: Callable, report: bool) -> int:
+	if not _is_watching:
+		_watch()
 	if owner == null:
 		owner = maker_of(callback)
 	if owner != null:
@@ -51,8 +54,75 @@ func pause() -> void:
 
 
 func resume() -> void:
-	ReactiveCore.set_active(_paused.id if _paused != null else 0)
+	_go_on(_paused)
 	_paused = null
+
+
+static func _go_on(running: ReactiveNode) -> void:
+	ReactiveCore.set_active(running.id if running != null else 0)
+
+
+# --- nodes that arrive -----------------------------------------------------
+
+
+# An effect may add a node to the tree. What the node does in its _ready() is its own business:
+# what it reads there must not run that effect again, and what it makes there belongs to it.
+func _watch() -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree != null and Thread.is_main_thread():  # Else the next effect tries again.
+		_is_watching = true
+		tree.node_added.connect(_on_node_added)
+
+
+# Runs for every node in the game that enters the tree, so most of them have to be quick.
+func _on_node_added(node: Node) -> void:
+	if ReactiveCore.get_active_id() == 0 or node.is_node_ready():
+		return
+	var parent: Node = node.get_parent()
+	if parent != null and parent.is_node_ready():  # Else it gets ready along with its parent.
+		_wait_for(node.get_instance_id(), parent)
+
+
+# Until all handlers of the parent have run, since one can take the node out again, and then it
+# does not get ready. With a lambda, because Godot takes two connections of one method for the
+# same, and a handler can add another node to this parent.
+func _wait_for(id: int, parent: Node) -> void:
+	var own: Array[Callable] = []
+	own.push_back(func(entered: Node) -> void:
+		var node: Node = instance_from_id(id)
+		if node == null or node == entered or node.get_parent() != parent:
+			parent.child_entered_tree.disconnect(own.pop_back())
+		if node != null and node == entered and node.is_inside_tree() and not node.is_node_ready():
+			_set_apart(node))
+	parent.child_entered_tree.connect(own[0])
+
+
+# From here until the node and all that is in it are ready, nothing counts as running.
+func _set_apart(node: Node) -> void:
+	var id: int = node.get_instance_id()
+	var go_on: Callable = _go_on.bind(ReactiveCore.set_active(0))
+	node.ready.connect(go_on, CONNECT_ONE_SHOT)
+	for child: Node in node.get_children(true):
+		if not child.is_node_ready():
+			child.ready.connect(_put_last.bind(id, go_on), CONNECT_ONE_SHOT)
+	# Godot sends this at the end of add_child(). If the parent is on its way back into the tree,
+	# the node is not ready by then, and gets ready later along with it.
+	node.get_parent().child_order_changed.connect(func() -> void:
+		var late: Node = instance_from_id(id)
+		if late != null and not late.is_node_ready() and late.ready.is_connected(go_on):
+			late.ready.disconnect(go_on)
+			go_on.call(), CONNECT_ONE_SHOT)
+
+
+# Something in the child may wait for the same signal, as with await owner.ready.
+static func _put_last(id: int, go_on: Callable) -> void:
+	var node: Node = instance_from_id(id)
+	if node != null and node.ready.is_connected(go_on):
+		node.ready.disconnect(go_on)
+		node.ready.connect(go_on, CONNECT_ONE_SHOT)
+
+
+# --- owners ----------------------------------------------------------------
 
 
 # The effect still runs: a leak is better than a missing feature.

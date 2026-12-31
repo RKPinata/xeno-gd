@@ -95,7 +95,7 @@ An effect can create other effects. If both are made by the same node, the inner
 
 If the inner callback belongs to **another** node, rule 3 comes first, and that node is the owner. This is what you want for a node that is [spawned inside an effect](#nodes-spawned-inside-effects).
 
-Nothing counts as running inside `X.untracked` or a cleanup. An effect created there needs an owner by rule 1 or 3.
+Nothing counts as running inside `X.untracked` or a cleanup, or in the `_ready()` of a node that [an effect adds to the tree](#nodes-spawned-inside-effects). An effect created there needs an owner by rule 1 or 3.
 
 ### Lists
 
@@ -149,14 +149,14 @@ func _ready():
 		add_child(enemy_scene.instantiate()))
 ```
 
-Adding a node to the tree runs its `_ready()` immediately, which means that the outer effect is still running at that point. The enemy's effects belong to the enemy by rule 3, because their callbacks do. So when the next wave starts, the enemies of the last one go on as before.
+Adding a node to the tree runs its `_ready()` immediately, and that of its children, while the outer effect is still running. But what a node does in its `_ready()` is its own business, as if you had placed it in the scene by hand:
 
-There are two cases where rule 3 finds no node, and what the enemy creates stops at the next wave instead. The symptom is a node that is correct at first and stops updating later, with no error message:
+- **What it creates there belongs to the enemy.** When the next wave starts, the enemies of the last one go on as before.
+- **What it reads there does not run the outer effect again.** An enemy can keep `health.value` as its maximum in `_ready()`, and hitting it does not spawn another one.
 
-- **A callback that uses only local variables**, and a scope that is created empty, with `X.scope()`. Pass `self` as the owner.
-- **A [list](./lists.md)**, which looks at what is running first. `X.sync_each` takes no owner, so call it inside [`X.untracked`](./batching.md#read-without-tracking) in a scene that is spawned this way.
+This holds for `_ready()`, also if it waits there with `await owner.ready`. If the enemy reads a state in its `_init()` or `_enter_tree()`, or in a method that the outer effect calls, such as `setup()`, then the outer effect follows that state too, and adds another enemy when it changes. Wrap such a call in [`X.untracked`](./batching.md#read-without-tracking), or do it in `_ready()`.
 
-If you want one node for each item of a list, use `X.sync_each` to spawn them. The rows that it adds have neither problem, because nothing counts as running when it adds them.
+If you want one node for each item of a list, use [`X.sync_each`](./lists.md) to spawn them.
 
 ## Effects That Pile Up
 

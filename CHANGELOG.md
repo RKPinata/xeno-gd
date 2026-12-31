@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The download is now `xeno.zip`. To update, close the project and replace the folder `addons/xeno`.
 - A state that starts as a number, a boolean or text keeps that type. Start it with `X.state()` if it has to hold `null` or different types.
 - A node that is spawned inside an effect keeps its own effects when the outer one runs again. They belong to [the node of their callback](docs/guide/lifetime.md#the-four-owner-rules) now, unless that is also the node of the outer effect. In return, a method of another node that creates an effect [adds one more](docs/guide/lifetime.md#effects-that-pile-up) each time an effect calls it.
+- What a node does in its `_ready()` is [its own business](docs/guide/lifetime.md#nodes-spawned-inside-effects), also when an effect or scope adds it to the tree. What it reads there no longer runs that effect again, and what it creates there no longer stops with it. If nothing else owns what it creates, that is now an error, as for a node that you place by hand.
 - Adding many children to a node that owns effects is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
 
 ### Removed
