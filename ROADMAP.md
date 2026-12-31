@@ -1,6 +1,6 @@
 # Roadmap: Types for States
 
-A state that starts as an `int`, `float`, `bool` or `String` [keeps that type](docs/guide/state.md#give-the-value-a-type), and the editor can check it. This is the plan for the other types in Godot.
+A state that starts as an `int`, `float`, `bool` or `String` [keeps that type](docs/guide/state.md#give-the-value-a-type), and the editor can check it. This is the plan for the other types in Godot. [SPEC.md](SPEC.md) says how they behave.
 
 A `Variant` can hold 38 types besides `null`:
 
@@ -16,7 +16,7 @@ A `Variant` can hold 38 types besides `null`:
 
 An `Object` type would not say which class it holds. [A class of your own](docs/guide/state.md#a-type-of-your-own) does, and it works for every type in this table today.
 
-**Steps 1 and 2 belong in the same release as the first four types**, which are not released yet. A new type is a breaking change: `X.state(Vector2.ZERO)` can hold `null` today, and will not once `ReactiveVector2` exists. This way, it happens to users once.
+**Steps 1 and 2 belong in the same release as the first four types**, which are not released yet. A new type is [a breaking change](SPEC.md#breaking-changes): `X.state(Vector2.ZERO)` can hold `null` today, and will not once `ReactiveVector2` exists. This way, it happens to users once.
 
 ## Step 1: Common Game State
 
@@ -30,7 +30,7 @@ GDScript version:
 Native version, in the same pull request, so that the two keep behaving alike:
 
 - [ ] `classes.blood`: register the classes, pick them in `object_of`, and let `holds` be more than the first four types
-- [ ] `classes.blood`: convert between `Vector2` and `Vector2i`, and from `Vector3i` to `Vector3`
+- [ ] `classes.blood`: [the conversions](SPEC.md#conversions), and [refuse text that is not a color](SPEC.md#text-that-is-not-a-color)
 - [ ] `godot.blood` and `help.blood`: their names and built-in help
 
 Tests and docs:
@@ -39,22 +39,7 @@ Tests and docs:
 - [ ] `checks/held.gd` and `checks/misuse.gd`: add the new classes
 - [ ] The tables in `state.md` and `api.md`, `skills/xeno/SKILL.md` and `CHANGELOG.md`
 - [ ] `recipes.md`: what happens to vectors and colors from plain JSON
-
-### What Godot Converts
-
-Measured in Godot 4.7.2 by writing to a typed `value`. Everything else is an error, and the state keeps what it had.
-
-| State | Also takes |
-| --- | --- |
-| `Vector2` | `Vector2i` |
-| `Vector2i` | `Vector2`, without the fraction: `(2.7, 2.7)` becomes `(2, 2)` |
-| `Vector3` | `Vector3i` |
-| `Vector3i` | `Vector3`, without the fraction |
-| `Color` | `int`, `String`, `StringName`, `NodePath` |
-| `StringName` | `String`, `NodePath` |
-| `NodePath` | `String`, `StringName` |
-
-**Watch out for `Color`.** For text that is not a color, Godot prints an error, but the state still turns black. Plain JSON saves a color as such text, so loading it does this. The GDScript version cannot prevent this, because Godot converts the text before xeno sees it. The native version should refuse text and numbers, as it already refuses text for a number, and the docs should say so.
+- [ ] `errors-and-limits.md`: the error for a value that does not fit
 
 ## Step 2: Names and 3D Grids
 
@@ -75,6 +60,6 @@ To decide first:
 
 ## Done Means
 
-- All tests pass on both versions. For the native one, put `[native]` in the title of the pull request.
+- [The tests in the spec](SPEC.md#tests) are there, and all tests pass on both versions. For the native one, put `[native]` in the title of the pull request.
 - Every example in the docs compiles.
 - `native/fuzz/compare.py` finds no difference between the two versions.
