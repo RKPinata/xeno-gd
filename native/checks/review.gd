@@ -40,10 +40,9 @@ func _init() -> void:
 	print("     stopping 10,000 and 40,000: ", times, " us")
 	check("not quadratic", times[1] < times[0] * 10, true)
 	# A script on a system hears the same as one on any other object.
-	if ClassDB.class_exists("ReactiveCore"):
-		var script := GDScript.new()
-		script.source_code = "extends ReactiveSystem\nvar seen = []\nfunc _notification(what): seen.append(what)\nfunc _update(_n): return false\nfunc _notify(_n): pass\nfunc _unwatched(_n): pass\n"
-		script.reload()
-		check("notifications", script.new().seen, Told.new().seen)
+	var script := GDScript.new()
+	script.source_code = "extends ReactiveSystem\nvar seen = []\nfunc _notification(what): seen.append(what)\nfunc _update(_n): return false\nfunc _notify(_n): pass\nfunc _unwatched(_n): pass\n"
+	script.reload()
+	check("notifications", script.new().seen, Told.new().seen)
 	healthy("the review")
 	done()

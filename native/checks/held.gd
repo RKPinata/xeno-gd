@@ -8,17 +8,16 @@ class EnemyState extends ReactiveState:
 		set(new_value): write(new_value)
 
 func _initialize() -> void:
-	var native := ClassDB.class_exists("ReactiveCore")
 	await process_frame  # The autoload makes listeners of its own.
-	if native: compile_direct()
+	compile_direct()
 	var before := usage()
-	run(native)
+	run()
 	for i in 2: await process_frame
 	check("nothing is left", usage(), before)
 	healthy("typed states")
 	done()
 
-func run(native: bool) -> void:
+func run() -> void:
 	# The compiler knows what these are. As Variants, `:=` would not compile.
 	var health: ReactiveInt = X.state(100)
 	var title: ReactiveString = X.state("Slime")
@@ -31,9 +30,8 @@ func run(native: bool) -> void:
 	for first in [100, 1.5, true, "s"]:
 		var state: ReactiveState = X.state(first)
 		var kind := typeof(first)
-		# Godot turns text into 0 before the GDScript addon gets to see it.
-		for wrong in (texts if native else []) + others:
-			# As a property, by name, from the message queue and, on the native core, as the method behind it.
+		for wrong in texts + others:
+			# As a property, by name, from the message queue and as the method behind it.
 			quietly(func(): state.value = wrong)
 			state.set("value", wrong)
 			state.set_indexed("value", wrong)
@@ -41,21 +39,18 @@ func run(native: bool) -> void:
 			# The same for write(), which is there for classes of your own.
 			quietly(func(): state.call("write", wrong))
 			quietly(func(): write_directly(state, wrong))
-			if native:
-				quietly(func(): state.call("set_value", wrong))
-				quietly(func(): direct.set_directly(state, wrong))
+			quietly(func(): state.call("set_value", wrong))
+			quietly(func(): direct.set_directly(state, wrong))
 			if typeof(state.value) != kind or typeof(state.pending_value) != kind:
 				check("%s given %s" % [type_string(kind), wrong], state.value, first)
 		check("%s stays one" % type_string(kind), typeof(state.value), kind)
-		if native:
-			quietly(func(): state.call("set_value"))
-			quietly(func(): state.call("set_value", first, first))
+		quietly(func(): state.call("set_value"))
+		quietly(func(): state.call("set_value", first, first))
 		check("typed again after the queue", typeof(state.value), kind)
 
-	if native:
-		for wrong in texts:
-			quietly(func(): put(health, wrong))
-		check("text is refused, not turned into 0", health.value, 100)
+	for wrong in texts:
+		quietly(func(): put(health, wrong))
+	check("text is refused, not turned into 0", health.value, 100)
 	# Arithmetic on what comes out, in code that was compiled for an int.
 	for given in [90.9, true, 41]: put(health, given); hp = health.value; hp += 1
 	check("arithmetic", hp, 42)
@@ -85,18 +80,17 @@ func run(native: bool) -> void:
 	var bare := ReactiveState.new()
 	bare.write("bare")
 	check("ReactiveState itself", [bare.read(), str(bare)], ["bare", "<ReactiveState: bare>"])
-	if native:
-		var stripped := EnemyState.new()
-		stripped.value = Enemy.new()
-		stripped.set_script(null)
-		stripped.write(5)
-		check("without its script it still works", stripped.read(), 5)
+	var stripped := EnemyState.new()
+	stripped.value = Enemy.new()
+	stripped.set_script(null)
+	stripped.write(5)
+	check("without its script it still works", stripped.read(), 5)
 
 # Bound when this is compiled, to the method of the class that is written here and not of the one it is.
 func write_directly(state: ReactiveState, value) -> void:
 	state.write(value)
 
-# The same for a method that the GDScript addon does not have.
+# The same for the method behind the property.
 var direct: RefCounted
 func compile_direct() -> void:
 	var script := GDScript.new()

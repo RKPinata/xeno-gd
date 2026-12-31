@@ -1,5 +1,4 @@
-/// The parts of the algorithm that may run user code: getters, callbacks and cleanups. These
-/// follow `reactive_runtime.gd`, and `check_dirty` and `unlink` follow `reactive_system.gd`.
+/// The parts of the algorithm that may run user code: getters, callbacks and cleanups.
 ///
 /// Any call here can come back with a changed graph. Only indexes may be kept across one, never
 /// what they pointed at. Slots are not reused while something runs, so an index stays valid.

@@ -48,7 +48,7 @@ func callbacks() -> void:
 		for use: String in uses:
 			errors.clear()
 			uses[use].call()
-			# Exactly what the GDScript addon says.
+			# In the words that GDScript uses.
 			if use in ["sync", "scope", "batch", "untracked", "mark_changed", "cleanup"] and not (use == "cleanup" and not fn.is_valid()):
 				check("%s given %s reports it" % [use, kind], [errors.size(), errors.size() > 0 and bad[kind][1] in errors[0]], [2 if kind == "freed capture" else 1, true])
 			print("     %s given %s: %s" % [use, kind, errors])
@@ -82,27 +82,26 @@ func odd_calls() -> void:
 	s.value += 1
 	e[1].value
 	e.clear()
-	# This one would be walked for ever. The GDScript addon hangs.
+	# This one would be walked for ever.
 	var before := usage()
-	if ClassDB.class_exists("ReactiveCore"):
-		e = [null, null]
-		var open := [false]
-		e[0] = X.derived(func(): return null if open[0] else [e[1].value is Array, s.value])
-		e[1] = X.derived(func(): return null if open[0] else [e[0].value is Array, s.value])
-		e[0].value
-		var circle := X.scope(func(): X.sync(func(): e[0].value))
-		errors.clear()
-		s.value += 1
-		check("a new value", e[0].value[1], s.value)
-		reported("a circle", "in a circle")
-		circle.stop()
-		circle = null
-		# A circle keeps itself alive, so it has to be opened first.
-		for at in 2: X.set_active_sub(e[at].node); X.set_active_sub(null); e[at].node.flags = 17
-		open[0] = true
-		e[0].value; e[1].value
-		e.clear()
-		check("nothing left of it", usage(), before)
+	e = [null, null]
+	var open := [false]
+	e[0] = X.derived(func(): return null if open[0] else [e[1].value is Array, s.value])
+	e[1] = X.derived(func(): return null if open[0] else [e[0].value is Array, s.value])
+	e[0].value
+	var circle := X.scope(func(): X.sync(func(): e[0].value))
+	errors.clear()
+	s.value += 1
+	check("a new value", e[0].value[1], s.value)
+	reported("a circle", "in a circle")
+	circle.stop()
+	circle = null
+	# A circle keeps itself alive, so it has to be opened first.
+	for at in 2: X.set_active_sub(e[at].node); X.set_active_sub(null); e[at].node.flags = 17
+	open[0] = true
+	e[0].value; e[1].value
+	e.clear()
+	check("nothing left of it", usage(), before)
 	healthy("a circle of derived values")
 
 	errors.clear()
@@ -198,7 +197,6 @@ func forever() -> void:
 
 func raw() -> void:
 	# x.gd is typed, but anyone can call the core with anything.
-	if not ClassDB.class_exists("ReactiveCore"): return
 	var core: Variant = ClassDB
 	for args: Array in [[], [1], [null], ["a", "b"], [Callable()], [Callable(), -5], [Callable(), 1 << 40], [{}, {}, {}], [self], [-1], [1 << 62]]:
 		for m in ["state", "derived", "sync", "scope", "batch", "untracked", "get_batch_depth", "get_run_depth", "get_active", "set_active", "mark_changed", "link_node", "link_next", "link_version"]:
@@ -218,7 +216,6 @@ func raw() -> void:
 
 func systems() -> void:
 	# ReactiveSystem takes numbers and nodes from scripts.
-	if not ClassDB.class_exists("ReactiveCore"): return
 	var script := GDScript.new()
 	script.source_code = """extends ReactiveSystem
 var odd: Callable

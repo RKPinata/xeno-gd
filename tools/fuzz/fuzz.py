@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Compare this port with alien-signals on random programs.
+"""Compare xeno with alien-signals on random programs.
 
   python3 tools/fuzz/fuzz.py                          # expect no differences
   python3 tools/fuzz/fuzz.py --seeds 100-139          # more, and different ones
+  python3 tools/fuzz/fuzz.py --values object          # states that hold objects, or string
   python3 tools/fuzz/fuzz.py --shrink 103:57          # simplify program 57 of seed 103
 
 By default alien-signals is patched with the deliberate differences in patches/.
@@ -10,8 +11,8 @@ With --unpatched it is not. Combined with --flat, which leaves out nested effect
 and stopping from inside callbacks, about 8 programs in 100 differ, nearly all for
 the reason under "No effect goes deaf" in README.md.
 
-Needs Godot (GODOT_PATH, or `godot` on PATH), Node.js, npm and git. Exits with 1
-if anything differs, crashes, leaks or is stale.
+Needs Godot (GODOT_PATH, or `godot` on PATH), Node.js, npm and git, and the core that
+native/build.sh makes. Exits with 1 if anything differs, crashes, leaks or is stale.
 """
 
 from __future__ import annotations
@@ -112,9 +113,12 @@ def main() -> int:
     parser.add_argument("--seeds", default="1-4", help="a seed, or a range such as 1-4 (default)")
     parser.add_argument("--count", type=int, default=1000, help="programs per seed")
     parser.add_argument("--flat", action="store_true", help="only programs that never stop a running effect")
+    parser.add_argument("--values", default="int", choices=["int", "string", "object"],
+                        help="what the states hold: numbers, or things that the core has to copy and free")
     parser.add_argument("--unpatched", action="store_true", help="compare with alien-signals as it is")
     parser.add_argument("--shrink", metavar="SEED:INDEX", help="simplify one program that differs")
     args = parser.parse_args()
+    os.environ["XENO_FUZZ_VALUES"] = args.values
 
     WORK.mkdir(exist_ok=True)
     (WORK / ".gdignore").touch()

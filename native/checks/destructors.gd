@@ -88,9 +88,8 @@ func in_text() -> void:
 	var me := X.state(null)
 	me.value = [me]
 	check("text of one that holds itself", str(me).left(17), "<ReactiveState: [")
-	if ClassDB.class_exists("ReactiveCore"):  # The GDScript addon needs forever for this one.
-		me.value = [me, me, me]
-		str(me)
+	me.value = [me, me, me]
+	str(me)
 	me.value = null
 	me.value
 	var deep := X.state(0)
@@ -136,7 +135,6 @@ func write_with(flags: int, loud: Callable) -> void:
 
 func attached_script() -> void:
 	# A script put on a handle hears about its own end, when nothing may find the handle any more.
-	if not ClassDB.class_exists("ReactiveCore"): return
 	var script := GDScript.new()
 	script.source_code = "extends ReactiveState\nstatic var seen = []\nfunc _notification(what):\n\tif what == NOTIFICATION_PREDELETE:\n\t\tseen.append(X.get_active_sub())\n\t\tid\n\t\tpending_value\n"
 	script.reload()

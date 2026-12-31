@@ -1,7 +1,1 @@
 * text=auto eol=lf
-
-# Downloads contain only the addon.
-/** export-ignore
-/addons !export-ignore
-/addons/xeno !export-ignore
-/addons/xeno/** !export-ignore

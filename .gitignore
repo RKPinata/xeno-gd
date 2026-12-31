@@ -5,3 +5,8 @@ docs/node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 docs/public/demo/
+
+# What native/build.sh makes.
+/addons/xeno/*xeno_core.*
+!/addons/xeno/xeno_core.gdextension*
+/addons/xeno/LICENSE-blood.txt
