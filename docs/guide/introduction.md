@@ -2,9 +2,9 @@
 
 ## What is xeno?
 
-xeno is an addon for Godot 4 that keeps your scene in sync with your game's state. You write GDScript as usual, and describe what a node should show for the current state. When the state changes, xeno updates the node for you.
+xeno is a Godot 4 addon that updates your nodes when your values change. You put a value in `X.state` and use it in `X.effect`. When the value changes, xeno runs that code again.
 
-Here is a minimal example. Attach it to a `Button`:
+Attach this to a `Button`:
 
 ```gdscript
 extends Button
@@ -18,23 +18,19 @@ func _ready():
 	pressed.connect(func(): count.value += 1)
 ```
 
-Each press adds one to `count`, and the text of the button follows. Two things make this work:
+Each press adds 1 to `count`, and the button's text updates. You never write code that refreshes the button. xeno saw the function read `count.value`, so it runs the function again when `count` changes.
 
-- **One description.** We say what the text should be for any `count`, in one place. Nothing in the script tells the button to refresh.
+When the button is freed, the function stops running. [Lifetime and Owners](./lifetime.md) has the details.
 
-- **Automatic tracking.** xeno remembers that the function read `count.value`, and runs the function again whenever `count` changes.
-
-What happens when the button is freed? The function stops running, and [Lifetime and Owners](./lifetime.md) explains why. But first, let's look at the problem that xeno solves, and at the few functions it consists of.
-
-::: tip Prerequisites
-The guide assumes that you know the basics of Godot: scenes, nodes, and GDScript, including [lambda functions](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html#lambda-functions). You don't need to have used a library like this before. If you know Vue, [Coming from Vue](./from-vue.md) maps the names.
+::: tip Before you start
+You should know the basics of Godot: scenes, nodes, and GDScript, including [lambda functions](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html#lambda-functions). If you know Vue, [Coming from Vue](./from-vue.md) lists what each function is called here.
 :::
 
 ## Why xeno?
 
-You might be wondering why we need an addon for this, when a setter can update a node too. For a single value it can. To see where it becomes a problem, let's build a health bar that shows `health` as a percentage of `max_health`.
+For one value, a setter that updates the node is fine. It gets messy with more. Take a health bar that shows `health` as a percentage of `max_health`.
 
-Without xeno, every value that affects the bar needs a setter that updates it. The bar also needs a first update when the scene starts:
+Without xeno, both values need a setter that updates the bar, and the bar needs a first update when the scene starts:
 
 ```gdscript
 # player.gd
@@ -57,11 +53,11 @@ func _update_bar():
 	$Bar.value = 100.0 * health / max_health
 ```
 
-This works, but the player now has to know everything that shows its health. If we want to add a label or a low-health warning, we have to change `player.gd` again. And if the bar later depends on a third value, that value needs a setter as well. When we forget it, there is no error: the bar shows a stale number until something else happens to update it.
+This works, but the player has to know about everything that shows its health. To add a label or a low-health warning, you edit `player.gd` again. If the bar later uses a third value, that value needs a setter too. Forget it and you get no error, only a bar that shows an old number.
 
-Godot signals turn this around: the player emits, and the bar connects. However, we still have to declare and emit a signal for each value, connect to each one, and make the first update ourselves.
+With signals, the player doesn't need to know about the bar. But you still have to declare, emit, and connect a signal for each value, and do the first update yourself.
 
-With xeno, the player only holds its state:
+With xeno, the player only has its values:
 
 ```gdscript
 # player.gd
@@ -72,7 +68,7 @@ var health := X.state(100)
 var max_health := X.state(100)
 ```
 
-And the bar describes what it shows:
+The bar says what it shows:
 
 <!-- given: class Player extends Node: var health := X.state(100); var max_health := X.state(100) -->
 ```gdscript
@@ -87,7 +83,7 @@ func _ready():
 	)
 ```
 
-`X.effect` runs the function immediately, so the bar is correct from the start. While the function runs, xeno records that it read `health` and `max_health`. From then on, writing to either one runs it again:
+`X.effect` runs the function right away, so the bar is correct from the start. xeno sees that it read `health` and `max_health`, and runs it again when you change either one:
 
 <!-- given: class Player extends Node: var health := X.state(100); var max_health := X.state(100) -->
 <!-- given: var player := Player.new() -->
@@ -96,25 +92,21 @@ player.health.value -= 30     # the bar shows 70
 player.max_health.value = 140 # the bar shows 50
 ```
 
-We never listed what the bar depends on, so there is no list to forget something in. And a label that shows the same health is one more script with its own `X.effect`, while `player.gd` stays exactly as it is.
+There is no list of values to keep up to date, so you can't forget one. To show the health in a label too, give the label its own script with an `X.effect`. You don't touch `player.gd`.
 
-## The Building Blocks
+## The Main Functions
 
-Most code needs only five functions:
+Most code only needs these five:
 
-- **`X.state`** holds a value. We read and write it through `.value`. See [State](./state.md).
+- [`X.state`](./state.md) holds a value. You read and write it with `.value`.
+- [`X.derived`](./derived.md) works out a value from other values. It remembers the result until one of them changes.
+- [`X.from`](./from.md) gets a value from another node that may not be there yet, such as the player. You give it a fallback to use when there is no node.
+- [`X.effect`](./effect.md) runs a function now, and again when a value it read changes. Use it to update nodes.
+- [`X.each`](./lists.md) keeps one node for each item in a list.
 
-- **`X.derived`** computes a value from states and other derived values. It is computed when it is first read, then cached until something it read changes. See [Derived Values](./derived.md).
+The docs call the thing that `X.effect` creates an **effect**.
 
-- **`X.from`** takes a value from another node that may come and go, such as the player, with a fallback for while there is none. See [Values from Other Nodes](./from.md).
-
-- **`X.effect`** keeps a node in sync with the state. It runs a function now, and again whenever something the function read changes. See [Effects](./effect.md).
-
-- **`X.each`** does the same for a list, by keeping one node for each item. See [Lists](./lists.md).
-
-What `X.effect` creates is called an **effect**.
-
-Let's give our player a derived value that tells whether it is dead:
+Here is the player with a derived value that says if it is dead:
 
 ```gdscript
 # player.gd
@@ -128,7 +120,7 @@ var is_dead := X.derived(
 )
 ```
 
-The health bar stays as it is. A corpse appears when the player dies:
+The health bar doesn't change. This corpse shows up when the player dies:
 
 <!-- given: class Player extends Node: var is_dead := X.state(false) -->
 ```gdscript
@@ -143,54 +135,46 @@ func _ready():
 	)
 ```
 
-`X.effect` runs immediately, so the corpse is hidden right away, and it appears when `is_dead` becomes `true`. What about a sound? It should play at the moment the player dies, and not whenever the player is dead, so it does not belong in an effect. For that, Godot has signals. See [Values and Events](./events.md).
+The corpse is hidden at the start, because `X.effect` runs right away and `is_dead` is `false`. It shows when `is_dead` turns `true`.
 
-The diagram below runs a small model of xeno in your browser. Take damage until the health runs out, and watch which parts run. The bar updates on every hit, but the corpse only when `is_dead` changes:
+Don't play a death sound this way. The sound should play once, when the player dies, so use a Godot signal for it. [Values and Events](./events.md) shows how.
+
+The diagram below runs a small copy of xeno in your browser. Take damage until the health is 0, and watch what runs. The bar updates on every hit. The corpse only updates when `is_dead` changes:
 
 <ReactiveGraph scenario="health"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
-We did not declare the lines between them. They come from what each function read the last time it ran.
+You don't set up the lines in the diagram. They show what each function read the last time it ran.
 
 ## When to Use xeno
 
-xeno is a good fit for state that several things depend on, and that changes in response to events:
+Use xeno for values that are shown or used in several places:
 
 - HUDs, menus, inventories, and settings screens
-- Values computed from other values, such as total armor or whether an item is affordable
-- Game state that several nodes display or react to
+- Values worked out from other values, such as total armor, or if the player can afford an item
+- Game state that several nodes show or react to
 
-There is no plugin to enable, no autoload, and no dependency, so you can adopt xeno gradually: use it in one scene, and leave the rest of your project as it is.
+There is no plugin to turn on, no autoload, and nothing else to install. You can use xeno in one scene and leave the rest of your project alone.
 
-Updates are also immediate. By the time a write to a state returns, every effect that depends on it has run, so the next line of your code sees an updated scene. When you write several values at once, you can group them into one update with [batching](./batching.md).
+Updates happen right away. When you change a value, every effect that uses it runs before your next line of code. To change several values and update once, use [`X.batch`](./batching.md).
 
 ## When Not to Use xeno
 
-There are cases where plain Godot serves you better:
+Plain Godot is better for:
 
-- **Values that change on every frame**, such as positions. Tracking them adds a cost and saves nothing, so set the property in `_process()` instead. This is discussed in more detail in [Performance](./performance.md).
+- **Values that change every frame**, such as positions. xeno only adds a cost here. Set the property in `_process()` instead. See [Performance](./performance.md).
+- **Things that happen once**, such as a footstep or an explosion. Use a Godot signal. You can [use both together](./events.md).
+- **A value that rarely changes and is used in one place.** A setter is enough.
+- **Games for phones or Intel Macs.** xeno does [not run there](./getting-started.md#where-it-runs) yet.
 
-- **Events.** A state holds the current value. For something that happens at a moment and leaves nothing behind, such as a footstep or an explosion, use a Godot signal. The two [work well together](./events.md).
+Some limits to know about:
 
-- **A value with one reader that rarely changes.** A setter is enough.
+- The editor only knows the type of a state's value if you [write its class down](./state.md#give-the-value-a-type). The value of a derived value is always a `Variant`.
+- xeno doesn't see changes inside an array, dictionary, or object [until you tell it](./state.md#change-arrays-and-dictionaries).
+- The functions you give to xeno [can't use `await`](./errors-and-limits.md#callbacks-cannot-await).
+- Effects run on the main thread. [Other threads](./errors-and-limits.md#threads) have to defer their writes.
 
-- **Games for phones, or for Macs with an Intel processor.** xeno does [not run there](./getting-started.md#where-it-runs) yet.
+## Next
 
-It also helps to know about a few limits:
-
-- A class cannot be told which type it will hold, so the editor only knows what a state holds if you [write its class down](./state.md#give-the-value-a-type). The value of a derived value is always a `Variant`.
-
-- Changes made inside an array, dictionary, or object [go unnoticed](./state.md#change-arrays-and-dictionaries) unless you announce them.
-
-- Callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
-
-- Effects run on the main thread. [Another thread](./errors-and-limits.md#threads) has to defer what it writes for them.
-
-## Where to Go Next
-
-There are three ways to continue:
-
-- **[Quick Start](./getting-started.md)**: If you prefer to learn by doing, install xeno and build a small scene step by step.
-
-- **[Read the guide](./state.md)**: If you want to understand each function in detail, start with State and follow the pages in order.
-
-- **[Play the example](../examples.md)**: If you want to see it at work first, try a small game that draws its own state while you play.
+- [Quick Start](./getting-started.md): install xeno and build a small scene.
+- [State](./state.md): the first page on how each function works. Read on from there in order.
+- [Example Game](../examples.md): play a small game that draws its own values while it runs.
