@@ -160,30 +160,46 @@ If you want one node for each item of a list, use `X.sync_each` to spawn them. T
 
 ## Effects That Pile Up
 
-Rule 3 has a price. Here, an effect of the game calls a method of the HUD, and that method creates an effect:
+Rule 3 has a price. Here, an effect of the game calls a method of a panel, and that method creates an effect:
 
-<!-- given: class Hud extends Node: func show_wave(_number): pass -->
-<!-- given: var wave := X.state(1) -->
-<!-- given: var hud: Hud -->
+<!-- given: class Unit: var title := ""; var health := X.state(100) -->
+<!-- given: class UnitPanel extends Node: func show_unit(_unit: Unit): pass -->
+<!-- given: var selected := X.state() -->
+<!-- given: var panel: UnitPanel -->
 ```gdscript
 # game.gd
 func _ready():
-	X.effect(func(): hud.show_wave(wave.value))
+	X.effect(func(): if selected.value: panel.show_unit(selected.value))
 ```
 
-<!-- given: var gold := X.state(0) -->
+<!-- given: class Unit: var title := ""; var health := X.state(100) -->
 ```gdscript
-# hud.gd
-func show_wave(number):
-	$Wave.text = str(number)
-	X.effect(func(): $Gold.text = str(gold.value))  # Wrong: one more for every wave.
+# unit_panel.gd
+func show_unit(unit: Unit):
+	$Title.text = unit.title
+	X.effect(func(): $Health.text = str(unit.health.value))  # Wrong: one more for every unit.
 ```
 
-The new effect belongs to the HUD, which is another node than the game, so it does not stop when the game's effect runs again. After five waves there are five of them, and all of them write the gold.
+The new effect belongs to the panel, which is another node than the game, so it does not stop when the game's effect runs again. Select the knight and then the mage, and there are two effects that write the same label. When the knight is hit, the panel shows the name of the mage with the health of the knight, and there is no error.
 
-The same happens if you pass an owner to an effect inside another one, because rule 1 always comes first.
+To avoid this, **create effects in `_ready()`**, which runs once per node. Let the panel hold the unit in a state, so that its one effect follows whichever unit that is:
 
-To avoid this, **create effects in `_ready()`**, which runs once per node.
+<!-- given: class Unit: var title := ""; var health := X.state(100) -->
+```gdscript
+# unit_panel.gd
+var unit := X.state()
+
+func _ready():
+	X.effect(func():
+		if unit.value:
+			$Title.text = unit.value.title
+			$Health.text = str(unit.value.health.value))
+
+func show_unit(new_unit: Unit):
+	unit.value = new_unit
+```
+
+The effects also pile up if you pass an owner to an effect inside another one, because rule 1 always comes first.
 
 ## When the Owner Goes Away
 

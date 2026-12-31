@@ -117,7 +117,7 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Pass the state, not its value:** `X.sync_each(items, ...)`, never `X.sync_each(items.value, ...)`.
 - **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
-- **Do not create effects in a method that an effect of another node calls.** Each run adds one more. A node that is spawned in an effect is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
+- **Do not create effects in a method that an effect of another node calls.** Each run adds one more, and the old ones go on writing old values. Let that method write a state instead, and follow it with one effect made in `_ready()`. A node that is spawned in an effect is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
 - **Write from the main thread if an effect follows the state.** Effects only run there. From another thread, use `state.set_deferred("value", result)`.
 - **Leave values that change every frame alone.** Positions, velocities and timers stay in plain variables. Put what the screen shows of them in a state, such as whole seconds.

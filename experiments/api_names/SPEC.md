@@ -5,6 +5,7 @@ Status: built, all four steps. [README](README.md) explains the names. [`prototy
 What turned out differently:
 
 - **An effect that belongs to no node** is missing from O3 and O4. It counts as another node, so the new effect goes to the node that made `fn`. The one exception is `X.sync_each`, which runs its functions in effects of its own: what they make belongs to the row, as before. With the prototype, it outlived the row.
+- **The price of O3 is higher** than one more effect for each run: the old ones can write the wrong value. A panel whose `show_unit(unit)` makes an effect shows the health of a unit that is no longer selected. The docs say so.
 - **F4:** a node that is given before it enters the tree counts as gone until it does.
 - **F5:** Godot does not say in which order nodes joined a group before it was watched. They count in the order of the tree.
 - **F8** also covers an object that was freed, and anything that is neither text nor a node.
