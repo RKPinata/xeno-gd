@@ -6,7 +6,7 @@ Prototypes and what we learned from them. Nothing in this folder is part of the 
 GODOT=/path/to/godot experiments/run.sh sync_each   # also: native, blood, crowd
 ```
 
-All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout. "GDScript" is xeno as it was then, when its core was written in GDScript.
+All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout. "GDScript" is xeno as it was then, when its core was written in GDScript. `X.sync` is what `X.effect` was called then, and a listener is an effect.
 
 ## Where things stand
 
@@ -17,7 +17,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
 | [All of xeno in Blood](../native) | Grew into xeno's core |
 | [Huge crowds](crowd) | Shelved as a separate problem |
-| [Names for a smaller API](api_names) | A proposal: `state`, `derived`, `from` and `effect` |
+| [Names for a smaller API](api_names) | In the addon: `state`, `derived`, `from` and `effect`. A new name for `X.sync_each` is open |
 
 ## `X.sync_each`
 

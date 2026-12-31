@@ -50,7 +50,7 @@ func _ready():
 | `nextTick()` | none, effects are [synchronous](#effects-are-synchronous) |
 | `isRef(x)` | `X.is_state(x) or X.is_derived(x)` |
 
-The rest of the template, components, props, `provide`, and `inject` have no counterpart in xeno. In the other direction, `X.batch` and `X.untracked` have none in Vue's documented API. They are covered in [Batching and Tracking](./batching.md).
+The rest of the template, components, props, `provide`, and `inject` have no counterpart in xeno. In the other direction, three functions have none in Vue's documented API: `X.from`, which [takes a value from another node](./from.md), and `X.batch` and `X.untracked`, which are covered in [Batching and Tracking](./batching.md).
 
 ## No Deep Reactivity
 

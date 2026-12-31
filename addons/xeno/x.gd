@@ -63,6 +63,28 @@ static func derived(getter: Callable) -> ReactiveDerived:
 	return ReactiveCore.derived(getter)
 
 
+## Takes a value from another node, which may come and go. [param who] is the name of
+## a group, or a node. [param read] receives the node and returns the value to take
+## from it. While there is no node in the tree, the value is [param fallback]:
+## [codeblock]
+## var player_health := X.from("player", func(p): return p.health.value, 100)
+## [/codeblock]
+## In a group of several, it takes the node that joined first, and moves on to the
+## next when that one goes. A typo in the name is not an error: it gives the fallback.
+##
+## A variable that uses a node has to be [code]@onready[/code], because exported and
+## child nodes are not there before. The node counts as there from the moment it
+## enters the tree, before its own [code]_ready[/code], so [param read] cannot use
+## what is [code]@onready[/code] in that node.
+##
+## What this returns is a derived value: read-only, and worked out when it is read.
+static func from(who: Variant, read: Callable, fallback: Variant) -> ReactiveDerived:
+	var source: ReactiveFrom = ReactiveFrom.new(who)
+	return derived(func() -> Variant:
+		var node: Node = source.find()
+		return fallback if node == null else read.call(node))
+
+
 ## Announces a change made inside a value, such as appending to an array.
 ## [param source] is the [ReactiveState] that holds it, or a [Callable] that reads
 ## every changed one.

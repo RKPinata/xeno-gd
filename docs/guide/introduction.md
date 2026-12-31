@@ -96,11 +96,13 @@ We never listed what the bar depends on, so there is no list to forget something
 
 ## The Building Blocks
 
-Most code needs only four functions:
+Most code needs only five functions:
 
 - **`X.state`** holds a value. We read and write it through `.value`. See [State](./state.md).
 
 - **`X.derived`** computes a value from states and other derived values. It is computed when it is first read, then cached until something it read changes. See [Derived Values](./derived.md).
+
+- **`X.from`** takes a value from another node that may come and go, such as the player, with a fallback for while there is none. See [Values from Other Nodes](./from.md).
 
 - **`X.effect`** keeps a node in sync with the state. It runs a function now, and again whenever something the function read changes. See [Effects](./effect.md).
 

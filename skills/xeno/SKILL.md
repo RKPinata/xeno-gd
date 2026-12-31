@@ -1,6 +1,6 @@
 ---
 name: xeno
-description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.effect, X.sync_each). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.from, X.effect, X.sync_each). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
@@ -86,6 +86,7 @@ func _ready():
 | --- | --- |
 | hold a value that something else shows or follows | `X.state(value)`, and read and write `.value` |
 | work out a value from others | `X.derived(getter)`, read-only |
+| take a value from a node that comes and goes, such as the player | `X.from("player", func(p): return p.health.value, 100)`: the name of a group, or a node, and the value while there is none |
 | keep a node matching the state, from the start | `X.effect(fn)` |
 | show a list, with one node for each item | `X.sync_each(items, container, make_row)`, where `make_row(item)` returns a new node |
 | do something at the moment it happens: a sound, a drop, "Level up!" | not xeno, but a Godot signal, sent by the function that causes it |
@@ -109,6 +110,7 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Create effects in `_ready()`**, not in `_enter_tree()` or `_process()`, so that each is made once. States and derived values can be member variables.
 - **Each node creates its own effects.** The bar reads the enemy's health. The enemy does not know the bar.
 - **An effect needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.effect(fn, self)`. If it changes a node created in the same function, pass that node.
+- **`X.from` with a node needs `@onready`**, as in `@onready var hp := X.from(enemy, func(e): return e.health.value, 0)`. With the name of a group, it does not. Choose the last argument so that the right thing happens while there is no node. The function runs before the `_ready()` of that node, so let it read plain member variables, not `@onready` ones.
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
 - **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.effect` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
 - **A value is an effect, an event is a signal.** Ask: if a save is loaded where this is already true, should it happen again? If yes, use `X.effect`. If no, send a signal from the function that causes it. An effect also runs at the start, and cannot tell why a value changed.
@@ -124,6 +126,7 @@ Keep a plain setter where one node uses a value that rarely changes. Keep Godot 
 
 ## Read more
 
+- [Values from Other Nodes](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/from.md), for `X.from`
 - [Effects](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/effect.md), [Values and Events](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/events.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
 - [Lists](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lists.md), to sort and filter rows, and for what keeps a row
 - [Lifetime and Owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This effect has no owner"

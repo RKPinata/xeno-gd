@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - xeno runs on the web. [Turn on Extensions Support](docs/guide/getting-started.md#export-to-the-web) in the export preset.
+- [`X.from`](docs/guide/from.md), which takes a value from another node that may come and go. It gets the name of a group or a node, and a fallback for while there is none.
 - [`X.sync_each`](docs/guide/lists.md), which keeps one node for each item of a list, in order. An item that stays keeps its node.
 - [Types for states](docs/guide/state.md#give-the-value-a-type). Write one down, as in `var health: ReactiveInt = X.state(100)`, and the editor checks it. Extend `ReactiveState` for a type of your own.
 

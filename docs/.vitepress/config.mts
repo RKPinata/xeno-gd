@@ -69,6 +69,7 @@ export default defineConfig({
         items: [
           { text: 'State', link: '/guide/state' },
           { text: 'Derived Values', link: '/guide/derived' },
+          { text: 'Values from Other Nodes', link: '/guide/from' },
           { text: 'Effects', link: '/guide/effect' },
           { text: 'Values and Events', link: '/guide/events' },
           { text: 'Lists', link: '/guide/lists' },

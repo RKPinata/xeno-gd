@@ -103,6 +103,7 @@ Reading a value is the connection. `X.effect` runs now, and again when something
 | --- | --- |
 | [`X.state(value)`](docs/guide/state.md) | A value to read and write through `.value` |
 | [`X.derived(getter)`](docs/guide/derived.md) | A value derived from others, read-only |
+| [`X.from(who, read, fallback)`](docs/guide/from.md) | A value from another node, which may come and go |
 | [`X.effect(fn)`](docs/guide/effect.md) | Runs a function now, and again when something it read changes |
 | [`X.sync_each(list, container, build)`](docs/guide/lists.md) | Keeps one node for each item of a list |
 | [`X.batch(fn)`](docs/guide/batching.md) | Holds effects back until several writes are done |

@@ -70,6 +70,48 @@ Takes a getter and returns a derived value, whose [`value`](#derived-value) is t
 - **See also**
   - [Guide: Derived Values](../guide/derived.md)
 
+### from()
+
+Takes a value from another node, which may come and go, and returns it as a derived value. While there is no node, its [`value`](#derived-value) is the fallback.
+
+- **Type**
+
+  <!-- no-check: signature -->
+  ```gdscript
+  static func from(who: Variant, read: Callable, fallback: Variant) -> ReactiveDerived
+  ```
+
+- **Details**
+
+  - `who`: the name of a group, or a node. With a node, the variable has to be `@onready` if the node is exported or a child. For `null`, `from()` pushes an error, and the value is always the fallback.
+  - `read`: receives the node and returns the value to take from it. It is not called while there is no node.
+  - `fallback`: the value while there is no node.
+
+  The value follows what `read` reads, and whether the node is there. A node is there from the moment it enters the tree, before its `_ready()`, until it leaves the tree.
+
+  If a group has several nodes, it takes the one that joined first, and moves on to the next when that one leaves the tree. Nodes that wait for `queue_free()` are passed over. A name that no node uses is not an error.
+
+- **Example**
+
+  Taking the health of the player, wherever it is:
+
+  ```gdscript
+  var player_health := X.from("player", func(p): return p.health.value, 100)
+  ```
+
+  Taking the health of one specific node:
+
+  <!-- given: class Monster extends Node: var health := X.state(100) -->
+  ```gdscript
+  extends ProgressBar
+
+  @export var monster: Monster
+  @onready var health := X.from(monster, func(m): return m.health.value, 0)
+  ```
+
+- **See also**
+  - [Guide: Values from Other Nodes](../guide/from.md)
+
 ### mark_changed()
 
 Announces a change that was made inside a value, such as appending to an array held by a state.

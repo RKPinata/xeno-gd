@@ -12,6 +12,7 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 - [Quick Start](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
 - [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
 - [Derived Values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
+- [Values from Other Nodes](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/from.md): `X.from`, for a node that comes and goes
 - [Effects](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/effect.md)
 - [Values and Events](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/events.md)
 - [Lists](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lists.md): one node for each item of an array
