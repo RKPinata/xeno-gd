@@ -1,22 +1,35 @@
 name: CI
 
+# Only for a release, that is, a pull request with [release] in its title, and whatever you start by
+# hand. Other pull requests and merges do not wait for it. It is the only one that runs the fuzzers
+# and the oldest Godot, so a release needs it next to its own workflow.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, reopened, synchronize, edited]
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   GODOT_VERSION: "4.7.2"
 
 jobs:
   test:
+    # An edit only counts if it adds [release] to the title.
+    if: &release >-
+      github.event_name == 'workflow_dispatch' || (
+        contains(github.event.pull_request.title, '[release]') && (
+          github.event.action != 'edited' || (
+            github.event.changes.title.from != '' &&
+            !contains(github.event.changes.title.from, '[release]')
+          )
+        )
+      )
+    # Here and not for the whole workflow, where a run that is skipped would stop this one too.
+    concurrency:
+      group: ci-test-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04  # Has Clang 18. Blood needs 16.
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +59,10 @@ jobs:
         run: python3 tools/update/test.py
 
   docs:
+    if: *release
+    concurrency:
+      group: ci-docs-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     defaults:
       run:
