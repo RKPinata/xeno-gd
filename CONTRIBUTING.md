@@ -45,7 +45,7 @@ python3 tools/fuzz/fuzz.py
 python3 tools/fuzz/more.py
 ```
 
-CI builds the core on Linux and runs the same checks on every pull request. If you changed something in `native/`, also run [`native/checks/run.sh`](native/README.md#check-it) on your machine.
+CI does not run on every pull request, so run these yourself. It builds the core on Linux and runs the same checks [for a release](native/README.md#release-it), or when a maintainer starts it with `gh workflow run ci.yml --ref my-branch`. If you changed something in `native/`, also run [`native/checks/run.sh`](native/README.md#check-it) on your machine.
 
 ## Change the addon
 

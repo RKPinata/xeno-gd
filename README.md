@@ -17,7 +17,6 @@ xeno is an addon for Godot 4. You write once what a health bar, a label or a men
 </p>
 
 <p align="center">
-  <a href="https://github.com/RKPinata/xeno-gd/actions/workflows/ci.yml"><img src="https://github.com/RKPinata/xeno-gd/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Godot-4.5%2B-10231f?logo=godotengine&logoColor=d7f04a" alt="Godot 4.5 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10231f" alt="MIT license"></a>
 </p>
