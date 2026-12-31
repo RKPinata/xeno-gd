@@ -71,7 +71,7 @@ The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `r
 One machine cannot build the core for every system, so CI does. It builds, tests and packs all of them:
 
 - **To publish,** put the new version and its date at the top of `CHANGELOG.md`, and the same version in `VERSION` in `x.gd`, in a pull request with `[release]` in its title, such as `[release] 0.3.0`. It builds then, and again after each push. Merging it builds once more, and makes the tag and the release.
-- **Without `[release]`,** merging publishes nothing, so `main` can be ahead of the latest release.
+- **Without `[release]`,** merging publishes nothing, so `main` can be ahead of the latest release. It can also move on while a release is being built: the branch `releasing/v0.3.0` holds the commit until then.
 - **To only try a branch,** start the workflow by hand, on GitHub under Actions, Release, "Run workflow", or with `gh workflow run release.yml --ref my-branch`.
 
 The run has the finished addon as `xeno`, to try in a project. The Mac build can wait ten minutes or more for a free machine.
