@@ -1,0 +1,9 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-macos ]
+install-name:    '/usr/lib/libSystem.B.dylib'
+current-version: 1351
+exports:
+  - targets:         [ arm64-macos ]
+    symbols:         [ __NSGetEnviron, ___error, __exit, __longjmp, __setjmp, __tlv_atexit, __tlv_bootstrap, _atexit, _bzero, _calloc, _close, _dlerror, _dlsym, _dprintf, _fcntl, _free, _getpagesize, _getpid, _getppid, _issetugid, _madvise, _malloc, _memchr, _memcpy, _memmove, _memset, _mmap, _mprotect, _munmap, _nanosleep, _os_sync_wait_on_address, _os_sync_wake_by_address_all, _posix_memalign, _pthread_atfork, _pthread_is_threaded_np, _pthread_main_np, _pthread_self, _realloc, _sched_yield, _snprintf, _sysctl, _write ]
+...

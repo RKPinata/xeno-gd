@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Links xeno for macOS on Linux. Blood calls this as its Clang: see build.sh. It insists on a name
+# that ends with clang.
+# Blood can compile for macOS on any system, but would link with this system's own linker. So this
+# takes LLD, and sdk/ in place of Apple's SDK, which only Macs have. It lists what the core uses of
+# macOS. If the linker misses a symbol, add it to libSystem.tbd, but only if macOS 15 has it: a wrong
+# one links, and then xeno does not load.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+flags=()
+# Chained fixups are what Apple's linker makes, too. LLD's default needs more of the SDK.
+case " $* " in *" -dynamiclib "*) flags=(-fuse-ld=lld -isysroot "$here/sdk" -Wl,-fixup_chains) ;; esac
+exec "${CC:-clang}" "$@" ${flags[@]+"${flags[@]}"}

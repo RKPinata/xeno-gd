@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Builds the core for the machine this runs on, or for the web, and puts it in addons/xeno.
-#   native/build.sh [web]
-# Needs the Blood compiler, on PATH or as BLOOD=/path/to/blood, and Clang 16 or newer. The web also
-# needs LLD and LLVM's tools, of the same version as Clang.
+# Builds the core for the machine this runs on, for the web, or on Linux for macOS, and puts it in
+# addons/xeno.
+#   native/build.sh [web | macos]
+# Needs the Blood compiler, on PATH or as BLOOD=/path/to/blood, and Clang 16 or newer. The web and
+# macOS also need LLD, and the web LLVM's tools, of the same version as Clang.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/../addons/xeno"
@@ -12,7 +13,7 @@ case "${1:-$(uname -sm)}" in
 	web) library=libxeno_core.web.wasm32.wasm ;;
 	"Linux x86_64") library=libxeno_core.linux.x86_64.so ;;
 	"Linux aarch64") library=libxeno_core.linux.arm64.so ;;
-	"Darwin arm64") library=libxeno_core.macos.arm64.dylib ;;
+	"Darwin arm64" | macos) library=libxeno_core.macos.arm64.dylib ;;
 	MINGW*x86_64 | MSYS*x86_64) library=xeno_core.windows.x86_64.dll ;;
 	*) echo "Not set up for ${1:-$(uname -sm)}" >&2; exit 1 ;;
 esac
@@ -24,6 +25,9 @@ target=()
 if [ "${1:-}" = web ]; then
 	export BLOOD_WASM_LD="$here/web/link.sh"
 	target=(--target wasm32-unknown)
+elif [ "${1:-}" = macos ]; then
+	export BLOOD_CC="$here/macos/macos-clang"
+	target=(--target aarch64-apple-darwin)
 fi
 
 # Not straight to the addon: Windows adds files that nobody needs.

@@ -28,6 +28,16 @@ To run only some of the checks, add their names, such as `native/checks/run.sh t
 
 CI only runs [for a release](#release-it), so run these on your machine. To run the tests, both fuzzers and a few of the checks on Linux without a release, use `gh workflow run ci.yml --ref my-branch`. It runs those checks in the oldest Godot that xeno supports, because the tests need a newer one.
 
+## Build it for macOS
+
+A Mac builds its own core with `native/build.sh`. Linux can build it too, which a release does, because GitHub can take long to find a free Mac. This also needs LLD, of the same version as Clang:
+
+```sh
+native/build.sh macos
+```
+
+Linux has no part of macOS to link with, so [`macos/sdk`](macos/sdk/usr/lib/libSystem.tbd) lists what the core uses of it. If the linker misses a symbol, [`macos/macos-clang`](macos/macos-clang) says what to do.
+
 ## Build it for the web
 
 This also needs LLD and LLVM's tools, of the same version as Clang.
@@ -74,4 +84,4 @@ One machine cannot build the core for every system, so CI does. It builds, tests
 - **Without `[release]`,** merging publishes nothing, so `main` can be ahead of the latest release.
 - **To only try a branch,** start the workflow by hand, on GitHub under Actions, Release, "Run workflow", or with `gh workflow run release.yml --ref my-branch`.
 
-The run has the finished addon as `xeno`, to try in a project. The Mac build can wait ten minutes or more for a free machine.
+The run has the finished addon as `xeno`, to try in a project. Only the test on a Mac, `macos`, can wait ten minutes or more for a free machine. Merging does not wait for it, so if the core changed, look at it first.

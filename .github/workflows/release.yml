@@ -3,6 +3,8 @@ name: Release
 # Makes the download, with the core for every system. Only for a release: a pull request with
 # [release] in its title, and whatever you start by hand. Merging that pull request publishes the
 # version at the top of CHANGELOG.md. No other merge does, so main can be ahead of the release.
+# GitHub can take ten minutes or more to find a free Mac, so nothing here waits for one: Linux builds
+# the core for macOS, and a Mac only tests it, in the pull request.
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited]
@@ -76,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         # Ubuntu 22.04 has Clang 14, which is too old for Blood.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022, macos-15]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -101,6 +103,40 @@ jobs:
         with:
           name: core-${{ matrix.os }}
           path: addons/xeno
+      - name: Build for macOS
+        if: matrix.os == 'ubuntu-24.04'
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 && native/build.sh macos
+        env:
+          CC: clang-18
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-24.04'
+        with:
+          name: core-macos
+          path: addons/xeno/libxeno_core.macos.arm64.dylib
+
+  # Nothing needs this, so look at it before you merge a release that changes the core. The merge
+  # does not test again.
+  macos:
+    if: github.event_name != 'push'
+    needs: build
+    concurrency:
+      group: release-${{ github.ref }}-macos
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-macos
+          path: addons/xeno
+      - name: Tests
+        run: native/test.sh
+      - name: Update from an older version
+        run: python3 tools/update/test.py
 
   web:
     needs: build
