@@ -30,10 +30,16 @@ func test_the_first_value_decides_what_a_state_holds() -> void:
 	assert_true(X.state(1.0) is ReactiveFloat)
 	assert_true(X.state(true) is ReactiveBool)
 	assert_true(X.state("") is ReactiveString)
-	for anything: Variant in [null, [], {}, Vector2.ONE, &"name", self]:
+	assert_true(X.state(Vector2.ZERO) is ReactiveVector2)
+	assert_true(X.state(Vector2i.ZERO) is ReactiveVector2i)
+	assert_true(X.state(Vector3.ZERO) is ReactiveVector3)
+	assert_true(X.state(Vector3i.ZERO) is ReactiveVector3i)
+	assert_true(X.state(Color.RED) is ReactiveColor)
+	assert_true(X.state(&"") is ReactiveStringName)
+	assert_true(X.state(^"") is ReactiveNodePath)
+	for anything: Variant in [null, [], {}, Vector4.ONE, Rect2(), PackedVector2Array(), self]:
 		var made: ReactiveState = X.state(anything)
-		assert_true(made is ReactiveAny, str(anything))
-		assert_false(made is ReactiveInt or made is ReactiveString, str(anything))
+		assert_eq(made.get_class(), "ReactiveAny", str(anything))
 		assert_same(made.value, anything)
 
 
@@ -51,6 +57,29 @@ func test_scripts_see_the_type() -> void:
 	health.value -= 10
 	title.value += "!"
 	assert_eq([health.value, title.value], [90, "Slime!"])
+
+
+func test_scripts_see_the_type_of_vectors_colors_and_names() -> void:
+	var place: ReactiveVector2 = X.state(Vector2(1, 2))
+	var cell: ReactiveVector2i = X.state(Vector2i(1, 2))
+	var spot: ReactiveVector3 = X.state(Vector3(1, 2, 3))
+	var block: ReactiveVector3i = X.state(Vector3i(1, 2, 3))
+	var tint: ReactiveColor = X.state(Color.RED)
+	var animation: ReactiveStringName = X.state(&"idle")
+	var target: ReactiveNodePath = X.state(^"A/B")
+	# Would not compile if these were Variants.
+	var a := place.value
+	var b := cell.value
+	var c := spot.value
+	var d := block.value
+	var e := tint.value
+	var f := animation.value
+	var g := target.value
+	assert_eq([a, b, c, d], [Vector2(1, 2), Vector2i(1, 2), Vector3(1, 2, 3), Vector3i(1, 2, 3)])
+	assert_eq([e, f, g], [Color.RED, &"idle", ^"A/B"])
+	place.value += Vector2.ONE
+	cell.value *= 2
+	assert_eq([place.value, cell.value], [Vector2(2, 3), Vector2i(2, 4)])
 
 
 func test_numbers_are_converted_like_in_a_typed_variable() -> void:
@@ -73,6 +102,103 @@ func test_numbers_are_converted_like_in_a_typed_variable() -> void:
 		assert_same(title.value, pair[1])
 
 
+# Each written value, and what the state then holds.
+func _assert_converts(state: ReactiveState, pairs: Array) -> void:
+	for pair: Array in pairs:
+		var before: Variant = state.value
+		for write: Callable in [func(v: Variant) -> void: state.value = v, state.write, func(v: Variant) -> void: state.set("value", v)]:
+			state.value = before
+			write.call(pair[0])
+			assert_same(state.value, pair[1], "%s from %s" % [state.get_class(), var_to_str(pair[0])])
+
+
+func test_vectors_are_converted() -> void:
+	_assert_converts(X.state(Vector2.ZERO), [[Vector2i(3, -4), Vector2(3, -4)], [Vector2(0.5, 1), Vector2(0.5, 1)]])
+	_assert_converts(X.state(Vector2i.ZERO), [[Vector2(-2.7, 2.7), Vector2i(-2, 2)], [Vector2i(5, 6), Vector2i(5, 6)]])
+	_assert_converts(X.state(Vector3.ZERO), [[Vector3i(3, -4, 5), Vector3(3, -4, 5)]])
+	_assert_converts(X.state(Vector3i.ZERO), [[Vector3(-2.7, 2.7, 9.9), Vector3i(-2, 2, 9)]])
+
+
+func test_text_and_numbers_become_colors() -> void:
+	_assert_converts(X.state(Color.WHITE), [
+		["red", Color.RED], [&"blue", Color.BLUE], [^"lime", Color.LIME], ["Dark Red", Color.DARK_RED],
+		["#ff0000", Color.RED], ["0f0", Color.LIME], ["#0000ff80", Color("#0000ff80")],
+		["transparent", Color.TRANSPARENT], [Color.RED.to_html(), Color.RED], ["black", Color.BLACK], [0xff0000ff, Color.RED]])
+
+
+func test_text_becomes_a_name_or_a_path() -> void:
+	_assert_converts(X.state(&"idle"), [["run", &"run"], [^"A/B", &"A/B"], ["", &""]])
+	_assert_converts(X.state(^"A"), [["B/C:x", ^"B/C:x"], [&"D", ^"D"], ["", ^""]])
+
+
+func test_text_that_is_not_a_color_is_refused() -> void:
+	var tint: ReactiveState = X.state(Color.RED)
+	var seen: Array = []
+	X.effect(func() -> void: seen.push_back(tint.read()))
+	# Godot itself would print an error and take black. The first is how JSON.stringify writes a color.
+	for wrong: Variant in [JSON.parse_string(JSON.stringify(Color.BLUE)), "", "nope", "#ff00001", &"nope", ^"nope"]:
+		attempt(func() -> void: tint.value = wrong)
+		attempt(func() -> void: tint.write(wrong))
+		assert_same(tint.value, Color.RED, str(wrong))
+	assert_eq(seen, [Color.RED])
+
+
+func test_a_value_that_is_equal_after_converting_is_no_change() -> void:
+	for pair: Array in [[Vector2(1, 2), Vector2i(1, 2)], [Vector2i(1, 2), Vector2(1.5, 2.5)], [Vector3(1, 2, 3), Vector3i(1, 2, 3)],
+			[Vector3i(1, 2, 3), Vector3(1.5, 2.5, 3.5)], [Color.RED, "red"], [Color.RED, 0xff0000ff], [&"idle", "idle"], [^"A/B", "A/B"]]:
+		var state: ReactiveState = X.state(pair[0])
+		var seen: Array = []
+		X.effect(func() -> void: seen.push_back(state.read()))
+		state.value = pair[1]
+		assert_eq(seen, [pair[0]], state.get_class())
+		assert_same(state.value, pair[0])
+
+
+func test_writing_one_component_is_a_change() -> void:
+	var place: ReactiveVector2 = X.state(Vector2.ZERO)
+	var cell: ReactiveVector2i = X.state(Vector2i.ZERO)
+	var spot: ReactiveVector3 = X.state(Vector3.ZERO)
+	var block: ReactiveVector3i = X.state(Vector3i.ZERO)
+	var tint: ReactiveColor = X.state(Color.RED)
+	var seen: Array = []
+	for state: ReactiveState in [place, cell, spot, block, tint]:
+		X.effect(func() -> void: seen.push_back(state.read()))
+	seen.clear()
+	place.value.x = 5
+	cell.value.y = 6
+	spot.value.z = 7
+	block.value.x = 8
+	tint.value.a = 0.5
+	assert_eq(seen, [Vector2(5, 0), Vector2i(0, 6), Vector3(0, 0, 7), Vector3i(8, 0, 0), Color(1, 0, 0, 0.5)])
+	seen.clear()
+	place.value.x = 5
+	assert_eq(seen, [], "The same number again")
+	place.value.x = 1
+	place.value.y = 2
+	assert_eq(seen, [Vector2(1, 0), Vector2(1, 2)], "Two components are two writes")
+	seen.clear()
+	X.batch(func() -> void:
+		place.value.x = 3
+		place.value.y = 4)
+	assert_eq(seen, [Vector2(3, 4)])
+
+
+func test_a_tween_keeps_the_type() -> void:
+	var place: ReactiveVector2 = X.state(Vector2.ZERO)
+	var cell: ReactiveVector2i = X.state(Vector2i.ZERO)
+	var tint: ReactiveColor = X.state(Color.RED)
+	var kinds: Dictionary = {}
+	for state: ReactiveState in [place, cell, tint]:
+		X.effect(func() -> void: kinds[typeof(state.read())] = true)
+	var tween: Tween = create_tween().set_parallel()
+	tween.tween_property(place, "value", Vector2(8, 8), 0.05)
+	tween.tween_property(cell, "value", Vector2i(8, 8), 0.05)
+	tween.tween_property(tint, "value", Color.BLUE, 0.05)
+	await tween.finished
+	assert_eq([place.value, cell.value, tint.value], [Vector2(8, 8), Vector2i(8, 8), Color.BLUE])
+	assert_eq_deep(kinds, {TYPE_VECTOR2: true, TYPE_VECTOR2I: true, TYPE_COLOR: true})
+
+
 func test_the_same_number_from_json_is_no_change() -> void:
 	var health: ReactiveState = X.state(90)
 	var seen: Array = []
@@ -87,12 +213,14 @@ func test_the_same_number_from_json_is_no_change() -> void:
 
 
 func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
-	var states: Array[ReactiveState] = [X.state(100), X.state(1.5), X.state(true), X.state("s")]
+	var states: Array[ReactiveState] = [X.state(100), X.state(1.5), X.state(true), X.state("s"),
+			X.state(Vector2.ONE), X.state(Vector2i.ONE), X.state(Vector3.ONE), X.state(Vector3i.ONE),
+			X.state(Color.RED), X.state(&"s"), X.state(^"s")]
 	for state: ReactiveState in states:
 		var before: Variant = state.value
 		var runs: Array = []
 		X.effect(func() -> void: runs.push_back(state.value))
-		for wrong: Variant in [null, Vector2.ONE, [1], {}, self]:
+		for wrong: Variant in [null, Vector4.ONE, [1], {}, self]:
 			attempt(func() -> void: state.value = wrong)
 			assert_same(state.value, before)
 			attempt(func() -> void: state.write(wrong))
@@ -102,7 +230,7 @@ func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
 
 func test_a_state_without_a_type_of_its_own_keeps_what_it_gets() -> void:
 	var anything: ReactiveState = X.state()
-	for value: Variant in [1, 1.0, true, "text", &"name", null]:
+	for value: Variant in [1, 1.0, true, "text", &"name", ^"path", Vector2.ONE, Vector2i.ONE, Color.RED, null]:
 		anything.value = value
 		assert_same(anything.value, value)
 

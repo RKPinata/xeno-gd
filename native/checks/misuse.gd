@@ -209,7 +209,7 @@ func raw() -> void:
 	for m in ["run", "stop", "is_active"]:
 		for args: Array in [[], [null], ["x"], [1, 2], [self], [Callable()]]: l.callv(m, args)
 	healthy("wrong arguments to methods")
-	for c in ["ReactiveAny", "ReactiveInt", "ReactiveFloat", "ReactiveBool", "ReactiveString", "ReactiveDerived", "ReactiveEffect", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
+	for c in ["ReactiveAny", "ReactiveInt", "ReactiveFloat", "ReactiveBool", "ReactiveString", "ReactiveVector2", "ReactiveVector2i", "ReactiveVector3", "ReactiveVector3i", "ReactiveColor", "ReactiveStringName", "ReactiveNodePath", "ReactiveDerived", "ReactiveEffect", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
 		check(c + " cannot be made", ClassDB.can_instantiate(c), false)
 		check(c + " gives null", ClassDB.instantiate(c), null)
 

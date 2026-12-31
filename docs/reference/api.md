@@ -19,7 +19,7 @@ Takes an initial value and returns a state: an object with a [`value`](#state-va
 
 - **Details**
 
-  A state that starts as an `int`, `float`, `bool`, or `String` [keeps that type](../guide/state.md#give-the-value-a-type). It is a `ReactiveInt`, `ReactiveFloat`, `ReactiveBool`, or `ReactiveString`.
+  A state that starts as an `int`, `float`, `bool`, `String`, `Vector2`, `Vector2i`, `Vector3`, `Vector3i`, `Color`, `StringName`, or `NodePath` [keeps that type](../guide/state.md#give-the-value-a-type). Its class is [named after the type](#reactivestate), such as `ReactiveInt` or `ReactiveVector2`.
 
   These classes extend `ReactiveAny`. Every other state is a plain `ReactiveAny`, which can hold anything. Without an argument, the state holds `null`.
 
@@ -485,6 +485,13 @@ The object returned by [`X.state()`](#state). `ReactiveState` is the base class 
 | `ReactiveFloat` | `float` |
 | `ReactiveBool` | `bool` |
 | `ReactiveString` | `String` |
+| `ReactiveVector2` | `Vector2` |
+| `ReactiveVector2i` | `Vector2i` |
+| `ReactiveVector3` | `Vector3` |
+| `ReactiveVector3i` | `Vector3i` |
+| `ReactiveColor` | `Color` |
+| `ReactiveStringName` | `StringName` |
+| `ReactiveNodePath` | `NodePath` |
 | `ReactiveAny` | `Variant` |
 | [One of your own](../guide/state.md#a-type-of-your-own) | Any |
 

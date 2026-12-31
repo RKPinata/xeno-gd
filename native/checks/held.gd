@@ -7,6 +7,20 @@ class EnemyState extends ReactiveState:
 		get: return read()
 		set(new_value): write(new_value)
 
+# What Godot itself makes of a value that a script writes to a variable with a type.
+class Typed:
+	var a: int = 100
+	var b: float = 1.5
+	var c: bool = true
+	var d: String = "s"
+	var e: Vector2 = Vector2.ONE
+	var f: Vector2i = Vector2i.ONE
+	var g: Vector3 = Vector3.ONE
+	var h: Vector3i = Vector3i.ONE
+	var i: Color = Color.RED
+	var j: StringName = &"s"
+	var k: NodePath = ^"s"
+
 func _initialize() -> void:
 	await process_frame  # The autoload makes effects of its own.
 	compile_direct()
@@ -26,10 +40,27 @@ func run() -> void:
 	check("inferred", [hp, text, enemy], [100, "Slime", null])
 
 	var texts := ["7", "hello", &"name", ^"A/B"]
-	var others := [null, Vector2.ONE, [1], {}, PackedByteArray([1]), Callable(), self, RefCounted.new(), &"name", 1, 2.5, true]
-	for first in [100, 1.5, true, "s"]:
+	var others := [null, Vector2.ONE, [1], {}, PackedByteArray([1]), Callable(), self, RefCounted.new(), &"name", 1, 2.5, true,
+		Vector2(-2.7, 2.7), Vector2i(3, -4), Vector3(-2.7, 2.7, 9.9), Vector3i(3, -4, 5), Vector4(1, 2, 3, 4), Vector4i(1, 2, 3, 4), Rect2(1, 2, 3, 4),
+		Quaternion(), Basis(), Transform3D(), RID(), Signal(), Color.BLUE, "red", &"red", ^"red", "#00ff0080", "", 0x00ff00ff, -1, [1.0, 2.0],
+		PackedFloat32Array([1, 2]), PackedStringArray(["red"]), X.state(1)]
+	for name in "abcdefghijk":
+		var first: Variant = Typed.new().get(name)
 		var state: ReactiveState = X.state(first)
 		var kind := typeof(first)
+		check("%s has a class" % type_string(kind), state.get_class(), "Reactive" + type_string(kind).capitalize().replace(" ", ""))
+		var odd := []
+		for given in texts + others:
+			state.value = first
+			var twin := Typed.new()
+			quietly(func(): state.value = given)
+			quietly(func(): twin.set(name, given))
+			var want: Variant = twin.get(name)
+			# Two differences: a number takes no text at all, and a color none that Godot cannot read, where Godot itself takes black.
+			if typeof(given) in [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]:
+				if kind in [TYPE_INT, TYPE_FLOAT] or kind == TYPE_COLOR and Color.from_string(str(given), Color(-1, 0, 0)).r < 0: want = first
+			if not is_same(state.value, want): odd.append([var_to_str(given), state.value, want])
+		check("%s converts like Godot" % type_string(kind), odd, [])
 		for wrong in texts + others:
 			# As a property, by name, from the message queue and as the method behind it.
 			quietly(func(): state.value = wrong)
@@ -58,6 +89,11 @@ func run() -> void:
 	check("numbers that no int can be", hp, 0)
 	for i in 1000: put(title, StringName("name %d" % i)); text = title.value; text += "!"
 	check("text from names", text, "name 999!")
+	var tint: ReactiveColor = X.state(Color.RED); var id: ReactiveStringName = X.state(&""); var path: ReactiveNodePath = X.state(^"")
+	for i in 1000: put(tint, "#%06x" % i); put(id, "name %d" % i); put(path, "A/%d" % i); quietly(func(): put(tint, "no color %d" % i))
+	check("colors, names and paths from text", [tint.value.to_html(false), id.value, path.value], ["0003e7", &"name 999", ^"A/999"])
+	var cell: ReactiveVector2i = X.state(Vector2i.ZERO); put(cell, Vector2(INF, NAN)); var corner := cell.value; corner *= 0
+	check("numbers that no Vector2i can be", corner, Vector2i.ZERO)
 
 	# A refusal stops the function that wrote, here put(). The effect that called it goes on.
 	var seen := []

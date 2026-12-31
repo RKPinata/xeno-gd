@@ -45,8 +45,9 @@ static var runtime: ReactiveRuntime = ReactiveRuntime.new():
 ## @GlobalScope.is_same], so arrays, dictionaries and objects only count as
 ## changed when replaced; see [method mark_changed] for changes made in place.
 ##
-## A state that starts as an [int], [float], [bool] or [String] keeps that type.
-## Write the class down, and the editor knows it too:
+## A state that starts as an [int], [float], [bool], [String], [Vector2],
+## [Vector2i], [Vector3], [Vector3i], [Color], [StringName] or [NodePath] keeps that
+## type. Write the class down, and the editor knows it too:
 ## [codeblock]
 ## var health: ReactiveInt = X.state(100)
 ## [/codeblock]
