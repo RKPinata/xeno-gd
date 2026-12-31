@@ -33,3 +33,7 @@ runs:
         printf '#!/bin/sh\nexec "%s" "$@"\n' "$PWD/$binary" > godot
         chmod +x godot
         echo "$PWD" >> "$GITHUB_PATH"
+        # For what is not a shell, which cannot run the script above on Windows.
+        path="$PWD/$binary"
+        if [ "$RUNNER_OS" = Windows ]; then path="$(cygpath -m "$path")"; fi
+        echo "GODOT=$path" >> "$GITHUB_ENV"

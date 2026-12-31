@@ -57,7 +57,7 @@ This needs Node.js, and Playwright with its Chromium. The template comes with Go
 | `web/` | What the web needs: `godot.c` and `link.sh` make the core use Godot's memory, and find the addresses of its functions. `test.sh` and `run.cjs` run the tests in a browser |
 | `checks/` | Tries to break it |
 
-The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `reactive_runtime.gd` knows which node owns which effect, and `reactive_each.gd` is `X.each`.
+The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `reactive_runtime.gd` knows which node owns which effect, `reactive_each.gd` is `X.each`, and `update.gd` replaces the folder with a newer one.
 
 **How it stays safe:**
 
@@ -70,7 +70,7 @@ The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `r
 
 One machine cannot build the core for every system, so CI does. It builds, tests and packs all of them:
 
-- **To publish,** put the new version and its date at the top of `CHANGELOG.md`, in a pull request with `[release]` in its title, such as `[release] 0.3.0`. It builds then, and again after each push. Merging it builds once more, and makes the tag and the release.
+- **To publish,** put the new version and its date at the top of `CHANGELOG.md`, and the same version in `VERSION` in `x.gd`, in a pull request with `[release]` in its title, such as `[release] 0.3.0`. It builds then, and again after each push. Merging it builds once more, and makes the tag and the release.
 - **Without `[release]`,** merging publishes nothing, so `main` can be ahead of the latest release.
 - **To only try a branch,** start the workflow by hand, on GitHub under Actions, Release, "Run workflow", or with `gh workflow run release.yml --ref my-branch`.
 

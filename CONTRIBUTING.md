@@ -22,7 +22,7 @@ native/build.sh
 | `native/` | The source of the core. Its [README](native/README.md) explains the files |
 | `examples/` | The example game |
 | `tests/` | The tests |
-| `tools/` | The fuzzers, the benchmark and the check for examples in the docs |
+| `tools/` | The fuzzers, the benchmark, the test of the updater and the check for examples in the docs |
 | `docs/` | The documentation website, built with [VitePress](https://vitepress.dev) |
 | `experiments/` | Prototypes, and what we learned from them |
 
@@ -34,6 +34,9 @@ GODOT=/path/to/godot native/test.sh
 
 # Compiles every GDScript example in the README and the docs
 godot --headless --path . -s res://tools/docs/check_snippets.gd
+
+# Updates xeno in a temporary project
+GODOT=/path/to/godot python3 tools/update/test.py
 
 # Compares xeno with a reference implementation on random programs. Needs Node.js, npm and git
 python3 tools/fuzz/fuzz.py

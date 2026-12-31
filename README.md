@@ -33,6 +33,8 @@ following its skills/xeno/SKILL.md.
 
 Or do it by hand: download [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip) and unpack it in the folder of your project. The class `X` is then available in every script. There is no autoload and no editor plugin.
 
+To update it later, run `godot --headless --path . -s addons/xeno/update.gd` there. [Update](docs/guide/getting-started.md#update) has the details.
+
 It needs Godot 4.5 or later, and runs on Windows, Linux, Macs with Apple silicon and the web. For the web, [turn on one export option](docs/guide/getting-started.md#export-to-the-web). It does not run on phones or Intel Macs yet.
 
 ## What you stop writing
