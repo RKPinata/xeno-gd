@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The changes to a HUD that xeno gets done in one frame, with xeno and with one signal
-// that refreshes all of it, side by side. Every change prints one mark, so what got done
+// The changes to a HUD that xeno gets done in one frame, with xeno and with a refresh
+// of all labels for each change, side by side. Every change prints one mark, so what got done
 // is what you can see of its strip. The first frame is 300 times slower than it is. Then
 // xeno is done, and the frames that the other one still needs go by faster, so that it
 // does not seem to be stuck. The times are from tools/bench/hud.gd.
@@ -18,7 +18,7 @@ const { isDark } = useData()
 
 const lanes = [
   { name: 'xeno', speed: 1, one: '0.7' },
-  { name: 'one signal for all', speed: 1 / TIMES, one: '18' },
+  { name: 'refresh all labels', speed: 1 / TIMES, one: '18' },
 ]
 const box = ref<HTMLElement>()
 const strips = ref<HTMLElement[]>([])
@@ -143,9 +143,9 @@ const started = computed(() => isRunning.value || time.value > 0)
 const done = (speed: number) => (Math.round((FRAME * part(speed)) / 100) * 100).toLocaleString('en-US')
 const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
 const sentence = computed(() => {
-  if (isDone.value) return `The same work took xeno 1 frame, and one signal ${TIMES}.`
+  if (isDone.value) return `The same work took xeno 1 frame, and refreshing all labels ${TIMES}.`
   if (time.value < 1) return `One frame at 60 FPS, 300 times slower. ${each.value}`
-  return `xeno is done. One signal needs ${TIMES - 1} more frames${isRunning.value ? ', now sped up' : ''}.`
+  return `xeno is done. Refreshing all labels needs ${TIMES - 1} more frames${isRunning.value ? ', now sped up' : ''}.`
 })
 const label = computed(() => {
   if (isRunning.value) return 'Running'

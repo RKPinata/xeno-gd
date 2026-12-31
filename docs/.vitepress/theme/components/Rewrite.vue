@@ -18,7 +18,6 @@ interface Line {
 const LINES: Line[] = [
   { code: '# enemy.gd', stays: true },
   { code: 'signal health_changed' },
-  { code: 'signal max_health_changed' },
   { code: 'var health := 100:', xeno: 'var health := [X.state(]100[)]', air: [12, 0] },
   { code: 'set(new_health):', level: [1] },
   { code: 'health = new_health', level: [2] },
@@ -26,11 +25,10 @@ const LINES: Line[] = [
   { code: 'var max_health := 100:', xeno: 'var max_health := [X.state(]100[)]' },
   { code: 'set(new_max):', level: [1] },
   { code: 'max_health = new_max', level: [2] },
-  { code: 'max_health_changed.emit()', level: [2] },
+  { code: 'health_changed.emit()', level: [2] },
   { code: '# health_bar.gd', stays: true, air: [24, 24] },
   { code: 'func _ready():', stays: true },
   { code: 'enemy.health_changed.connect(_update)', level: [1] },
-  { code: 'enemy.max_health_changed.connect(_update)', level: [1] },
   { code: '_update()', level: [1] },
   { code: 'func _update():', xeno: '[X.effect(func():]', level: [0, 1], air: [12, 0] },
   { code: 'value = 100.0 * enemy.health / enemy.max_health', xeno: 'value = 100.0 * enemy.health[.value] / enemy.max_health[.value)]', level: [1, 2] },
@@ -102,7 +100,7 @@ onBeforeUnmount(() => { clearTimeout(timer); watcher?.disconnect(); measure?.dis
 const count = (which: (line: Line) => boolean) => LINES.filter((line) => !line.code.startsWith('#') && which(line)).length
 const title = computed(() => (isThere.value ? ['With xeno', count((line) => !goes(line))] : ['In plain Godot', count(() => true)]))
 const sentence = computed(() => ({
-  hand: 'An enemy and its health bar, connected with signals.',
+  hand: 'An enemy and its health bar, connected with a signal.',
   loose: 'The red lines only keep the bar in sync. xeno does that for you.',
   fallen: 'The red lines only keep the bar in sync. xeno does that for you.',
   xeno: 'The same bar. It updates when `health` or `max_health` changes.',
