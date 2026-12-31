@@ -2,7 +2,7 @@
 
 ## Basic Example
 
-A function in `X.sync` can compute what it shows. That is convenient for something small, but the same computation is often needed in more than one place. A player is dead when its health runs out, and a corpse, a game over screen, and a disabled button may all want to know.
+A function in `X.effect` can compute what it shows. That is convenient for something small, but the same computation is often needed in more than one place. A player is dead when its health runs out, and a corpse, a game over screen, and a disabled button may all want to know.
 
 If each of them checks `player.health.value <= 0`, the rule is repeated in three scripts, and all three run on every hit, even though the answer is almost always the same. Instead, we can write the rule once, as a **derived value**, which is a value that is computed from states and other derived values:
 
@@ -25,12 +25,12 @@ extends Sprite2D
 @export var player: Player
 
 func _ready():
-	X.sync(func(): visible = player.is_dead.value)
+	X.effect(func(): visible = player.is_dead.value)
 ```
 
 `X.derived` takes a function, which we call the **getter**, and returns an object whose `.value` is what the getter returned. The getter is not the `get` of a property, but it has a similar job: to provide the value when it is read.
 
-This getter reads `health.value`, so `is_dead` depends on `health`, in the same way as a listener would. Reads in functions that the getter calls count too. When the result changes, everything that depends on `is_dead` is updated.
+This getter reads `health.value`, so `is_dead` depends on `health`, in the same way as an effect would. Reads in functions that the getter calls count too. When the result changes, everything that depends on `is_dead` is updated.
 
 Because a getter can return anything, `.value` is a `Variant`. To store it in a variable, name the type:
 
@@ -51,7 +51,7 @@ func get_is_dead():
 	return health.value <= 0
 ```
 
-It could. Reads are tracked inside functions too, so this also works in `X.sync`. The difference is that **a derived value is cached**. An ordinary function does its work on every call. A derived value runs its getter on the first read, and after that only on a read that follows a change:
+It could. Reads are tracked inside functions too, so this also works in `X.effect`. The difference is that **a derived value is cached**. An ordinary function does its work on every call. A derived value runs its getter on the first read, and after that only on a read that follows a change:
 
 ```gdscript
 var score := X.state(0)
@@ -62,13 +62,13 @@ var rank := X.derived(func():
 func _ready():
 	print(rank.value)  # Prints "computing", then 0.
 	print(rank.value)  # Prints 0.
-	score.value = 250  # Prints nothing: no listener reads rank.
+	score.value = 250  # Prints nothing: no effect reads rank.
 	print(rank.value)  # Prints "computing", then 2.
 ```
 
-Writing to `score` did not run the getter, because nobody had asked for the new rank yet. If a listener reads `rank`, the listener needs the new value after each change, so the getter runs then.
+Writing to `score` did not run the getter, because nobody had asked for the new rank yet. If an effect reads `rank`, the effect needs the new value after each change, so the getter runs then.
 
-The cache does not need a listener to work: the result is kept between reads either way. There is one exception. When the last listener or derived value that was reading it stops doing so, the derived value lets go of its dependencies, and its next read runs the getter again.
+The cache does not need an effect to work: the result is kept between reads either way. There is one exception. When the last effect or derived value that was reading it stops doing so, the derived value lets go of its dependencies, and its next read runs the getter again.
 
 ## An Unchanged Result Stops the Update
 
@@ -76,7 +76,7 @@ Caching has another benefit. If the getter returns the same value as before, not
 
 <ReactiveGraph scenario="equality"><em>An interactive diagram is here on the docs website.</em></ReactiveGraph>
 
-This also means that the corpse in our first example does nothing while the player only takes damage. Its listener runs once at the start, and again when `is_dead` becomes `true`.
+This also means that the corpse in our first example does nothing while the player only takes damage. Its effect runs once at the start, and again when `is_dead` becomes `true`.
 
 Results are compared in [the same way as the values of states](./state.md#what-counts-as-a-change). A getter that builds a new array or dictionary therefore returns a changed value every time it runs, even if the contents are equal.
 
@@ -84,7 +84,7 @@ Results are compared in [the same way as the values of states](./state.md#what-c
 
 You don't control when a getter runs, or whether it runs at all: it waits until something reads the value. So **do not change a node, play a sound, or write to a state in a getter.** A getter is like a formula in a spreadsheet: it describes how to get one value from others, and does nothing else.
 
-To act on the game when a value changes, use [`X.sync`](./sync.md) or [`X.on_change`](./on-change.md).
+To act on the game when a value changes, use [`X.effect`](./effect.md).
 
 A formula also has to know its inputs. Only states and other derived values are tracked. Ordinary variables, node properties, and the clock are not, so the following derived value never updates:
 
@@ -113,14 +113,14 @@ The first time there is no previous result, so `was_critical` is `null`. This is
 An optional parameter counts too. If you pass a method such as `func get_rank(detailed = false)`, `detailed` receives the previous result.
 
 ::: warning
-The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. To record something on every change, use a state and [`X.on_change`](./on-change.md) instead.
+The previous result is the one from the last time the getter ran, and changes between two reads are not seen. A "highest score so far" written this way misses any peak that nobody read. To record something on every change, use a state instead, and [write it from an effect](./effect.md#write-to-a-state-from-an-effect).
 :::
 
 If the previous result is an array, do not change it in place and return it. The result is then the same array as before, so nothing that depends on it updates. Return a new array instead.
 
 ## How Long a Derived Value Lives
 
-You never have to stop or free a derived value. Keep it in a variable, like any other object. When the last reference to it is dropped, it detaches from what it reads. If a listener or another derived value still depends on it at that point, it keeps working for them until they are done with it.
+You never have to stop or free a derived value. Keep it in a variable, like any other object. When the last reference to it is dropped, it detaches from what it reads. If an effect or another derived value still depends on it at that point, it keeps working for them until they are done with it.
 
 In a script that extends a node, you don't need to think about this. There is one case to watch out for: a class that is itself reference counted, such as a `RefCounted` or a `Resource`. If its getter is a lambda that uses `self` or a member, the object holds the derived value, the derived value holds the lambda, and the lambda holds the object. As a result, none of them is ever freed.
 

@@ -9,25 +9,25 @@ func test_inner_write_deep_in_a_derived_value_chain() -> void:
 	var x: ReactiveState = X.state(0)
 	var xs: Array[int] = []
 	var seen: Array[int] = []
-	X.sync(func() -> void: xs.push_back(x.value))
+	X.effect(func() -> void: xs.push_back(x.value))
 	var c3: ReactiveDerived = X.derived(func() -> int:
 		x.value = a.value * 10
 		return a.value)
 	var c2: ReactiveDerived = X.derived(func() -> int: return c3.value)
 	var c1: ReactiveDerived = X.derived(func() -> int: return c2.value)
-	X.sync(func() -> void: seen.push_back(c1.value))
+	X.effect(func() -> void: seen.push_back(c1.value))
 	a.value = 1
 	a.value = 2
 	assert_eq(seen, [0, 1, 2])
 	assert_eq(xs, [0, 10, 20])
 
 
-func test_listener_keeps_a_dependency_shared_after_a_dropped_branch() -> void:
+func test_effect_keeps_a_dependency_shared_after_a_dropped_branch() -> void:
 	var on: ReactiveState = X.state(true)
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var seen: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if on.value:
 			a.value
 		seen.push_back(b.value))
@@ -51,27 +51,27 @@ func test_derived_value_keeps_a_dependency_shared_after_a_dropped_branch() -> vo
 	assert_eq(c.value, 1)
 
 
-func test_outer_listener_runs_before_inner_that_subscribed_first() -> void:
+func test_outer_effect_runs_before_inner_that_subscribed_first() -> void:
 	var a: ReactiveState = X.state(1)
 	var log: Array[String] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		log.push_back("outer")
-		X.sync(func() -> void: log.push_back("inner %d" % a.value))
+		X.effect(func() -> void: log.push_back("inner %d" % a.value))
 		a.value)
 	log.clear()
 	a.value = 2
 	assert_eq(log, ["outer", "inner 2"])
 
 
-func test_listener_order_survives_a_partial_rerun() -> void:
+func test_effect_order_survives_a_partial_rerun() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var log: Array[String] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		b.value
 		log.push_back("e1"))
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		log.push_back("e2"))
 	b.value = 1
@@ -83,7 +83,7 @@ func test_listener_order_survives_a_partial_rerun() -> void:
 func test_refs_read_in_a_nested_scope_belong_to_its_parent() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		X.scope(func() -> void: a.value))
 	a.value = 1
@@ -115,14 +115,14 @@ func test_a_long_way_up_is_not_a_circle() -> void:
 		var side: ReactiveDerived = X.derived(func() -> int: return from.value % 7)
 		last = X.derived(func() -> int: return from.value + side.value * 0)
 	var seen: Array[int] = []
-	X.sync(func() -> void: seen.push_back(last.value))
+	X.effect(func() -> void: seen.push_back(last.value))
 	a.value = 2
 	a.value = 9
 	assert_eq(seen, [1, 2, 9])
 	assert_engine_error_count(0)
 
 
-func test_listener_that_writes_what_its_derived_values_read_keeps_reacting() -> void:
+func test_effect_that_writes_what_its_derived_values_read_keeps_reacting() -> void:
 	# Within one run, both reach the derived value twice: two writes, or two ways to it.
 	for writes: int in [1, 2]:
 		var a: ReactiveState = X.state(0)
@@ -130,7 +130,7 @@ func test_listener_that_writes_what_its_derived_values_read_keeps_reacting() -> 
 		var c: ReactiveDerived = X.derived(func() -> int: return a.value + b.value)
 		var from: ReactiveDerived = c if writes == 1 else b
 		var seen: Array[int] = []
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			seen.push_back(from.value)
 			if seen.size() == 1:
 				for i: int in writes:
@@ -140,12 +140,12 @@ func test_listener_that_writes_what_its_derived_values_read_keeps_reacting() -> 
 		assert_eq(seen, [0, 100, 120] if writes == 1 else [0, 50, 60])
 
 
-func test_outer_write_reaches_an_inner_listener_that_has_written() -> void:
+func test_outer_write_reaches_an_inner_effect_that_has_written() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveDerived = X.derived(func() -> int: return a.value)
 	var seen: Array[int] = []
-	X.sync(func() -> void:
-		X.sync(func() -> void:
+	X.effect(func() -> void:
+		X.effect(func() -> void:
 			seen.push_back(b.value)
 			if seen.size() == 1:
 				a.value = 1
@@ -163,7 +163,7 @@ func test_inner_writes_through_many_ways_come_to_an_end() -> void:
 		var side: ReactiveDerived = X.derived(func() -> int: return from.value)
 		last = X.derived(func() -> int: return maxi(from.value, side.value))
 	var seen: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		seen.push_back(last.value)
 		if seen.size() == 1:
 			for i: int in [1, 2, 3]:
@@ -180,7 +180,7 @@ func test_inner_writes_through_a_circle_come_to_an_end() -> void:
 		return a.value + (0 if c == null else 0 * c))
 	of.c = X.derived(func() -> Variant: return of.b.value)
 	var seen: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		seen.push_back(of.b.value)
 		if seen.size() == 1:
 			for i: int in [2, 3, 4]:
@@ -191,17 +191,17 @@ func test_inner_writes_through_a_circle_come_to_an_end() -> void:
 	of.clear()
 
 
-func test_own_writes_do_not_run_a_listener_again_after_a_nested_one() -> void:
-	# The write to b runs the nested listener, whose owner is in the middle of its run.
+func test_own_writes_do_not_run_an_effect_again_after_a_nested_one() -> void:
+	# The write to b runs the nested effect, whose owner is in the middle of its run.
 	for a_first: bool in [true, false]:
 		var a: ReactiveState = X.state(0)
 		var b: ReactiveState = X.state(0)
 		var runs: Array[int] = [0]
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			runs[0] += 1
 			if runs[0] > 5:
 				return
-			X.sync(func() -> void: b.value)
+			X.effect(func() -> void: b.value)
 			if a_first:
 				a.value += 1
 			b.value += 1
@@ -212,13 +212,13 @@ func test_own_writes_do_not_run_a_listener_again_after_a_nested_one() -> void:
 		assert_eq(runs[0], 2)
 
 
-func test_listener_keeps_reacting_if_it_stops_its_only_dependency() -> void:
+func test_effect_keeps_reacting_if_it_stops_its_only_dependency() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var seen: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		X.start_batch()
-		var nested: ReactiveListener = X.sync(func() -> void: a.value)
+		var nested: ReactiveEffect = X.effect(func() -> void: a.value)
 		a.value = seen.size() + 1
 		nested.stop()
 		X.end_batch()
@@ -228,15 +228,15 @@ func test_listener_keeps_reacting_if_it_stops_its_only_dependency() -> void:
 	assert_eq(seen, [0, 1, 2])
 
 
-func test_outer_listener_runs_before_one_that_a_running_listener_owns() -> void:
+func test_outer_effect_runs_before_one_that_a_running_effect_owns() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var go: ReactiveState = X.state(false)
 	var seen: Array[String] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		seen.push_back("outer %d" % a.value)
-		X.sync(func() -> void:
-			X.sync(func() -> void: seen.push_back("inner %d" % b.value))
+		X.effect(func() -> void:
+			X.effect(func() -> void: seen.push_back("inner %d" % b.value))
 			if go.value and seen.size() == 1:
 				X.batch(func() -> void:
 					b.value = 1

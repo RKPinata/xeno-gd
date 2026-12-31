@@ -4,12 +4,12 @@ namespace xeno_core
 
 pub fn load_help(find: u64) needs { std.Unsafe, Gd } {
     let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len").to_u64()
-    for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, VECTOR2, VECTOR2I, VECTOR3, VECTOR3I, COLOR, STRING_NAME, NODE_PATH, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
+    for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, VECTOR2, VECTOR2I, VECTOR3, VECTOR3I, COLOR, STRING_NAME, NODE_PATH, DERIVED, EFFECT, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
 }
 
 priv const STATE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveState" inherits="ReactiveNode">
-	<brief_description>State that listeners can follow. Create one with [method X.state].</brief_description>
+	<brief_description>State that effects can follow. Create one with [method X.state].</brief_description>
 	<description>
 		This is what all states have in common. The class that [method X.state] picks adds [code]value[/code]: [ReactiveInt], [ReactiveFloat], [ReactiveBool], [ReactiveString], [ReactiveVector2], [ReactiveVector2i], [ReactiveVector3], [ReactiveVector3i], [ReactiveColor], [ReactiveStringName] and [ReactiveNodePath] hold one type, [ReactiveAny] holds anything.
 		For a type of your own, extend this class:
@@ -27,7 +27,7 @@ priv const STATE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 		<method name="read">
 			<return type="Variant" />
 			<description>
-				Returns the value and tracks it in the listener or derived value that is running. For the getter of [code]value[/code] in a class of your own.
+				Returns the value and tracks it in the effect or derived value that is running. For the getter of [code]value[/code] in a class of your own.
 			</description>
 		</method>
 		<method name="write">
@@ -60,7 +60,7 @@ priv const ANYTHING: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 	</description>
 	<members>
 		<member name="value" type="Variant" setter="set_value" getter="get_value">
-			Reading tracks the state in the listener or derived value that is running. Writing a different value updates everything that depends on it, before the next line runs, unless you are in a [method X.batch].
+			Reading tracks the state in the effect or derived value that is running. Writing a different value updates everything that depends on it, before the next line runs, unless you are in a [method X.batch].
 			Values are compared with [method @GlobalScope.is_same]. Arrays, dictionaries and objects only count as changed when replaced; see [method X.mark_changed] for changes made in place.
 		</member>
 	</members>
@@ -266,7 +266,7 @@ priv const DERIVED: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 	</description>
 	<members>
 		<member name="value" type="Variant" setter="set_value" getter="get_value">
-			Runs the getter if something it read has changed since the last time, and tracks the result in the listener or derived value that is running. Read-only: writing prints an error.
+			Runs the getter if something it read has changed since the last time, and tracks the result in the effect or derived value that is running. Read-only: writing prints an error.
 		</member>
 		<member name="node" type="Variant" setter="" getter="get_node">
 			The [ReactiveDerivedNode] behind this value. For debugging tools.
@@ -278,13 +278,13 @@ priv const DERIVED: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 </class>
 "#
 
-priv const LISTENER: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
-<class name="ReactiveListener" inherits="ReactiveNode">
-	<brief_description>A callback that runs again when something it read changes. Create one with [method X.sync] or [method X.on_change].</brief_description>
+priv const EFFECT: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveEffect" inherits="ReactiveNode">
+	<brief_description>A callback that runs again when something it read changes. Create one with [method X.effect].</brief_description>
 	<description>
-		A listener runs until it is stopped, whether or not you keep this object. Its owner stops it, usually the node that created it, so most code never needs [method stop].
+		An effect runs until it is stopped, whether or not you keep this object. Its owner stops it, usually the node that created it, so most code never needs [method stop].
 		[codeblock]
-		var tutorial := X.sync(func(): $Hint.visible = gold.value &gt;= 50)
+		var tutorial := X.effect(func(): $Hint.visible = gold.value &gt;= 50)
 
 		func skip_tutorial():
 			tutorial.stop()
@@ -294,13 +294,13 @@ priv const LISTENER: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 		<method name="stop">
 			<return type="void" />
 			<description>
-				Stops the listener for good, stops the listeners it created, and runs its cleanup. Safe to call twice, and from inside the listener itself.
+				Stops the effect for good, stops the effects it created, and runs its cleanup. Safe to call twice, and from inside the effect itself.
 			</description>
 		</method>
 	</methods>
 	<members>
 		<member name="active" type="bool" setter="" getter="is_active">
-			False once the listener has been stopped. Read-only.
+			False once the effect has been stopped. Read-only.
 		</member>
 	</members>
 </class>
@@ -308,12 +308,12 @@ priv const LISTENER: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 
 priv const SCOPE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveScope" inherits="ReactiveNode">
-	<brief_description>Owns the listeners created inside it and stops them together. Create one with [method X.scope].</brief_description>
+	<brief_description>Owns the effects created inside it and stops them together. Create one with [method X.scope].</brief_description>
 	<description>
 		[codeblock]
 		var shop := X.scope(func():
-			X.sync(func(): $Buy.disabled = gold.value &lt; 100)
-			X.sync(func(): $Gold.text = str(gold.value)))
+			X.effect(func(): $Buy.disabled = gold.value &lt; 100)
+			X.effect(func(): $Gold.text = str(gold.value)))
 
 		func close_shop():
 			shop.stop()
@@ -324,13 +324,13 @@ priv const SCOPE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 			<return type="Variant" />
 			<param index="0" name="fn" type="Callable" />
 			<description>
-				Runs [param fn] so that the listeners it creates belong to this scope, and returns its result. In a stopped scope it does nothing but print a warning.
+				Runs [param fn] so that the effects it creates belong to this scope, and returns its result. In a stopped scope it does nothing but print a warning.
 			</description>
 		</method>
 		<method name="stop">
 			<return type="void" />
 			<description>
-				Stops every listener in this scope, newest first. Safe to call twice.
+				Stops every effect in this scope, newest first. Safe to call twice.
 			</description>
 		</method>
 	</methods>
@@ -344,7 +344,7 @@ priv const SCOPE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 
 priv const NODE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveNode" inherits="RefCounted">
-	<brief_description>Internal. A part of the reactive graph: a state, derived value, listener or scope.</brief_description>
+	<brief_description>Internal. A part of the reactive graph: a state, derived value, effect or scope.</brief_description>
 	<description>
 		You only need this class for debugging tools, and for your own primitives on top of [ReactiveSystem].
 	</description>
@@ -365,7 +365,7 @@ priv const NODE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 	<constants>
 		<constant name="NONE" value="0" enum="Flags"></constant>
 		<constant name="MUTABLE" value="1" enum="Flags">Holds a value that others can depend on.</constant>
-		<constant name="WATCHING" value="2" enum="Flags">Is a listener that wants to be notified.</constant>
+		<constant name="WATCHING" value="2" enum="Flags">Is an effect that wants to be notified.</constant>
 		<constant name="RECURSED_CHECK" value="4" enum="Flags">Is currently collecting dependencies.</constant>
 		<constant name="RECURSED" value="8" enum="Flags">Was invalidated by its own run.</constant>
 		<constant name="DIRTY" value="16" enum="Flags">Is known to be stale.</constant>
@@ -399,7 +399,7 @@ priv const CORE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 
 priv const SYSTEM: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveSystem" inherits="RefCounted">
-	<brief_description>The algorithm behind xeno, without values or listeners.</brief_description>
+	<brief_description>The algorithm behind xeno, without values or effects.</brief_description>
 	<description>
 		Extend this class only to build a different set of primitives. Make nodes with [code]ReactiveNode.new()[/code], connect them with [code]link()[/code], and override [code]_update()[/code], [code]_notify()[/code] and [code]_unwatched()[/code] to say what they mean. A node can only be linked in one system at a time.
 	</description>

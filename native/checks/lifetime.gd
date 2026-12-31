@@ -33,21 +33,21 @@ func _run() -> void:
 		return state.value + 10)
 	_expect("dropped by its first run", _derived.value, 11)
 
-	# The same, while a listener reads it.
+	# The same, while an effect reads it.
 	_derived = X.derived(func() -> int:
 		_derived = null
 		return state.value + 10)
 	var seen: Array = []
 	var scope: ReactiveScope = X.scope(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			if _derived != null:
 				seen.push_back(_derived.value)))
-	_expect("dropped while a listener reads it", seen, [11])
+	_expect("dropped while an effect reads it", seen, [11])
 	state.value = 2
 	_expect("no error after that", seen, [11])
 	scope.stop()
 
-	# Dropped by a later run, while its first listener reads it.
+	# Dropped by a later run, while its first effect reads it.
 	var drop: Array[bool] = [false]
 	_derived = X.derived(func() -> int:
 		var value: int = state.value
@@ -59,10 +59,10 @@ func _run() -> void:
 	drop[0] = true
 	state.value = 3
 	scope = X.scope(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			seen.push_back(_derived.value if _derived != null else state.value)))
 	state.value = 4
-	_expect("the listener goes on", seen, [3, 4])
+	_expect("the effect goes on", seen, [3, 4])
 	scope.stop()
 	state.value = 2
 
@@ -84,7 +84,7 @@ func _run() -> void:
 	_scope = X.scope()
 	var kept: Array[ReactiveScope] = [_scope]
 	_scope.run(func() -> void:
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			seen.push_back(written.value)
 			_any = null
 			return func() -> void:
@@ -98,7 +98,7 @@ func _run() -> void:
 	kept.push_back(_scope)
 	var result: Variant = _scope.run(func() -> int:
 		_scope = null
-		X.sync(func() -> void: seen.push_back(state.value))
+		X.effect(func() -> void: seen.push_back(state.value))
 		return 5)
 	state.value = 7
 	_expect("a scope that is dropped while it runs", [result, seen.back()], [5, 7])

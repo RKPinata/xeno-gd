@@ -32,7 +32,7 @@ func _initialize() -> void:
 				state.value = [a] if derived else a
 				var source: Variant = X.derived(func() -> Variant: return state.value[0]) if derived else state
 				var scope: ReactiveScope = X.scope(func() -> void:
-					X.sync(func() -> void:
+					X.effect(func() -> void:
 						runs[0] += 1
 						source.value))
 				state.value = [b] if derived else b

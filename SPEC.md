@@ -10,7 +10,7 @@ What this spec says about Godot was measured in 4.7.2.
 - A state never holds a value of another type, whichever way it is written.
 - `X.state(first_value)` stays the only thing to learn. Without a class written down, code works as before.
 
-Not covered: types for `X.derived`, and changes inside an array or dictionary, which are [next on the roadmap](ROADMAP.md#next-arrays-and-dictionaries).
+Not covered: types for `X.derived` and `X.from`, and changes inside an array or dictionary, which are [next on the roadmap](ROADMAP.md#next-arrays-and-dictionaries).
 
 ## Classes
 
@@ -42,7 +42,7 @@ A write goes through these steps, in this order:
 
 1. **It fits.** A value of the state's own type is taken as it is.
 2. **It is converted.** A value in the table below is turned into the state's type.
-3. **It is refused.** Anything else, `null` included, is an error. The state keeps its value, no listener runs, and the function that made the write stops.
+3. **It is refused.** Anything else, `null` included, is an error. The state keeps its value, no effect runs, and the function that made the write stops.
 
 Then the result is compared with the old value by `is_same()`, and only a different one is a change. So the order matters: `Vector2i(0, 0)` written to a state that holds `Vector2(0, 0)` is no change, and neither is `"idle"` written to one that holds `&"idle"`.
 
@@ -71,7 +71,7 @@ A number that is too large for a `Vector2i` or `Vector3i`, `INF` or `NAN` gives 
 
 `state.value.x = 5` reads the vector, changes it and writes it back, so it counts as a change. The same goes for `tint.value.a = 0.5`.
 
-Two components are two writes, and listeners run after each. To run them once, write the whole value or use `X.batch`.
+Two components are two writes, and effects run after each. To run them once, write the whole value or use `X.batch`.
 
 ### Text That Is Not a Color
 
@@ -98,7 +98,7 @@ Each type needs a test for each of these, in `tests/`:
 
 - `X.state` picks its class, and `:=` infers its type.
 - Every conversion in the table, and that an equal value after converting is no change.
-- `null` and types that do not fit are refused through `value` and `write()`, and no listener runs.
+- `null` and types that do not fit are refused through `value` and `write()`, and no effect runs.
 - For vectors and colors: writing one component is a change.
 
 `native/checks/held.gd` tries every other way in, such as `set_deferred` and the setter behind the property. It also writes many values of all kinds to each type of state and to a typed variable, and compares what they make of them.

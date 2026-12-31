@@ -35,21 +35,20 @@ func callbacks() -> void:
 		var fn: Callable = bad[kind][0]
 		var s := X.state(0)
 		var uses := {
-			"sync": func(): X.scope().run(func(): X.sync(fn)),
+			"effect": func(): X.scope().run(func(): X.effect(fn)),
 			"scope": func(): X.scope().run(fn),
 			"batch": func(): X.batch(fn),
 			"untracked": func(): X.untracked(fn),
 			"mark_changed": func(): X.mark_changed(fn),
 			"derived": func(): X.derived(fn).value,
 			"derived twice": func(): var d := X.derived(fn); d.value; s.value += 1; d.value,
-			"cleanup": func(): X.scope(func(): X.sync(func(): return fn)).stop(),
-			"on_change": func(): X.scope(func(): X.on_change(s, fn)); s.value += 1,
+			"cleanup": func(): X.scope(func(): X.effect(func(): return fn)).stop(),
 		}
 		for use: String in uses:
 			errors.clear()
 			uses[use].call()
 			# In the words that GDScript uses.
-			if use in ["sync", "scope", "batch", "untracked", "mark_changed", "cleanup"] and not (use == "cleanup" and not fn.is_valid()):
+			if use in ["effect", "scope", "batch", "untracked", "mark_changed", "cleanup"] and not (use == "cleanup" and not fn.is_valid()):
 				check("%s given %s reports it" % [use, kind], [errors.size(), errors.size() > 0 and bad[kind][1] in errors[0]], [2 if kind == "freed capture" else 1, true])
 			print("     %s given %s: %s" % [use, kind, errors])
 			errors.clear()
@@ -60,7 +59,7 @@ func odd_calls() -> void:
 	check("depth after end_batch alone", X.get_batch_depth(), -1)
 	var s := X.state(0)
 	var seen := []
-	var scope := X.scope(func(): X.sync(func(): seen.append(s.value)))
+	var scope := X.scope(func(): X.effect(func(): seen.append(s.value)))
 	s.value = 1
 	X.start_batch()
 	check("depth after start_batch", X.get_batch_depth(), 0)
@@ -89,7 +88,7 @@ func odd_calls() -> void:
 	e[0] = X.derived(func(): return null if open[0] else [e[1].value is Array, s.value])
 	e[1] = X.derived(func(): return null if open[0] else [e[0].value is Array, s.value])
 	e[0].value
-	var circle := X.scope(func(): X.sync(func(): e[0].value))
+	var circle := X.scope(func(): X.effect(func(): e[0].value))
 	errors.clear()
 	s.value += 1
 	check("a new value", e[0].value[1], s.value)
@@ -110,14 +109,14 @@ func odd_calls() -> void:
 	reported("writing a derived value", "read-only")
 	scope.run(func(): pass)
 	reported("running a stopped scope", "stopped scope")
-	X.sync(func(): pass).stop()
-	reported("a listener without an owner", "no owner")
+	X.effect(func(): pass).stop()
+	reported("an effect without an owner", "no owner")
 
 	for flags in range(0, 130):
 		var a := X.state(0)
 		var b := X.derived(func(): return a.value)
-		var c: ReactiveListener
-		var sc := X.scope(func(): c = X.sync(func(): b.value; a.value))
+		var c: ReactiveEffect
+		var sc := X.scope(func(): c = X.effect(func(): b.value; a.value))
 		b.node.flags = flags
 		c.flags = flags
 		a.value = 1
@@ -142,11 +141,11 @@ func odd_moments() -> void:
 					else: target.stop()
 			it.append(X.scope())
 			it[0].run(func():
-				it.append(X.sync(func(): hit.call(0); a.value; hit.call(1); X.sync(func(): a.value; hit.call(2)); return func(): hit.call(3)))
-				it.append(X.derived(func(): hit.call(4); X.sync(func(): a.value; return func(): hit.call(5)); return a.value))
-				it.append(X.sync(func(): if it.size() > 2 and it[2]: it[2].value; hit.call(6)))
-				it.append(X.scope(func(): X.sync(func(): a.value; X.scope(func(): X.sync(func(): a.value; hit.call(2))))))
-				it.append(X.on_change(a, func(): hit.call(4))))
+				it.append(X.effect(func(): hit.call(0); a.value; hit.call(1); X.effect(func(): a.value; hit.call(2)); return func(): hit.call(3)))
+				it.append(X.derived(func(): hit.call(4); X.effect(func(): a.value; return func(): hit.call(5)); return a.value))
+				it.append(X.effect(func(): if it.size() > 2 and it[2]: it[2].value; hit.call(6)))
+				it.append(X.scope(func(): X.effect(func(): a.value; X.scope(func(): X.effect(func(): a.value; hit.call(2))))))
+				it.append(X.effect(func(): a.value; X.untracked(hit.bind(4)))))
 			for i in 4: a.value += 1
 			X.batch(func(): a.value += 1; hit.call(moment); a.value += 1)
 			it[0].stop()
@@ -157,7 +156,7 @@ func odd_active() -> void:
 	# Anything can be told to track, even things that never do.
 	var a := X.state(0)
 	var b := X.derived(func(): return a.value)
-	for sub: ReactiveNode in [X.state(1), X.scope(), b.node, X.sync(func(): pass, root)]:
+	for sub: ReactiveNode in [X.state(1), X.scope(), b.node, X.effect(func(): pass, root)]:
 		var before := X.set_active_sub(sub)
 		a.value; b.value
 		check("active", X.get_active_sub(), sub)
@@ -173,7 +172,7 @@ func odd_active() -> void:
 	gone.stop()
 	X.set_active_sub(gone)
 	a.value
-	X.sync(func(): a.value)
+	X.effect(func(): a.value)
 	X.set_active_sub(null)
 	healthy("odd active subscribers")
 
@@ -184,9 +183,9 @@ func forever() -> void:
 	f[0] = func(): X.scope(func(): f[0].call())
 	f[0].call()
 	healthy("endless scopes")
-	f[0] = func(): X.sync(func(): s.value; f[0].call(), root)
+	f[0] = func(): X.effect(func(): s.value; f[0].call(), root)
 	f[0].call()
-	healthy("endless listeners")
+	healthy("endless effects")
 	f[0] = func(): X.batch(func(): X.untracked(func(): f[0].call()))
 	f[0].call()
 	healthy("endless batches")
@@ -199,7 +198,7 @@ func raw() -> void:
 	# x.gd is typed, but anyone can call the core with anything.
 	var core: Variant = ClassDB
 	for args: Array in [[], [1], [null], ["a", "b"], [Callable()], [Callable(), -5], [Callable(), 1 << 40], [{}, {}, {}], [self], [-1], [1 << 62]]:
-		for m in ["state", "derived", "sync", "scope", "batch", "untracked", "get_batch_depth", "get_run_depth", "get_active", "set_active", "mark_changed", "link_node", "link_next", "link_version"]:
+		for m in ["state", "derived", "effect", "scope", "batch", "untracked", "get_batch_depth", "get_run_depth", "get_active", "set_active", "mark_changed", "link_node", "link_next", "link_version"]:
 			core.callv("class_call_static", ["ReactiveCore", m] + args)
 			ClassDB.class_call_static("ReactiveCore", "set_active", 0)
 	healthy("wrong arguments")
@@ -210,7 +209,7 @@ func raw() -> void:
 	for m in ["run", "stop", "is_active"]:
 		for args: Array in [[], [null], ["x"], [1, 2], [self], [Callable()]]: l.callv(m, args)
 	healthy("wrong arguments to methods")
-	for c in ["ReactiveAny", "ReactiveInt", "ReactiveFloat", "ReactiveBool", "ReactiveString", "ReactiveVector2", "ReactiveVector2i", "ReactiveVector3", "ReactiveVector3i", "ReactiveColor", "ReactiveStringName", "ReactiveNodePath", "ReactiveDerived", "ReactiveListener", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
+	for c in ["ReactiveAny", "ReactiveInt", "ReactiveFloat", "ReactiveBool", "ReactiveString", "ReactiveVector2", "ReactiveVector2i", "ReactiveVector3", "ReactiveVector3i", "ReactiveColor", "ReactiveStringName", "ReactiveNodePath", "ReactiveDerived", "ReactiveEffect", "ReactiveScope", "ReactiveCore", "ReactiveDerivedNode"]:
 		check(c + " cannot be made", ClassDB.can_instantiate(c), false)
 		check(c + " gives null", ClassDB.instantiate(c), null)
 

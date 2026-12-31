@@ -8,22 +8,11 @@ import { createModel, type Vertex } from './model'
 
 type Model = ReturnType<typeof createModel>
 type Values = Record<string, any>
-/** Sets up the values and listeners of a script, and returns the state to write to. */
+/** Sets up the values and effects of a script, and returns the state to write to. */
 export type Script = (model: Model) => Vertex
 export interface Step { name: string; before: any; value: any; changed: boolean }
 /** What a step did to a line of code and to its part of the picture. */
 export interface Mark { changed: boolean; now: boolean }
-
-/** X.on_change: the first run only takes the value, and every later one calls back. */
-export const onChange = (model: Model, name: string, source: Vertex) => {
-  let isCalled = false
-  return model.effect(name, () => {
-    model.read(source)
-    const result = isCalled
-    isCalled = true
-    return result
-  })
-}
 
 /** Runs the script and then the writes. Returns what was there before the last one, and what it did. */
 function record(script: Script, writes: number, next: (value: any) => any) {

@@ -59,7 +59,7 @@ func _compare(count: int) -> void:
 
 		var state: ReactiveState = X.state(100)
 		var own: Label = by_xeno[i]
-		X.sync(func() -> void: own.text = str(state.value), own)
+		X.effect(func() -> void: own.text = str(state.value), own)
 		states.append(state)
 	hud.changed.connect(func() -> void:
 		for i: int in count:

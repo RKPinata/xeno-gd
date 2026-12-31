@@ -9,7 +9,7 @@ class Keeper:
 func setup() -> Array:
 	var s := X.state(["heavy"])
 	var d := X.derived(func(): return [s.value])
-	var scope := X.scope(func(): X.sync(func(): d.value; s.value; return func(): s.value), root)
+	var scope := X.scope(func(): X.effect(func(): d.value; s.value; return func(): s.value), root)
 	return [s, d, scope]
 
 func _init() -> void: go.call_deferred()
@@ -20,9 +20,9 @@ func go() -> void:
 	# run.sh sets up lib/auto.gd as an autoload.
 	print("quitting: ", when, ", autoload: ", root.get_node_or_null("KeepsStates"))
 	match when:
-		"callback": it[2].run(func(): X.sync(func(): it[0].value; quit())); return
+		"callback": it[2].run(func(): X.effect(func(): it[0].value; quit())); return
 		"getter": X.derived(func(): quit(); return 1).value; return
-		"cleanup": X.scope(func(): X.sync(func(): return func(): quit())).stop(); return
+		"cleanup": X.scope(func(): X.effect(func(): return func(): quit())).stop(); return
 		"batch": X.start_batch(); it[0].value = 1
 		"active": X.set_active_sub(it[2])
 		"static state": Keeper.state = it[0]

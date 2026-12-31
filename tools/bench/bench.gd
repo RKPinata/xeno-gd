@@ -2,7 +2,7 @@ extends SceneTree
 ## Measures what the basic operations cost.
 ##   godot --headless --path . -s res://tools/bench/bench.gd
 ##
-## Each number is the median of several rounds, minus an empty loop. The listeners
+## Each number is the median of several rounds, minus an empty loop. The effects
 ## and derived values only read one value each, so this is the cost of the graph.
 
 const ROUNDS: int = 15
@@ -40,17 +40,17 @@ func _initialize() -> void:
 	_report("read a clean derived value", func(count: int) -> void:
 		for i: int in count:
 			var _value: int = doubled.value)
-	_report_writes("write, no listeners", func(_state: ReactiveState) -> void: pass)
-	_report_writes("write, 1 sync", _add_syncs.bind(1))
-	_report_writes("write, 1 derived value, 1 sync", _add_chain.bind(1))
-	_report_writes("write, 100 syncs", _add_syncs.bind(100))
-	_report_writes("write, chain of 100 derived values, 1 sync", _add_chain.bind(100))
+	_report_writes("write, no effects", func(_state: ReactiveState) -> void: pass)
+	_report_writes("write, 1 effect", _add_effects.bind(1))
+	_report_writes("write, 1 derived value, 1 effect", _add_chain.bind(1))
+	_report_writes("write, 100 effects", _add_effects.bind(100))
+	_report_writes("write, chain of 100 derived values, 1 effect", _add_chain.bind(100))
 	quit()
 
 
-func _add_syncs(state: ReactiveState, count: int) -> void:
+func _add_effects(state: ReactiveState, count: int) -> void:
 	for i: int in count:
-		X.sync(func() -> void: var _value: int = state.value)
+		X.effect(func() -> void: var _value: int = state.value)
 
 
 func _add_chain(state: ReactiveState, length: int) -> void:
@@ -58,7 +58,7 @@ func _add_chain(state: ReactiveState, length: int) -> void:
 	for i: int in length - 1:
 		var previous: ReactiveDerived = last
 		last = X.derived(func() -> int: return previous.value + 1)
-	X.sync(func() -> void: var _value: int = last.value)
+	X.effect(func() -> void: var _value: int = last.value)
 
 
 func _report_writes(title: String, subscribe: Callable) -> void:

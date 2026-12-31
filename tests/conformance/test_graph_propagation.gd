@@ -283,7 +283,7 @@ func test_10_exponential_convergence() -> void:
 	assert_eq(n.e, 1)
 
 
-func test_116_other_listeners_still_notified_after_one_disposes() -> void:
+func test_116_other_effects_still_notified_after_one_disposes() -> void:
 	# S(a) -> C(c) <- E(e1)  [disposed]
 	#              <- E(e2)  [still alive]
 	#
@@ -293,11 +293,11 @@ func test_116_other_listeners_still_notified_after_one_disposes() -> void:
 	var c: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var n: Dictionary = {runs1 = 0, runs2 = 0}
 
-	var effect1: ReactiveListener = X.sync(func() -> void:
+	var effect1: ReactiveEffect = X.effect(func() -> void:
 		c.value
 		n.runs1 += 1)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs2 += 1)
 
@@ -366,7 +366,7 @@ func test_187_effect_disposal_deactivates_upstream_computed() -> void:
 		return b.value)
 	var d: ReactiveDerived = X.derived(func() -> String: return a.value)
 
-	var effect: ReactiveListener = X.sync(func() -> void: n.result = c.value)
+	var effect: ReactiveEffect = X.effect(func() -> void: n.result = c.value)
 
 	assert_eq(n.result, "a")
 	assert_eq(d.value, "a")
@@ -463,7 +463,7 @@ func test_190_computed_notifies_newly_subscribed_effect_after_prior_read() -> vo
 	c.value
 
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -483,7 +483,7 @@ func test_191_effect_sees_latest_computed_value_when_subscribing_after_source_ch
 	s.value = 1
 
 	var n: Dictionary = {seen = null}
-	X.sync(func() -> void: n.seen = c.value)
+	X.effect(func() -> void: n.seen = c.value)
 	assert_eq(n.seen, 1)
 
 
@@ -497,7 +497,7 @@ func test_192_effect_not_rerun_when_computed_dep_value_unchanged() -> void:
 		s.value
 		return 0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -523,7 +523,7 @@ func test_204_multi_source_fan_in() -> void:
 		n.c += 1
 		return a.value + b.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs += 1)
 	assert_eq(c.value, 11)
@@ -633,7 +633,7 @@ func test_207_wide_fan_out_all_effects_fire_once() -> void:
 
 	for i: int in N:
 		var c: ReactiveDerived = X.derived(func() -> int: return a.value + i)
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			c.value
 			runs[i] += 1)
 

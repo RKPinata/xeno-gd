@@ -9,10 +9,9 @@ func _initialize() -> void:
 		seed(sd); var box := Node.new(); root.add_child(box)
 		var head := Node.new(); box.add_child(head)
 		var list := X.state([]); var stop_early: bool = sd % 10 == 0
-		var sc := X.sync_each(list if sd % 2 else (func() -> Array: return list.value.filter(func(x: Variant) -> bool: return not is_same(x, "key"))), box, func(item: Variant) -> Node:
-			if item is It and item.hide.value: return null
+		var sc := X.each(func() -> Array: return list.value.filter(func(x: Variant) -> bool: return not (x is It and x.hide.value) and (sd % 2 == 1 or not is_same(x, "key"))), box, func(item: Variant) -> Node:
 			var row := Node.new(); row.set_meta("i", item)
-			if item is It: row.set_meta("v", item.v.value)
+			if item is It: X.effect(func() -> void: row.set_meta("v", item.v.value))
 			return row)
 		var pool: Array = []
 		for i: int in 7: pool.push_back(It.new())

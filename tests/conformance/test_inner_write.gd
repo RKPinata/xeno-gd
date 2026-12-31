@@ -16,7 +16,7 @@ func test_50_effect_writes_back_to_signal() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		b.value = a.value * 2)
 
 	assert_eq(b.value, 0)
@@ -29,7 +29,7 @@ func test_51_effect_cleanup_modifying_dependency_does_not_retrigger() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		n.runs += 1
 		a.value
 		return func() -> void: a.value = 999)
@@ -61,7 +61,7 @@ func test_53_inner_write_only_final_value_observed() -> void:
 	var a: ReactiveState = X.state(0)
 	var values: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		values.push_back(a.value))
 	assert_eq(values, [0])
 
@@ -76,7 +76,7 @@ func test_54_inner_mutations_propagate_until_changes_settle() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value > 0 and b.value == 0:
 			b.value = a.value)
 
@@ -90,7 +90,7 @@ func test_56_effect_re_scheduled_after_reading_from_derived_then_writing() -> vo
 	var b: ReactiveDerived = X.derived(func() -> int: return a.value)
 	var values: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		values.push_back(b.value))
 	assert_eq(values, [0])
 
@@ -124,7 +124,7 @@ func test_114_inner_write_final_value_unchanged_no_downstream_notification() -> 
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {effect_runs = 0, downstream_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.effect_runs += 1
 		if n.effect_runs > 20:
 			assert(raise("bail"))
@@ -133,7 +133,7 @@ func test_114_inner_write_final_value_unchanged_no_downstream_notification() -> 
 			a.value = 0)
 
 	var c: ReactiveDerived = X.derived(func() -> int: return a.value)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.downstream_runs += 1)
 
@@ -144,7 +144,7 @@ func test_114_inner_write_final_value_unchanged_no_downstream_notification() -> 
 	assert_lte(n.downstream_runs, downstream_before + 1)
 
 
-func test_133_listener_writes_back_second_listener_skipped_if_no_net_change() -> void:
+func test_133_effect_writes_back_second_effect_skipped_if_no_net_change() -> void:
 	# S(a) ← E(eff1) ═→ S(a) resets to 0 when a == 1
 	# S(a) ← E(eff2)
 	# eff2 must end on the settled value (0), not the intermediate one (1).
@@ -152,13 +152,13 @@ func test_133_listener_writes_back_second_listener_skipped_if_no_net_change() ->
 	var values1: Array[int] = []
 	var values2: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		values1.push_back(v)
 		if v == 1:
 			a.value = 0)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		values2.push_back(a.value))
 
 	a.value = 1
@@ -167,18 +167,18 @@ func test_133_listener_writes_back_second_listener_skipped_if_no_net_change() ->
 	assert_eq(values2.back(), 0)
 
 
-func test_134_listener_writes_back_second_listener_gets_final_value() -> void:
+func test_134_effect_writes_back_second_effect_gets_final_value() -> void:
 	# S(a) ← E(eff1) ═→ S(a) writes 10 when a == 1
 	# S(a) ← E(eff2)
 	var a: ReactiveState = X.state(0)
 	var final_values: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		if v == 1:
 			a.value = 10)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		final_values.push_back(a.value))
 
 	a.value = 1
@@ -219,7 +219,7 @@ func test_136_computed_inner_write_unchanged_no_downstream_notification() -> voi
 	c.value
 
 	var n: Dictionary = {downstream_runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		side.value
 		n.downstream_runs += 1)
 	n.downstream_runs = 0
@@ -292,7 +292,7 @@ func test_180_inner_write_through_computed_chain_resets_signal() -> void:
 	var c: ReactiveDerived = X.derived(func() -> bool: return s.value)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		if c.value:
 			s.value = false)
@@ -344,7 +344,7 @@ func test_113_inner_write_convergence_converges_or_cycle_detects() -> void:
 	var target: int = 5
 	var n: Dictionary = {iterations = 0}
 	attempt(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			n.iterations += 1
 			if n.iterations > 100:
 				assert(raise("bail"))
@@ -375,7 +375,7 @@ func test_57_computed_side_effect_triggers_downstream() -> void:
 		return v)
 
 	var values: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		values.push_back(side_effect.value))
 
 	c.value
@@ -422,7 +422,7 @@ func test_182_computed_side_effect_batch_writes_visible_after_flush() -> void:
 	c.value
 
 	var n: Dictionary = {effect_runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		side.value
 		n.effect_runs += 1)
 	n.effect_runs = 0
@@ -530,7 +530,7 @@ func test_186_effect_observes_computed_side_channel_write_during_propagation() -
 	c.value
 
 	var observed: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		observed.push_back(c.value + side.value))
 
 	assert_eq(observed.back(), 0)  # c=0 + side=0
@@ -544,7 +544,7 @@ func test_213_inner_write_during_initial_effect_execution_doesnt_block_future_pr
 	var s: ReactiveState = X.state(1)
 	var c: ReactiveDerived = X.derived(func() -> int: return s.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if c.value > 0:
 			s.value = 0)
 
@@ -563,7 +563,7 @@ func test_212_inner_write_through_computed_doesnt_block_future_propagation() -> 
 	var s: ReactiveState = X.state(0)
 	var c: ReactiveDerived = X.derived(func() -> int: return s.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if c.value > 0:
 			s.value = 0)
 
@@ -589,10 +589,10 @@ func test_224_effect_sees_fresh_computed_after_siblings_mid_flush_inner_write() 
 
 	var observed: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value == 1:
 			b.value = 10)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		observed.push_back(c.value))
 
 	assert_eq(observed, [0])
@@ -614,13 +614,13 @@ func test_225_mid_flush_fan_in_e3_sees_both_sibling_effects_inner_writes() -> vo
 
 	var observed: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value == 1:
 			b1.value = 10)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value == 1:
 			b2.value = 20)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		observed.push_back(c.value))
 
 	assert_eq(observed, [0])

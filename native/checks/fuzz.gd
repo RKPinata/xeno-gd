@@ -55,13 +55,13 @@ func step() -> void:
 			keep(it)
 		2, 3: keep(X.derived(plain))
 		4: keep(X.derived(act))
-		5, 6: X.scope(func(): keep(X.sync(plain)))
+		5, 6: X.scope(func(): keep(X.effect(plain)))
 		7: keep(X.scope(plain))
 		8: X.batch(plain)
 		9: X.untracked(plain)
 		10: X.mark_changed(plain)
 		11: lose()
-		12: if it is ReactiveListener or it is ReactiveScope: it.stop()
+		12: if it is ReactiveEffect or it is ReactiveScope: it.stop()
 		13: if it is ReactiveScope: it.run(plain)
 		14: if it is ReactiveNode and OS.get_environment("FLAGS"): it.flags = rng.randi() % 128
 		15: if it is ReactiveNode and not OS.get_environment("TAME"): X.set_active_sub(it)
@@ -71,7 +71,7 @@ func step() -> void:
 		19: str(it).left(10)
 		20: keep(X.get_active_sub()) if X.get_active_sub() else null
 		21: if it is ReactiveDerived: keep(it.node)
-		22: X.scope(func(): X.on_change(it, act) if it is ReactiveState or it is ReactiveDerived else null)
+		22: if it is ReactiveState or it is ReactiveDerived: X.scope(func(): X.effect(func(): it.value; return X.untracked(plain)))
 		23: if it is ReactiveState: X.mark_changed(it)
 		_:
 			if it is ReactiveState: it.value = value() if rng.randi() % 2 else it.value
@@ -92,7 +92,7 @@ func _init() -> void:
 		var all := things
 		things = []
 		for it in all:
-			if it is ReactiveListener or it is ReactiveScope: it.stop()
+			if it is ReactiveEffect or it is ReactiveScope: it.stop()
 			if it is ReactiveState: it.value = 0; it.value
 		all.clear()
 		var late := things
@@ -101,7 +101,7 @@ func _init() -> void:
 		things = []
 		var a := X.state(0)
 		var seen := []
-		var scope := X.scope(func(): X.sync(func(): seen.append(a.value)))
+		var scope := X.scope(func(): X.effect(func(): seen.append(a.value)))
 		a.value = 1
 		scope.stop()
 		if seen != [0, 1] or X.get_active_sub() != null: check("healthy after seed %d" % at, seen, [0, 1]); break

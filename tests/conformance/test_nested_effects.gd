@@ -7,10 +7,10 @@ func test_43_outer_effect_runs_before_inner_effect() -> void:
 	var order: Array[String] = []
 	var a: ReactiveState = X.state(0)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		order.push_back("outer")
 		a.value
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			order.push_back("inner")
 			a.value))
 
@@ -21,11 +21,11 @@ func test_45_untracked_inner_effect_does_not_subscribe_to_deps() -> void:
 	# S(a) -> E_outer{ untracked{ E_inner -> S(a) } }
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {inner_runs = 0}
-	var inners: Array[ReactiveListener] = []
+	var inners: Array[ReactiveEffect] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		X.untracked(func() -> void:
-			inners.push_back(X.sync(func() -> void:
+			inners.push_back(X.effect(func() -> void:
 				a.value
 				n.inner_runs += 1, self))))
 	n.inner_runs = 0
@@ -36,7 +36,7 @@ func test_45_untracked_inner_effect_does_not_subscribe_to_deps() -> void:
 	assert_gte(n.inner_runs, 0)
 
 	# Created untracked, so it needs an owner of its own.
-	for inner: ReactiveListener in inners:
+	for inner: ReactiveEffect in inners:
 		inner.stop()
 
 
@@ -45,7 +45,7 @@ func test_46_duplicate_subscribers_dont_cause_duplicate_notifications() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		a.value
 		n.runs += 1)
@@ -60,7 +60,7 @@ func test_47_effect_recursion_handled_on_first_execution() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		if n.runs == 1:
 			a.value = 1
@@ -78,11 +78,11 @@ func test_163_parent_effect_not_triggered_by_childs_own_signal() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {parent_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.parent_runs += 1
 		var child_signal: ReactiveState = X.state(0)
-		X.sync(func() -> void: child_signal.value)
+		X.effect(func() -> void: child_signal.value)
 		child_signal.value = 1)
 
 	var runs_after_setup: int = n.parent_runs
@@ -98,10 +98,10 @@ func test_164_inner_autorun_created_inside_outer_tracks_own_deps() -> void:
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {outer_runs = 0, inner_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.outer_runs += 1
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			b.value
 			n.inner_runs += 1))
 
@@ -122,8 +122,8 @@ func test_170_inner_effect_not_triggered_when_computed_dep_resolves_unchanged() 
 	var b: ReactiveDerived = X.derived(func() -> int: return a.value % 2)
 	var n: Dictionary = {inner_runs = 0}
 
-	X.sync(func() -> void:
-		X.sync(func() -> void:
+	X.effect(func() -> void:
+		X.effect(func() -> void:
 			b.value
 			n.inner_runs += 1))
 	var initial: int = n.inner_runs
@@ -140,12 +140,12 @@ func test_209_three_level_nested_effect_cascading_disposal() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {middle_runs = 0, inner_runs = 0}
 
-	var outer: ReactiveListener = X.sync(func() -> void:
+	var outer: ReactiveEffect = X.effect(func() -> void:
 		a.value
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			a.value
 			n.middle_runs += 1
-			X.sync(func() -> void:
+			X.effect(func() -> void:
 				a.value
 				n.inner_runs += 1)))
 
@@ -167,12 +167,12 @@ func test_210_multiple_inner_effects_all_cleaned_when_outer_re_runs() -> void:
 	var c: ReactiveState = X.state(0)
 	var n: Dictionary = {b_runs = 0, c_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			b.value
 			n.b_runs += 1)
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			c.value
 			n.c_runs += 1))
 	n.b_runs = 0
@@ -197,8 +197,8 @@ func test_48_nested_effects_depend_on_state_of_outer_effects() -> void:
 	var a: ReactiveState = X.state(0)
 	var observed: Array[int] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var val: int = a.value
-		X.sync(func() -> void: observed.push_back(val)))
+		X.effect(func() -> void: observed.push_back(val)))
 
 	assert_has(observed, 0)

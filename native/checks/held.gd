@@ -22,7 +22,7 @@ class Typed:
 	var k: NodePath = ^"s"
 
 func _initialize() -> void:
-	await process_frame  # The autoload makes listeners of its own.
+	await process_frame  # The autoload makes effects of its own.
 	compile_direct()
 	var before := usage()
 	run()
@@ -95,19 +95,19 @@ func run() -> void:
 	var cell: ReactiveVector2i = X.state(Vector2i.ZERO); put(cell, Vector2(INF, NAN)); var corner := cell.value; corner *= 0
 	check("numbers that no Vector2i can be", corner, Vector2i.ZERO)
 
-	# A refusal stops the function that wrote, here put(). The listener that called it goes on.
+	# A refusal stops the function that wrote, here put(). The effect that called it goes on.
 	var seen := []
 	var speed: ReactiveState = X.state(1)
-	var scope := X.scope(func(): X.sync(func():
+	var scope := X.scope(func(): X.effect(func():
 		seen.append(speed.value)
 		if speed.value == 2: put(health, null)
 		seen.append("done")))
 	quietly(func(): speed.value = 2)
 	speed.value = 3
-	check("a refusal in a listener", [seen, X.get_batch_depth(), X.runtime._run_depth], [[1, "done", 2, "done", 3, "done"], 0, 0])
+	check("a refusal in an effect", [seen, X.get_batch_depth(), X.runtime._run_depth], [[1, "done", 2, "done", 3, "done"], 0, 0])
 
 	# States of a class of your own.
-	scope.run(func(): X.sync(func(): seen.append(target.value.title if target.value else "nobody")))
+	scope.run(func(): X.effect(func(): seen.append(target.value.title if target.value else "nobody")))
 	target.value = Enemy.new()
 	check("a class of your own", seen[-1], "Slime")
 	X.mark_changed(target)

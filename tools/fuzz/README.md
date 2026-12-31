@@ -8,16 +8,15 @@ For maintainers. xeno's algorithm is that of alien-signals: `native/graph.blood`
 | --- | --- |
 | `signal(v)`, `s()`, `s(v)` | `X.state(v)`, `.value`, `.value = v` (`signal` is a GDScript keyword) |
 | `computed(fn)`, `c()` | `X.derived(fn)`, `.value` |
-| `effect(fn)`, returns dispose | `X.sync(fn, owner)`, `.stop()`, `.active` |
+| `effect(fn)`, returns dispose | `X.effect(fn, owner)`, `.stop()`, `.active` |
 | `effectScope(fn)`, returns dispose | `X.scope(fn, owner)`, `.run(fn)`, `.stop()`, `.active` |
 | `trigger(s)`, `trigger(fn)` | `X.mark_changed(state_or_fn)` |
 | `startBatch`, `endBatch`, `getBatchDepth` | `start_batch`, `end_batch`, `get_batch_depth`, and `batch(fn)` |
 | `getActiveSub`, `setActiveSub` | `get_active_sub`, `set_active_sub`, and `untracked(fn)` |
-| `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_state`, `is_derived`, `is_listener`, `is_scope` |
+| `isSignal`, `isComputed`, `isEffect`, `isEffectScope` | `is_state`, `is_derived`, `is_effect`, `is_scope` |
 | `createReactiveSystem({...})` | extend `ReactiveSystem` |
-| none | `X.on_change(source, callback, owner)` |
 
-Below, *effect* and *computed* are upstream's names for a listener and a derived value. So they are in the ported tests and in the fuzzer.
+Below, *computed* is upstream's name for a derived value. So it is in the ported tests and in the fuzzer.
 
 ## Differences from upstream
 

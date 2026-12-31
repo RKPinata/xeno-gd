@@ -11,7 +11,7 @@ import Rewrite from './Rewrite.vue'
 import Stage from './Stage.vue'
 import Stepper from './Stepper.vue'
 import Team from './Team.vue'
-import { onChange, useSteps } from './steps'
+import { useSteps } from './steps'
 
 // --- the press: one renderer for every picture on the page ---------------------
 // Without it (no WebGL, or not yet) each picture shows a flat drawing instead,
@@ -60,9 +60,9 @@ const script = [
   { code: `health.value -= ${HIT}`, name: 'health', inside: true },
   { code: '' },
   { code: 'func _ready():' },
-  { code: 'X.sync(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
+  { code: 'X.effect(func(): $Bar.value = health.value)', name: '$Bar', inside: true },
   { code: 'var is_dead := X.derived(func(): return health.value <= 0)', name: 'is_dead', inside: true },
-  { code: 'X.on_change(is_dead, fall)', name: 'fall', inside: true },
+  { code: 'X.effect(func(): if is_dead.value: fall())', name: 'fall', inside: true },
   { code: '' },
   { code: 'func fall(): $Animation.play("fall")' },
 ]
@@ -70,7 +70,7 @@ const steps = useSteps((model) => {
   const health = model.ref('health', 100)
   model.effect('$Bar', () => model.read(health))
   const isDead = model.computed('is_dead', () => model.read(health) <= 0)
-  onChange(model, 'fall', isDead)
+  model.effect('fall', () => model.read(isDead))
   return health
 }, (health) => health - HIT, (values) => values.is_dead)
 // Pointing gives way to the step: what a step has just marked keeps its red.
@@ -85,9 +85,9 @@ const sentence = computed(() => {
   if (!step) return 'Hit the enemy and follow the change in slow motion. In a game, all the steps are done before the next line of your code runs.'
   return {
     health: `\`health\` is now ${step.value}. The bar still shows ${step.before}.`,
-    $Bar: `\`X.sync\` runs again, because it reads \`health\`. The bar now shows ${step.value}.`,
-    is_dead: `\`is_dead\` is computed again, because \`X.on_change\` follows it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so \`fall\` is not called.`}`,
-    fall: '`is_dead` has changed, so `X.on_change` calls `fall`.',
+    $Bar: `\`X.effect\` runs again, because it reads \`health\`. The bar now shows ${step.value}.`,
+    is_dead: `\`is_dead\` is computed again, because an effect reads it. ${step.changed ? `It is now ${step.value}.` : `It is still ${step.value}, so that effect does not run.`}`,
+    fall: '`is_dead` has changed, so the effect that reads it runs again, and calls `fall`.',
   }[step.name]!
 })
 
@@ -123,7 +123,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       <div class="words">
         <h2>Eleven lines you no longer write</h2>
         <p>In plain Godot, every value that the bar shows needs a setter, a signal, and a connection. If you forget one, the bar shows an old number, and there is no error. With xeno, the bar reads the value, and that line runs again whenever the value changes.</p>
-        <p><a :href="withBase('/guide/sync.html')">How sync knows when to run</a></p>
+        <p><a :href="withBase('/guide/effect.html')">How an effect knows when to run</a></p>
       </div>
       <Rewrite class="whole" />
     </section>
@@ -138,7 +138,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper row">
       <div class="words">
         <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 56&nbsp;ms. Instead, <code>X.sync_each</code> keeps one node for each item, sorted by the value you return. Removing an item takes 0.3&nbsp;ms.</p>
+        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 46&nbsp;ms. Instead, <code>X.each</code> keeps one node for each item, in the order of your list. Removing an item takes 1&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />
@@ -146,8 +146,8 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>Free the bar. Its&nbsp;sync&nbsp;stops.</h2>
-        <p>What happens to an <code>X.sync</code> when its bar is freed? It belongs to the node that made it, so it stops too, and never writes to a bar that is gone. You don't have to disconnect anything.</p>
+        <h2>Free the bar. Its&nbsp;effect&nbsp;stops.</h2>
+        <p>What happens to an <code>X.effect</code> when its bar is freed? It belongs to the node that made it, so it stops too, and never writes to a bar that is gone. You don't have to disconnect anything.</p>
         <p><a :href="withBase('/guide/lifetime.html')">More on lifetime</a></p>
       </div>
       <Freed />

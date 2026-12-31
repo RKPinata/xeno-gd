@@ -1,6 +1,17 @@
 # Spec: `state`, `derived`, `from` and `effect`
 
-Status: a proposal, nothing is built. [README](README.md) explains the names. [`prototype.patch`](prototype.patch) has the parts that are new, for the version in GDScript that xeno had then. It applies to commit `5674c64`. "Must" marks what a test has to check.
+Status: built, all four steps. [README](README.md) explains the names. [`prototype.patch`](prototype.patch) is the first try, for the version in GDScript that xeno had then. It applies to commit `5674c64`. "Must" marks what a test has to check, and "today" is before this was built.
+
+What turned out differently:
+
+- **An effect that belongs to no node** is missing from O3 and O4. It counts as another node, so the new effect goes to the node that made `fn`. What the function of a list makes belongs to the row. With the prototype, it outlived the row.
+- **O3 was not enough for a spawned node.** What it read in its `_ready()` still ran the effect that spawned it again, so hitting an enemy could spawn another one. Now nothing counts as running in the `_ready()` of a node that an effect adds.
+- **The price of O3 is higher** than one more effect for each run: the old ones can write the wrong value. A panel whose `show_unit(unit)` makes an effect shows the health of a unit that is no longer selected. The docs say so.
+- **F4:** a node that is given before it enters the tree counts as gone until it does.
+- **F5:** Godot does not say in which order nodes joined a group before it was watched. They count in the order of the tree.
+- **F8** also covers an object that was freed, and anything that is neither text nor a node.
+- **Cost:** 0.3 µs for each node that enters the tree, and 2.9 µs for one that is in the group.
+- **`X.on_change` is gone.** The example game got shorter where it spawns enemies, and its enemy a little longer.
 
 ## Goal
 
@@ -32,7 +43,7 @@ func _ready():
 	X.effect(func(): speed = 120.0 if is_enraged.value else 50.0)
 ```
 
-**Not part of this:** links that are typed in the editor, limits such as "not below 0", effects that run once per frame, and a new name for `X.sync_each`.
+**Not part of this:** links that are typed in the editor, limits such as "not below 0", and effects that run once per frame.
 
 ## Overview
 
@@ -43,7 +54,7 @@ func _ready():
 | `X.from(who, read, fallback)` | A value that I take from another node | New |
 | `X.effect(fn, owner = null)` | Runs a function now, and again whenever a value it used changes | `X.sync` with a new name and a new owner rule |
 
-`X.batch`, `X.mark_changed`, `X.untracked`, `X.scope` and `X.sync_each` stay as they are. `X.on_change` goes, see [Events](#events).
+`X.batch`, `X.mark_changed`, `X.untracked` and `X.scope` stay as they are. `X.on_change` goes, see [Events](#events).
 
 ## `X.effect`
 
@@ -166,4 +177,4 @@ It is done when the tests, the examples in the docs and the fuzzers pass, and th
 | --- | --- |
 | Can `X.on_change` go? | Yes, but last, see step 4 |
 | Is the price of O3 worth it? | Yes. Spawning in an effect is common, and fails without an error |
-| What is `X.sync_each` called? | Left for later |
+| What is `X.sync_each` called, and who owns its list? | `X.each`, and the list belongs to its parent |

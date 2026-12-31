@@ -71,7 +71,7 @@ func test_169_live_pruning_effect_not_rerun_when_intermediate_computed_returns_s
 		return 5)
 
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c2.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
