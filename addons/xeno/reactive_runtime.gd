@@ -67,7 +67,8 @@ static func _go_on(running: ReactiveNode) -> void:
 # what it reads there must not run that effect again, and what it makes there belongs to it.
 func _watch() -> void:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	if tree != null and Thread.is_main_thread():  # Else the next effect tries again.
+	# Else the next effect tries again. Godot 4.5 has no Thread.is_main_thread().
+	if tree != null and OS.get_thread_caller_id() == OS.get_main_thread_id():
 		_is_watching = true
 		tree.node_added.connect(_on_node_added)
 
