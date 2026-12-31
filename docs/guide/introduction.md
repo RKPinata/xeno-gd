@@ -28,34 +28,44 @@ You should know the basics of Godot: scenes, nodes, and GDScript, including [lam
 
 ## Why xeno?
 
-For one value, a setter that updates the node is fine. It gets messy with more. Take a health bar that shows `health` as a percentage of `max_health`.
+If one node shows one value, a setter that updates the node is fine. Often a node shows more than one. Take a health bar that shows `health` as a percentage of `max_health`.
 
-Without xeno, both values need a setter that updates the bar, and the bar needs a first update when the scene starts:
+In plain Godot, the usual way is a signal. The player emits it when a value changes, and the bar connects to it:
 
 ```gdscript
 # player.gd
+class_name Player
 extends Node2D
+
+signal health_changed
 
 var health := 100:
 	set(value):
 		health = value
-		_update_bar()
+		health_changed.emit()
 
 var max_health := 100:
 	set(value):
 		max_health = value
-		_update_bar()
-
-func _ready():
-	_update_bar()
-
-func _update_bar():
-	$Bar.value = 100.0 * health / max_health
+		health_changed.emit()
 ```
 
-This works, but the player has to know about everything that shows its health. To add a label or a low-health warning, you edit `player.gd` again. If the bar later uses a third value, that value needs a setter too. Forget it and you get no error, only a bar that shows an old number.
+<!-- given: class Player extends Node: signal health_changed; var health := 100; var max_health := 100 -->
+```gdscript
+# health_bar.gd
+extends ProgressBar
 
-With signals, the player doesn't need to know about the bar. But you still have to declare, emit, and connect a signal for each value, and do the first update yourself.
+@export var player: Player
+
+func _ready():
+	player.health_changed.connect(_update)
+	_update()
+
+func _update():
+	value = 100.0 * player.health / player.max_health
+```
+
+This is good code. The player doesn't know about the bar, and other nodes can use the same signal. But every value needs a setter that emits, and every node that shows it has to connect and do its own first update. If the bar later uses a third value and you forget the setter, you get no error, only a bar that shows an old number.
 
 With xeno, the player only has its values:
 
@@ -92,7 +102,7 @@ player.health.value -= 30     # the bar shows 70
 player.max_health.value = 140 # the bar shows 50
 ```
 
-There is no list of values to keep up to date, so you can't forget one. To show the health in a label too, give the label its own script with an `X.effect`. You don't touch `player.gd`.
+If the bar later uses a third value, make it a state and read it in the function. There is nothing to emit or connect. It does have to be a state, because xeno can't see changes to a plain variable.
 
 ## The Main Functions
 
