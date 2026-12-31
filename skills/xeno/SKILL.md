@@ -1,6 +1,6 @@
 ---
 name: xeno
-description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.from, X.effect, X.each). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs, updates and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.from, X.effect, X.each). Use when a Godot project contains addons/xeno, when the user asks to install or update xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
@@ -13,7 +13,7 @@ xeno is one folder, `addons/xeno/`: a little GDScript and a compiled core.
 
 1. Find the folder with `project.godot`. xeno needs Godot 4.5 or later: look at `config/features` in that file, or run `godot --version`. Stop and say so if it is older.
 2. Find out where the game has to run: on the user's own system, and on each `platform=` in `export_presets.cfg`, if there is one. xeno runs on 64-bit Windows and Linux, Linux on ARM, macOS 15 or later with Apple silicon, and the web. **It does not run on Android, iOS or Macs with an Intel processor.** A macOS preset includes Intel unless its `binary_format/architecture` is `arm64`. If the game needs one of those, tell the user plainly, and only go on if they still want xeno.
-3. If `addons/xeno/` is already there, ask before you replace it. Then close the editor and remove the old folder first.
+3. If `addons/xeno/` is already there, go to [Update](#update) instead.
 4. Run this in the folder with `project.godot`. If the download fails, stop and say so. A copy from the repository does not work, because the compiled core is only in the download.
 
    ```sh
@@ -49,6 +49,20 @@ func _initialize():
 There is no plugin to enable and no autoload to add, so leave `project.godot` alone. Tell the user what you added, and offer to change one value, such as the health behind a bar, as a first step, unless they already asked for a change. Do not convert a project on your own.
 
 If the user wants you to know xeno in later sessions, copy this file into the project where your skills are kept, for example `.claude/skills/xeno/SKILL.md`.
+
+## Update
+
+1. Look at `git status`. If there are changes in `addons/xeno/`, ask before you go on, because the folder will be replaced.
+2. Run this in the folder with `project.godot`. It downloads the newest release, replaces the folder and prints what changed. If it says that xeno was not updated, the folder is as it was: tell the user why.
+
+   ```sh
+   godot --headless --path . -s addons/xeno/update.gd
+   ```
+
+   If there is no `update.gd`, the version is 0.2.0 or older. Ask the user to close the editor, remove the folder, and do steps 4 to 7 of [Install](#install). What changed is then in `addons/xeno/CHANGELOG.md`.
+3. Read "Changed" and "Removed" for the versions after the old one. Search the whole project for each name in them, and change the code as it says.
+4. Do steps 5 and 7 of [Install](#install), and run the tests of the project, if it has any.
+5. Tell the user the old and the new version, what you changed in their code, and to restart the editor if the project is open in it.
 
 ## Use
 

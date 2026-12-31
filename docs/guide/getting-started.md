@@ -25,7 +25,21 @@ The agent adds the folder and checks that xeno works.
 
 If a command-line or CI run then reports that `X` is not declared, Godot has not scanned the new files yet. Open the project in the editor, or run `godot --headless --path . --import` once. In Godot 4.7.2, the first import can crash at its very end, because of a bug in Godot. The files are imported by then, so run it a second time.
 
-To update xeno later, close the project and replace the folder. Do not copy the folder from the repository instead, because the compiled core is only in the download.
+Do not copy the folder from the repository instead, because the compiled core is only in the download.
+
+### Update
+
+A new release can fix a bug that you ran into, but it can also rename something that your game uses. So commit your project first, and then run this in its folder:
+
+```sh
+godot --headless --path . -s addons/xeno/update.gd
+```
+
+This downloads the newest release, shows what changed since yours, and replaces `addons/xeno/`. If something goes wrong on the way, it leaves the folder as it was. If the project is open in the editor, restart the editor afterwards.
+
+Look for "Changed" and "Removed" in what it prints, because those are the parts that may need changes in your code. A coding agent can do all of this for you: "Update xeno, following its skills/xeno/SKILL.md."
+
+If there is no `update.gd` in the folder, you have version 0.2.0 or older. In that case, close the project, delete `addons/xeno/`, and install xeno again as above. To see which version you have later on, print [`X.VERSION`](../reference/api.md#version).
 
 ### Where It Runs
 
