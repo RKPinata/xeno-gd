@@ -1,8 +1,8 @@
 ---
 layout: page
 title: xeno for Godot 4
-titleTemplate: Keep nodes in sync with game state
-description: xeno keeps Godot 4 nodes in sync with your game's state, so you don't need a setter and a signal for every value. You write GDScript, and the core is native.
+titleTemplate: UI that updates itself
+description: xeno is an addon for Godot 4. You write once what a health bar, a label, or a menu shows, and it follows your game from then on, without a setter and a signal for every value.
 sidebar: false
 aside: false
 ---

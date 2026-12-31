@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The same enemy and bar by hand and with xeno. The lines that only one of them
-// needs come loose, fall, and stay where they land.
+// needs come loose, fall, and stay where they land. It happens once without a click,
+// so that a reader who only looks sees both.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Controls from './Controls.vue'
 import { heap } from './heap'
@@ -70,9 +71,12 @@ const layout = computed(() => {
   return { height, lines: lines.map((place) => ({ ...place, wait: falling.indexOf(place) })) }
 })
 
+const READ = 2600 // ms to look at the code by hand before it changes by itself
 let timer: ReturnType<typeof setTimeout> | undefined
+let watcher: IntersectionObserver | undefined
 const swap = () => {
   clearTimeout(timer)
+  watcher?.disconnect() // from now on, only the reader switches
   if (phase.value !== 'hand') { phase.value = 'hand'; return }
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
   phase.value = isStill ? 'xeno' : 'loose'
@@ -86,22 +90,30 @@ let measure: ResizeObserver | undefined
 onMounted(() => {
   measure = new ResizeObserver(() => { width.value = box.value!.clientWidth })
   measure.observe(box.value!)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  watcher = new IntersectionObserver((entries) => {
+    clearTimeout(timer)
+    if (entries.at(-1)!.isIntersecting) timer = setTimeout(swap, READ)
+  }, { threshold: 0.8 })
+  watcher.observe(box.value!)
 })
-onBeforeUnmount(() => { clearTimeout(timer); measure?.disconnect() })
+onBeforeUnmount(() => { clearTimeout(timer); watcher?.disconnect(); measure?.disconnect() })
 
 const count = (which: (line: Line) => boolean) => LINES.filter((line) => !line.code.startsWith('#') && which(line)).length
+const title = computed(() => (isThere.value ? ['With xeno', count((line) => !goes(line))] : ['In plain Godot', count(() => true)]))
 const sentence = computed(() => ({
-  hand: `An enemy and its health bar in plain Godot: ${count(() => true)} lines.`,
+  hand: 'A health bar that follows an enemy, wired by hand.',
   loose: 'The red lines only keep the two in sync.',
   fallen: 'The red lines only keep the two in sync.',
-  xeno: `The same enemy and bar with xeno: ${count((line) => !goes(line))} lines.`,
+  xeno: 'The same bar. It updates whenever a value that it reads changes.',
 }[phase.value]))
 </script>
 
 <template>
   <div>
+    <p class="title"><b>{{ title[0] }}</b> <span>{{ title[1] }} lines</span></p>
     <div ref="box" class="code" :class="[phase, { narrow: isNarrow }]" :style="{ height: `${layout.height}px` }">
-      <p v-for="({ line, x, y, to, wait }, i) in layout.lines" :key="i" :class="{ goes: goes(line) }" :aria-hidden="goes(line) && isThere"
+      <p v-for="({ line, x, y, to, wait }, i) in layout.lines" :key="i" class="line" :class="{ goes: goes(line) }" :aria-hidden="goes(line) && isThere"
         :style="{ transform: isThere ? `translate(${to.x}px, ${to.y}px) rotate(${to.angle}rad)` : `translate(${x}px, ${y}px)`, transitionDelay: isThere && wait >= 0 ? `${wait * 35}ms` : undefined, '--in': `${isThere ? to.x : x}px` }">
         <code v-html="paint(isThere && line.xeno ? line.xeno : line.code)" />
       </p>
@@ -111,12 +123,15 @@ const sentence = computed(() => ({
 </template>
 
 <style scoped>
+.title { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2.5px solid var(--print); font-size: 20px; line-height: 28px; }
+.title b { font-weight: 700; }
+.title span { font-weight: 700; }
 .code { position: relative; font: 500 14px/24px var(--vp-font-family-mono); font-stretch: 80%; font-variant-ligatures: none; }
 .code.narrow { font-size: 12px; }
-p { position: absolute; left: 0; top: 0; transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1); }
+.line { position: absolute; left: 0; top: 0; transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1); }
 code { display: block; font: inherit; white-space: pre; }
-.narrow p:last-child { max-width: calc(100% - var(--in)); }
-.narrow p:last-child code { white-space: normal; padding-left: 16px; text-indent: -16px; }
+.narrow .line:last-child { max-width: calc(100% - var(--in)); }
+.narrow .line:last-child code { white-space: normal; padding-left: 16px; text-indent: -16px; }
 code :deep(b) { font-weight: 800; color: var(--word); }
 code :deep(:is(u, .x)) { text-decoration: none; color: var(--value); }
 code :deep(i) { font-style: normal; color: var(--quiet); }
@@ -130,5 +145,5 @@ code :deep(mark) { background: none; color: inherit; }
 :is(.fallen, .xeno) code :deep(mark) { animation: new 2.6s ease-in; }
 @keyframes new { 0%, 90% { background: var(--x-signal); color: var(--x-ink); } }
 .controls { margin-top: 28px; }
-@media (prefers-reduced-motion: reduce) { p, .fallen .goes { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .line, .fallen .goes { transition: none; } }
 </style>

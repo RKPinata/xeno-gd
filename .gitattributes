@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Windows needs these line ends to run it.
+*.cmd text eol=crlf
