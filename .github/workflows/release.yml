@@ -1,12 +1,13 @@
 name: Release
 
 # Makes the download, with the core for every system. Only for a release: a pull request with
-# [release] in its title, a version tag, and whatever you start by hand. Only a tag publishes it.
+# [release] in its title, and whatever you start by hand. Merging that pull request publishes the
+# version at the top of CHANGELOG.md. No other merge does, so main can be ahead of the release.
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited]
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,22 +17,58 @@ env:
   GODOT_VERSION: "4.7.2"
 
 jobs:
+  # The version to release, or nothing if this is no release.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      new: ${{ steps.find.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            # The commit of a merge does not have the title. GitHub may need a moment to know the pull request.
+            for _ in 1 2 3; do
+              TITLE="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq ".[] | select(.merge_commit_sha == \"$GITHUB_SHA\") | .title")"
+              [ -z "$TITLE" ] || break
+              sleep 5
+            done
+          fi
+          case "$TITLE" in *"[release]"*) ;; *) echo "Not a release: ${TITLE:-no pull request}"; exit ;; esac
+          version="$(grep -m1 '^## ' CHANGELOG.md | sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+) - .*/\1/p')"
+          if [ -z "$version" ]; then
+            echo "::error::The title says [release], but CHANGELOG.md does not start with a version, such as: ## 1.2.3 - 2027-01-31"; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --silent 2> /dev/null; then
+            echo "::error::The title says [release], but $version is out already. Put the new version at the top of CHANGELOG.md"; exit 1
+          fi
+          echo "This is the release of $version"
+          echo "new=$version" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     # An edit only counts if it adds [release] to the title.
     if: >-
-      github.event_name != 'pull_request' || (
-        contains(github.event.pull_request.title, '[release]') && (
+      github.event_name == 'workflow_dispatch' || (
+        needs.version.outputs.new != '' && (
           github.event.action != 'edited' || (
             github.event.changes.title.from != '' &&
             !contains(github.event.changes.title.from, '[release]')
           )
         )
       )
-    # A new push replaces the build of the one before. Here and not for the whole workflow, where
-    # a run that is skipped would stop a build too.
+    # A new push to a pull request replaces the build of the one before. Here and not for the whole
+    # workflow, where a run that is skipped would stop a build too.
     concurrency:
       group: release-${{ github.ref }}-${{ matrix.os }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       matrix:
@@ -114,11 +151,11 @@ jobs:
           name: xeno
           path: xeno
 
-  # A tag such as v0.1.0 puts it on a release. The name stays the same, so that
-  # releases/latest/download/xeno.zip always works.
+  # Makes the tag too, on the merge that this run is for. The name of the file stays the same, so
+  # that releases/latest/download/xeno.zip always works.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    if: github.event_name == 'push'
+    needs: [version, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -129,6 +166,7 @@ jobs:
           name: xeno
           path: xeno
       - run: (cd xeno && zip -r ../xeno.zip addons)
-      - run: gh release create "$GITHUB_REF_NAME" xeno.zip --generate-notes
+      - run: gh release create "v$VERSION" xeno.zip --target "$GITHUB_SHA" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.new }}
