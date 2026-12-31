@@ -5,7 +5,7 @@
   </picture>
 </a>
 
-xeno is an addon for Godot 4. You write once what a health bar, a label or a menu shows, and it follows your game from then on. It is easier to write than signals, harder to get wrong, and about as fast. You write GDScript, and the core is native.
+xeno is an addon for Godot 4. Write what a health bar, a label or a menu shows, and xeno keeps it up to date. It's easy to write, hard to get wrong, and fast. You write GDScript, and the core is native.
 
 <p align="center">
   <a href="https://xeno-gd.vercel.app/"><b>Website</b></a> ·

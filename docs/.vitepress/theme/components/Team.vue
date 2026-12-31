@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One creature for each item of a list, tallest first. Only the one that changed
 // turns red. The others may make room, but nothing of theirs runs.
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import Controls from './Controls.vue'
 import Gdscript from './Gdscript.vue'
 import { useGlide } from './glide'
@@ -64,20 +64,25 @@ const ring = (at: Place) => `${pathOf(outlineOf(at, 6).walk(0, 2 * Math.PI))}Z`
 const marks = ref<Record<string, Mark>>({})
 /** The line of code that is pointed at: it lights up what it made. */
 const pointed = ref<string>()
-const sentence = ref('Six pets, with one node each. Pick one and level it up.')
+const sentence = ref('Each pet has its own node. Click a pet to level it up.')
 const did = { changed: true, now: true }
-const others = () => {
-  const count = pets.value.length - 1
-  return count > 1 ? ` Nothing ran for the other ${count}.` : count ? ' Nothing ran for the other one.' : ''
-}
 
 const levelUp = () => {
   const one = pets.value.find(({ id }) => id === chosen.value)!
   const before = spot(one.id)
   one.level++
   changed.value = one.id
-  marks.value = { sort: did }
-  sentence.value = `${one.name} is now level ${one.level}${spot(one.id) < before ? ' and moves up' : ''}.${others()}`
+  const moved = spot(one.id) < before
+  marks.value = { press: did, level: did, list: { changed: moved, now: true } }
+  sentence.value = moved ? `${one.name} is now level ${one.level} and moves up. It is still the same node.` : `${one.name} is now level ${one.level}, and stays in its place.`
+}
+const tap = async (id: number, button: HTMLElement) => {
+  if (isBusy.value) return
+  chosen.value = id
+  levelUp()
+  // A button that moves up in the page loses the keyboard focus on the way.
+  await nextTick()
+  button.focus({ preventScroll: true })
 }
 const add = () => {
   while (pets.value.some(({ name }) => name === NAMES[made % NAMES.length])) made++ // no two of the same name
@@ -87,8 +92,9 @@ const add = () => {
   cells[i] = pets.value.at(-1)
   jump(3 * i, 3 * i + 1, 3 * i + 2)
   changed.value = one.id
-  marks.value = { list: { changed: true, now: false }, make: did, sort: { changed: true, now: false } }
-  sentence.value = `One new node, for ${one.name}.${others()}`
+  chosen.value = one.id
+  marks.value = { add: did, list: did, make: did, level: did }
+  sentence.value = `${one.name} is new, and so is its node.`
 }
 let timers: ReturnType<typeof setTimeout>[] = []
 onBeforeUnmount(() => timers.forEach(clearTimeout))
@@ -99,7 +105,7 @@ const remove = () => {
   changed.value = undefined
   leaving.value = one.id
   marks.value = { list: did }
-  sentence.value = `${one.name} is removed, and its node is freed.${others()}`
+  sentence.value = `${one.name} is removed, and its node is freed.`
   // It turns red, then it goes, and then the others close the gap.
   const close = () => {
     pets.value = pets.value.filter(({ id }) => id !== one.id)
@@ -116,16 +122,30 @@ const isBusy = computed(() => leaving.value !== undefined)
 
 <template>
   <Gdscript v-model:pointed="pointed" class="script" :marks="marks" :lines="[
+    { code: '# player.gd' },
+    { code: 'var pets := X.state([])' },
+    { code: '' },
+    { code: 'func add_pet(pet: Pet):' },
+    { code: 'pets.value += [pet]', name: 'add', inside: 1 },
+    { code: '' },
     { code: '# pets.gd' },
-    { code: 'var sorted := X.derived(by_level)', name: 'sort' },
+    { code: '@export var player: Player' },
     { code: '' },
     { code: 'func _ready():' },
-    { code: 'X.each(sorted, $Pets, make_card)', name: 'list', inside: true },
+    { code: '# by_level() returns player.pets.value, sorted', inside: 1 },
+    { code: 'X.each(by_level, $Pets, make_card)', name: 'list', inside: 1 },
     { code: '' },
-    { code: 'func make_card(pet):' },
-    { code: 'var card := Card.instantiate()', name: 'make', inside: true },
-    { code: 'card.pet = pet  # follows this pet only', inside: true },
-    { code: 'return card', inside: true },
+    { code: 'func make_card(pet: Pet):' },
+    { code: 'var card := card_scene.instantiate()', name: 'make', inside: 1 },
+    { code: 'card.pet = pet', inside: 1 },
+    { code: 'return card', inside: 1 },
+    { code: '' },
+    { code: '# card.gd' },
+    { code: 'func _ready():' },
+    { code: 'X.effect(', inside: 1 },
+    { code: 'func(): $Level.text = &quot;Lv %d&quot; % pet.level.value', name: 'level', inside: 2 },
+    { code: ')', inside: 1 },
+    { code: 'pressed.connect(func(): pet.level.value += 1)', name: 'press', inside: 1 },
   ]" />
   <Specimen class="picture" :cast="cast" label="The pets, highest level first">
     <template #default="{ width, height }">
@@ -133,8 +153,8 @@ const isBusy = computed(() => leaving.value !== undefined)
       <template v-for="one in order" :key="one.id">
         <template v-for="at in [place(width, height, cells.indexOf(one))]" :key="0">
           <svg v-if="chosen === one.id && leaving !== one.id" aria-hidden="true"><path :d="ring(at)" /></svg>
-          <button type="button" class="pet" :aria-pressed="chosen === one.id" :style="{ left: `${at.x}px`, top: `${at.floor - at.size}px`, width: `${width / across}px`, height: `${at.size + 58}px` }" @click="chosen = one.id">
-            <span class="mark" :class="{ now: changed === one.id || leaving === one.id, changed: true, pointed: pointed === 'list' || pointed === 'make' }"><b>{{ one.name }}</b><br><span :class="{ level: pointed === 'sort' }">{{ leaving === one.id ? 'freed' : `Lv ${one.level}` }}</span></span>
+          <button type="button" class="pet" :aria-label="`${one.name}, level ${one.level}. Level up`" :style="{ left: `${at.x}px`, top: `${at.floor - at.size}px`, width: `${width / across}px`, height: `${at.size + 58}px` }" @click="tap(one.id, $event.currentTarget as HTMLElement)">
+            <span class="mark" :class="{ now: changed === one.id || leaving === one.id, changed: true, pointed: pointed !== undefined && pointed !== 'level' }"><b>{{ one.name }}</b><br><span :class="{ level: pointed === 'level' }">{{ leaving === one.id ? 'freed' : `Lv ${one.level}` }}</span></span>
           </button>
         </template>
       </template>

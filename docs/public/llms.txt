@@ -8,7 +8,7 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 
 ## Guide
 
-- [Introduction](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/introduction.md): what it replaces, and when not to use it
+- [Introduction](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/introduction.md): what it is, and when not to use it
 - [Quick Start](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
 - [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
 - [Derived Values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)

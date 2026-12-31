@@ -51,7 +51,7 @@ const move = (event: KeyboardEvent) => {
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.500 9L10 13.500 14.500 9M3.500 17h13" /></svg>
           Download
         </a>
-        <span class="said" role="status">{{ state === 'copied' ? 'Copied. Paste it into your coding agent.' : state ? 'This page may not copy. The text is selected, so you can copy it yourself.' : '' }}</span>
+        <span class="said" role="status">{{ state === 'copied' ? 'Copied. Paste it into your coding agent.' : state ? 'Your browser blocked the copy. The text is selected, so you can copy it yourself.' : '' }}</span>
       </div>
       <div class="ways">
         <ol :id="`${id}-0`" role="tabpanel" :aria-labelledby="`${id}-tab-0`" :class="{ shut: open !== 0 }">
@@ -74,7 +74,7 @@ const move = (event: KeyboardEvent) => {
 .dark .editor { background: #07110f; }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 18px; border-bottom: 1px solid #3a5850; }
 .tabs { display: flex; gap: 20px; }
-.tabs button { height: 44px; font: inherit; font-size: 15px; font-weight: 700; color: #a9bbb0; border-bottom: 2.5px solid transparent; }
+.tabs button { height: 44px; white-space: nowrap; font: inherit; font-size: 15px; font-weight: 700; color: #a9bbb0; border-bottom: 2.5px solid transparent; }
 .tabs [aria-selected='true'] { color: inherit; border-color: var(--x-signal); }
 .action { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px; font: inherit; font-size: 15px; font-weight: 700; color: var(--x-acid); }
 .home .editor .action { text-decoration: none; }
@@ -95,4 +95,5 @@ b { font-weight: 800; color: var(--x-acid); }
 .links { margin-top: 18px; }
 /* The address stays in one piece. */
 @media (max-width: 607px) { ol { font-size: 12.5px; line-height: 21px; } li { padding-left: 36px; } li::before { width: 22px; } .ways { padding-right: 10px; } }
+@media (max-width: 359px) { .bar { padding: 0 4px 0 14px; } .tabs { gap: 14px; } .tabs button, .action { font-size: 14px; } }
 </style>

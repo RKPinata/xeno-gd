@@ -22,7 +22,7 @@ const FONTS = [/onest-latin-wght-normal/, /bagel-fat-one-latin-400-normal/, /mar
 
 export default defineConfig({
   title: 'xeno',
-  description: 'An addon for Godot 4.5+. Say once what a health bar, a label, or a menu shows, and xeno keeps it up to date. It is easier to write than signals, harder to get wrong, and about as fast.',
+  description: "An addon for Godot 4.5+. Write what a health bar, a label, or a menu shows, and xeno keeps it up to date. It's easy to write, hard to get wrong, and fast.",
   lang: 'en',
   base,
   srcExclude: ['README.md'],
@@ -35,7 +35,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: inline('image/png', '../public/icon-32.png') }],
     ['link', { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: inline('image/svg+xml', '../public/icon.svg') }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
-    ['meta', { name: 'claude:search', content: 'Documentation for xeno, an addon that keeps Godot 4 nodes in sync with game state, written in GDScript on a native core. The home page shows a health bar in plain Godot and with xeno, and steps through what one hit on an enemy does, in the code and in the picture. To install it, give a coding agent the line on the home page. Guides, recipes, an API reference, live diagrams and a small example game.' }],
+    ['meta', { name: 'claude:search', content: 'Documentation for xeno, an addon for Godot 4.5+ that updates nodes when values change. You write GDScript, and the core is native. On the home page, you can hit an enemy, close and open its HUD, step through what runs, and change a list. To install xeno, give a coding agent the line on the home page. There is a guide, recipes, an API reference, live diagrams, and a small example game.' }],
     ['meta', { name: 'theme-color', content: '#d7f04a' }],
   ],
   transformHead: ({ assets }) => FONTS.map((name) => {

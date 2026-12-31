@@ -38,9 +38,11 @@ function record(script: Script, writes: number, next: (value: any) => any) {
 
 const TRAVEL = 480 // ms that a change is on its way. Stage.vue moves it along in this time.
 const PAUSE = 1500 // ms from one step to the next while it plays
+const SHOW = 1000 // and while it shows the first write by itself
 
-/** Steps through what each write does. `isOver` says when there is nothing left to write. */
-export function useSteps(script: Script, next: (value: any) => any, isOver: (values: Values) => boolean) {
+/** Steps through what each write does. `isOver` says when there is nothing left to write.
+ * With `isLive`, there are no steps to take: each write does all of it at once, as it does in a game. */
+export function useSteps(script: Script, next: (value: any) => any, isOver: (values: Values) => boolean, isLive = false) {
   const at = reactive({ write: 0, step: 0 })
   // A change that is on its way has not done anything yet.
   const isMoving = ref(false)
@@ -52,7 +54,7 @@ export function useSteps(script: Script, next: (value: any) => any, isOver: (val
   const taken = computed(() => run.value.steps.slice(0, at.step))
   const landed = computed(() => (isMoving.value ? taken.value.slice(0, -1) : taken.value))
   const valuesAfter = (steps: Step[]): Values => ({ ...run.value.start, ...Object.fromEntries(steps.map((step) => [step.name, step.value])) })
-  const marksOf = (steps: Step[]): Record<string, Mark> => Object.fromEntries(steps.map((step) => [step.name, { changed: step.changed, now: step === taken.value.at(-1) }]))
+  const marksOf = (steps: Step[]): Record<string, Mark> => Object.fromEntries(steps.map((step) => [step.name, { changed: step.changed, now: isLive || step === taken.value.at(-1) }]))
   const values = computed(() => valuesAfter(landed.value))
   const isDone = computed(() => at.step === run.value.steps.length)
   const over = computed(() => isDone.value && isOver(valuesAfter(taken.value)))
@@ -63,8 +65,14 @@ export function useSteps(script: Script, next: (value: any) => any, isOver: (val
     isMoving.value = moves && !matchMedia('(prefers-reduced-motion: reduce)').matches
     if (isMoving.value) timer = setTimeout(() => { isMoving.value = false }, TRAVEL)
   }
+  /** All that a write did, at once. */
+  const land = (write: number) => {
+    go(write, 1, false)
+    at.step = run.value.steps.length
+  }
   const forward = () => {
     if (over.value) go(0, 0, false)
+    else if (isLive) land(at.write + 1)
     else if (isDone.value) go(at.write + 1, 1, false) // the write itself has nowhere to travel from
     else go(at.write, at.step + 1, true)
   }
@@ -78,6 +86,14 @@ export function useSteps(script: Script, next: (value: any) => any, isOver: (val
     forward()
     if (over.value) stop()
     else player = setTimeout(play, PAUSE)
+  }
+  /** Goes through the first write by itself, and stops at what it did last. */
+  const show = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return land(1)
+    isPlaying.value = true
+    forward()
+    if (isDone.value) stop()
+    else player = setTimeout(show, SHOW)
   }
   onBeforeUnmount(() => { clearTimeout(timer); stop() })
 
@@ -99,6 +115,7 @@ export function useSteps(script: Script, next: (value: any) => any, isOver: (val
     isAtStart: computed(() => at.write === 0),
     next: () => { stop(); forward() },
     play: () => (isPlaying.value ? stop() : play()),
+    show,
     back: () => {
       stop()
       if (at.write === 0) return

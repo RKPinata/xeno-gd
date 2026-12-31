@@ -20,19 +20,17 @@ export interface Figure {
   gone?: boolean
   /** Counts the times it was hit: it gives way when this goes up. */
   hits?: number
-  /** Counts the times it ran: its eyes light up when this goes up. */
-  runs?: number
-  /** Which way it faces while they are lit, if not the way of `turn`. */
-  look?: number
-  /** Whether its eyes stay lit, or have a line around them: because they were looked at again, or pointed at. */
+  /** Whether its eyes are lit, or have a line around them: because they were worked out again, or pointed at. */
   lit?: boolean
   asked?: boolean
   pointed?: boolean
 }
-const { cast, curious = 0, label } = defineProps<{
+const { cast, curious = 0, blinks = false, label } = defineProps<{
   cast: (width: number, height: number) => Figure[]
   /** How far the first creature turns towards the pointer, to say it can be touched. */
   curious?: number
+  /** Whether the first creature blinks now and then. */
+  blinks?: boolean
   label: string
 }>()
 
@@ -44,9 +42,9 @@ const size = ref<[number, number]>([840, 500])
 const measured = ref(false) // until then, nothing is where it belongs
 const printed = ref(false)
 const figures = computed(() => cast(...size.value))
-const NEWS = 0.9 // seconds that eyes stay lit, and as long as anything on the page stays coral
+const ROOM = 48 // around the picture, for a creature that is hit or tips over. The canvas has it too, in the styles below.
 
-interface Actor { pose: Pose; speed: { turn: number; fall: number; squash: number; here: number; form: number }; awake: number; fresh: number; seen: Figure }
+interface Actor { pose: Pose; speed: { turn: number; fall: number; squash: number; here: number; form: number }; fresh: number; wince: number; blink: number; seen: Figure }
 let actors: Actor[] = []
 let still = false
 let visible = false
@@ -57,29 +55,34 @@ const pointer = { x: 0, y: 0 }
 const enter = (figure: Figure): Actor => ({
   pose: { x: figure.x, y: figure.y, size: figure.size, level: figure.level ?? 1, was: figure.was ?? figure.level ?? 1, turn: figure.turn ?? 0, nod: 0, fall: figure.down ? 1 : 0, eyes: figure.shut ? 0 : 1, alert: figure.lit ? 1 : 0, asked: figure.asked ? 1 : 0, pointed: 0, squash: 0, here: figure.gone ? 0 : 1, form: printed.value ? 1 : 0 },
   speed: { turn: 0, fall: 0, squash: 0, here: 0, form: 0 },
-  awake: 0,
   fresh: 0,
+  wince: 0,
+  blink: 0,
   seen: figure,
 })
 
 /** Moves one actor on, and says whether it is still on its way. */
 const step = (actor: Actor, figure: Figure, delta: number, isFirst: boolean) => {
   const { pose, speed, seen } = actor
-  if (figure.runs !== seen.runs) actor.awake = NEWS
-  if ((figure.hits ?? 0) > (seen.hits ?? 0) && !still) speed.squash = 7
+  if ((figure.hits ?? 0) > (seen.hits ?? 0) && !still) {
+    // It gives way, turns from where the pointer is, and narrows its eyes.
+    speed.squash = 7
+    speed.turn += Math.abs(pointer.x) > 0.05 ? -4.5 * Math.sign(pointer.x) : 4.5
+    pose.nod = -0.16
+    actor.wince = 0.16
+  }
   if ((figure.level ?? 1) !== (seen.level ?? 1)) actor.fresh = 0.5
   actor.seen = figure
-  actor.awake = Math.max(0, actor.awake - delta)
-  actor.fresh = Math.max(0, actor.fresh - delta)
+  for (const name of ['fresh', 'wince', 'blink'] as const) actor[name] = Math.max(0, actor[name] - delta)
 
   Object.assign(pose, { x: figure.x, y: figure.y, size: figure.size })
   const to = {
     level: figure.level ?? 1,
-    turn: ((actor.awake > 0 ? figure.look : undefined) ?? figure.turn ?? 0) + (isFirst ? pointer.x * curious : 0),
+    turn: (figure.turn ?? 0) + (isFirst ? pointer.x * curious : 0),
     nod: isFirst ? pointer.y * curious * 0.5 : 0,
     fall: figure.down ? 1 : 0,
-    eyes: figure.shut ? 0 : 1,
-    alert: actor.awake > 0 || figure.lit ? 1 : 0,
+    eyes: figure.shut || actor.blink > 0 ? 0 : actor.wince > 0 ? 0.25 : 1,
+    alert: figure.lit ? 1 : 0,
     asked: figure.asked ? 1 : 0,
     pointed: figure.pointed ? 1 : 0,
     squash: 0,
@@ -89,7 +92,7 @@ const step = (actor: Actor, figure: Figure, delta: number, isFirst: boolean) => 
   if (still) {
     // Nothing travels: a creature is where it was, and then where it belongs.
     Object.assign(pose, { ...to, was: figure.was ?? (actor.fresh > 0 ? pose.was : to.level) })
-    return actor.awake > 0 || actor.fresh > 0
+    return actor.fresh > 0
   }
   const drift = (name: 'level' | 'nod' | 'eyes' | 'alert' | 'asked' | 'pointed', rate: number) => { pose[name] += (to[name] - pose[name]) * (1 - Math.exp(-rate * delta)) }
   const spring = (name: keyof Actor['speed'], stiff: number, damp: number) => {
@@ -113,7 +116,7 @@ const step = (actor: Actor, figure: Figure, delta: number, isFirst: boolean) => 
   if (figure.was !== undefined) pose.was += (figure.was - pose.was) * (1 - Math.exp(-22 * delta))
   else if (actor.fresh < 0.25) pose.was += (pose.level - pose.was) * (1 - Math.exp(-7 * delta))
   const left = Math.max(...(['level', 'turn', 'nod', 'fall', 'eyes', 'alert', 'asked', 'pointed', 'squash', 'here', 'form'] as const).map((name) => Math.abs(to[name] - pose[name])), Math.abs((figure.was ?? pose.level) - pose.was), ...Object.values(speed).map((one) => Math.abs(one) / 10))
-  if (left > 0.002 || actor.awake > 0) return true
+  if (left > 0.002 || actor.wince > 0 || actor.blink > 0) return true
   Object.assign(pose, to, { was: figure.was ?? to.level })
   return false
 }
@@ -138,7 +141,7 @@ const draw = () => {
   const style = getComputedStyle(box.value!)
   const ink = (name: string) => style.getPropertyValue(name).trim()
   const [width, height] = size.value
-  press.value!.print(canvas.value!, width, height, actors.map((actor) => actor.pose), { ink: ink('--print'), ground: ink('--skin'), shade: ink('--shade'), deep: ink('--deep'), thin: ink('--thin'), signal: ink('--x-signal'), night: isDark.value })
+  press.value!.print(canvas.value!, width, height, actors.map((actor) => actor.pose), { ink: ink('--print'), ground: ink('--skin'), shade: ink('--shade'), deep: ink('--deep'), thin: ink('--thin'), signal: ink('--x-signal'), night: isDark.value }, ROOM)
   printed.value = true
 }
 const loop = (time: number) => {
@@ -173,6 +176,14 @@ const look = (event: PointerEvent) => {
 }
 const lookAway = () => { pointer.x = pointer.y = 0; wake() }
 
+let blinker: ReturnType<typeof setTimeout> | undefined
+const blink = () => {
+  blinker = setTimeout(() => {
+    if (visible && actors.length) { actors[0].blink = 0.1; wake() }
+    blink()
+  }, 4000 + Math.random() * 4000)
+}
+
 let watchers: { disconnect: () => void }[] = []
 onMounted(() => {
   still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -185,10 +196,12 @@ onMounted(() => {
   measure.observe(box.value!)
   watcher.observe(box.value!)
   watchers = [measure, watcher]
+  if (blinks && !still) blink()
 })
 watch([figures, press, isDark], () => wake(), { flush: 'post' })
 onBeforeUnmount(() => {
   visible = false
+  clearTimeout(blinker)
   cancelAnimationFrame(handle)
   for (const watcher of watchers) watcher.disconnect()
 })
@@ -207,9 +220,9 @@ onBeforeUnmount(() => {
         <path class="ink" :clip-path="`url(#${$.uid}-${i}-ink)`" :d="body" />
         <g v-if="Math.abs(figure.turn ?? 0) < 1.5" class="eyes" :class="{ lit: figure.lit, asked: figure.asked, pointed: figure.pointed }">
           <path class="around" :d="eyes" />
-          <!-- Cut out of the ink, and drawn with it where there is none left. -->
-          <path class="eye" :d="eyes" />
-          <path class="eye cut" :clip-path="`url(#${$.uid}-${i}-ink)`" :d="eyes" />
+          <path class="eye" :class="{ shut: figure.shut }" :d="eyes" />
+          <!-- Shut, they are a line: ink on the skin, and cut out of the ink. -->
+          <path v-if="figure.shut" class="cut" :clip-path="`url(#${$.uid}-${i}-ink)`" :d="eyes" />
         </g>
       </g>
     </svg>
@@ -222,6 +235,7 @@ onBeforeUnmount(() => {
 .specimen { position: relative; isolation: isolate; transition: opacity 0.2s; }
 .waiting { opacity: 0; }
 canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+canvas { inset: -48px; width: calc(100% + 96px); height: calc(100% + 96px); }
 svg { fill: none; stroke-linejoin: round; }
 .edge { stroke: var(--print); }
 .bare { fill: var(--skin); }
@@ -230,8 +244,8 @@ svg { fill: none; stroke-linejoin: round; }
 .around { stroke: none; stroke-width: 11; }
 .asked .around { stroke: var(--x-signal); }
 .pointed .around { stroke: var(--skin); }
-.eye { fill: var(--print); }
+.eye { fill: var(--skin); stroke: var(--print); stroke-width: 6; paint-order: stroke; }
+.eye.shut { fill: var(--print); stroke-width: 2; }
 .cut { fill: var(--skin); }
 .lit .eye { fill: var(--x-signal); }
-:is(.asked, .pointed) .cut { stroke: var(--print); stroke-width: 6; paint-order: stroke; }
 </style>

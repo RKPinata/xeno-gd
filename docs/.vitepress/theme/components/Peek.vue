@@ -27,11 +27,13 @@ defineExpose({ hit, misses })
 </script>
 
 <template>
-  <Specimen :cast="cast" :curious="0.4" label="The enemy looks over the edge of the page">
+  <Specimen :cast="cast" :curious="0.4" blinks label="The enemy looks over the edge of the page">
     <button type="button" class="touch" tabindex="-1" aria-label="Hit the enemy" @click="hit" />
   </Specimen>
 </template>
 
 <style scoped>
+/* It hides behind the bottom edge, so nothing of it shows below that. */
+.specimen { clip-path: inset(-48px -48px 0); }
 .touch { position: absolute; inset: 0; }
 </style>

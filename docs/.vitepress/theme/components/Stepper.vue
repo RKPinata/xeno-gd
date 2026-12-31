@@ -24,8 +24,8 @@ const parts = (text: string) => text.split('`')
 </script>
 
 <template>
-  <div class="stepper" role="group" aria-label="Step through the change" @keydown="arrows">
-    <p class="sentence" role="status"><template v-for="(part, i) in parts(sentence)" :key="i"><code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template></template></p>
+  <div class="stepper" role="group" aria-label="Step through one hit" @keydown="arrows">
+    <p class="sentence" role="status" :aria-live="steps.isPlaying ? 'off' : 'polite'"><template v-for="(part, i) in parts(sentence)" :key="i"><code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template></template></p>
     <!-- The reader steps or watches: once one is chosen, only its own buttons are there. -->
     <div class="buttons">
       <button ref="main" type="button" class="button" @click="steps.isPlaying ? steps.play() : steps.next()">{{ label }}</button>
@@ -37,7 +37,7 @@ const parts = (text: string) => text.split('`')
 </template>
 
 <style scoped>
-.sentence { height: 52px; text-wrap: balance; }
+.sentence { min-height: 52px; text-wrap: balance; }
 .sentence code { font: 600 14px var(--vp-font-family-mono); font-stretch: 80%; }
 .buttons { display: flex; align-items: center; gap: 24px; margin-top: 16px; }
 .button { flex: 0 1 164px; white-space: nowrap; height: 48px; border-radius: 24px; background: var(--print); color: var(--ground); font: inherit; font-weight: 700; }
@@ -45,6 +45,6 @@ const parts = (text: string) => text.split('`')
 .link { padding: 8px 0; margin: -8px 0; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
 .count { min-width: 42px; margin-left: auto; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Below this width a sentence takes three lines, also beside the code. */
-@media (max-width: 1199px) { .sentence { height: 78px; } }
+@media (max-width: 1199px) { .sentence { min-height: 78px; } }
 @media (max-width: 607px) { .buttons { gap: 20px; } }
 </style>
