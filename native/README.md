@@ -18,7 +18,7 @@ Code that looks inside xeno does not work the same: there is no `ReactiveLink` o
 
 ## Work on it
 
-The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. CI only builds and tests the native version if you ask for it, see [below](#build-it-in-ci).
+The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. Build and test on your own machine: CI only does it [for a release](#build-it-for-a-release).
 
 ```sh
 native/build.sh native/build                       # makes native/build/addons/xeno for this machine
@@ -54,12 +54,12 @@ GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse,
 - After any call that may run a script, only indexes are kept, never what they pointed at. Slots are not reused until nothing runs.
 - Values are let go of only after the graph was handed back, because that can run a script too.
 
-## Build it in CI
+## Build it for a release
 
-CI skips the native version, so that small changes stay quick. To build and test it on every system:
+One machine cannot make the downloads for every system, so CI does. It builds, tests and compares them:
 
-- **In a pull request,** put `[native]` in the title, such as `[native] Faster writes`. It builds then, and again after each push. Take it out to stop that.
+- **To publish,** push a tag such as `v0.1.0`.
+- **To try it first,** put `[release]` in the title of a pull request, such as `[release] 0.2.0`. It builds then, and again after each push, but publishes nothing. Take it out to stop that.
 - **For any branch,** start the workflow by hand: `gh workflow run native.yml --ref my-branch`.
-- **For a release,** push a tag such as `v0.1.0`. That also publishes the downloads.
 
-The run has the finished addon as `xeno-native`, to try in a project. The Mac build can wait ten minutes or more for a free machine. You can merge without it.
+The run has the finished addon as `xeno-native`, to try in a project. The Mac build can wait ten minutes or more for a free machine.

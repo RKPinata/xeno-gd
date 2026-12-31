@@ -1,7 +1,7 @@
 name: Native
 
-# Skipped by default. Builds a pull request with [native] in its title, a version tag, and
-# whatever you start by hand.
+# Makes the downloads for every system. Only for a release: a pull request with [release] in its
+# title, a version tag, and whatever you start by hand. Everything else is built and tested locally.
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited]
@@ -17,13 +17,13 @@ env:
 
 jobs:
   build:
-    # An edit only counts if it adds [native] to the title.
+    # An edit only counts if it adds [release] to the title.
     if: >-
       github.event_name != 'pull_request' || (
-        contains(github.event.pull_request.title, '[native]') && (
+        contains(github.event.pull_request.title, '[release]') && (
           github.event.action != 'edited' || (
             github.event.changes.title.from != '' &&
-            !contains(github.event.changes.title.from, '[native]')
+            !contains(github.event.changes.title.from, '[release]')
           )
         )
       )

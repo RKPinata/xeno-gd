@@ -37,7 +37,7 @@ godot --headless --path . -s res://tools/docs/check_snippets.gd
 python3 tools/fuzz/fuzz.py
 ```
 
-CI runs the same checks on every pull request. If you changed something in `native/`, put `[native]` in the title of the pull request to [build and test that too](native/README.md#build-it-in-ci).
+CI runs the same checks on every pull request. It does not build the native version, so if you changed something in `native/`, [build and test that](native/README.md#work-on-it) on your machine.
 
 ## Change the addon
 
