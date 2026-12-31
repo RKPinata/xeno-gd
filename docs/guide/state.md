@@ -12,9 +12,9 @@ extends Node2D
 var health := 100
 ```
 
-A health bar can read `player.health` at any time, but it cannot follow it. When the player takes damage, nothing tells the bar, so the bar keeps showing the old number.
+A health bar can read `player.health` at any time, but a plain variable doesn't tell it about changes. In plain Godot, you would add a setter that emits a signal, and connect the bar to it.
 
-For a value that others should follow, use a **state** instead. A state is an object that holds one value:
+With xeno, you use a **state** instead. A state is an object that holds one value:
 
 ```gdscript
 # player.gd

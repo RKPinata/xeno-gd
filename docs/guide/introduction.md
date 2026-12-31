@@ -2,7 +2,7 @@
 
 ## What is xeno?
 
-xeno is a Godot 4 addon that updates your nodes when your values change. You put a value in `X.state` and use it in `X.effect`. When the value changes, xeno runs that code again.
+xeno is a Godot 4 addon that updates your nodes when your values change. You put a value in `X.state` and use it in `X.effect`. When the value changes, xeno runs that code again. It is easier to write than signals, harder to get wrong, and about as fast.
 
 Attach this to a `Button`:
 
@@ -28,9 +28,7 @@ You should know the basics of Godot: scenes, nodes, and GDScript, including [lam
 
 ## Why xeno?
 
-If one node shows one value, a setter that updates the node is fine. Often a node shows more than one. Take a health bar that shows `health` as a percentage of `max_health`.
-
-In plain Godot, the usual way is a signal. The player emits it when a value changes, and the bar connects to it:
+Take a health bar that shows `health` as a percentage of `max_health`. In plain Godot, the player emits a signal when a value changes, and the bar connects to it:
 
 ```gdscript
 # player.gd
@@ -64,8 +62,6 @@ func _ready():
 func _update():
 	value = 100.0 * player.health / player.max_health
 ```
-
-The player doesn't know about the bar, and other nodes can use the same signal. But every value needs a setter that emits, and every node that shows it has to connect and do its own first update. If the bar later uses a third value and you forget the setter, you get no error, only a bar that shows an old number.
 
 With xeno, the player only has its values:
 
@@ -102,7 +98,15 @@ player.health.value -= 30     # the bar shows 70
 player.max_health.value = 140 # the bar shows 50
 ```
 
-If the bar later uses a third value, make it a state and read it in the function. There is nothing to emit or connect. It does have to be a state, because xeno can't see changes to a plain variable.
+Both versions do the same thing. With signals, you have a few steps to remember:
+
+- Each value needs a setter that emits the signal.
+- Each node that shows the value has to connect to the signal.
+- Each of those nodes has to do a first update.
+
+If you miss one, the bar shows a wrong number and you get no error. With xeno, there is one step to remember: put the value in a state.
+
+xeno is about as fast as [signals you connect yourself](./performance.md), because a change only runs the functions that read the value.
 
 ## The Main Functions
 
@@ -111,10 +115,8 @@ Most code only needs these five:
 - [`X.state`](./state.md) holds a value. You read and write it with `.value`.
 - [`X.derived`](./derived.md) works out a value from other values. It remembers the result until one of them changes.
 - [`X.from`](./from.md) gets a value from another node that may not be there yet, such as the player. You give it a fallback to use when there is no node.
-- [`X.effect`](./effect.md) runs a function now, and again when a value it read changes. Use it to update nodes.
+- [`X.effect`](./effect.md) creates an **effect**: a function that runs now, and again when a value it read changes. Use it to update nodes.
 - [`X.each`](./lists.md) keeps one node for each item in a list.
-
-The docs call the thing that `X.effect` creates an **effect**.
 
 Here is the player with a derived value that says if it is dead:
 

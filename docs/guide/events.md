@@ -93,7 +93,7 @@ Each of the two would do the other's job badly:
 
 - **A value misses events that look the same.** Writing the value that a state already has [is not a change](./state.md#what-counts-as-a-change). With a `last_damage` state, the second of two hits of 10 would play no sound.
 
-- **An event says nothing about the present.** A HUD that is added in the middle of a fight shows the right health at once, because its effect runs when it is created. With only a signal, it would be wrong until the next hit.
+- **An event says nothing about the present.** A HUD that is added in the middle of a fight shows the right health at once, because its effect runs when it is created. With only a signal, you have to do a first update yourself.
 
 ## Send It from the Function That Causes It
 

@@ -4,7 +4,7 @@
 
 A monster gets angry when the player is weak, so it needs the player's health. A health bar can have an `@export` for the player, because both are in the same scene. But monsters are spawned while the game runs, so there is nothing to drag into the inspector.
 
-The usual way around this is to put the player in a group and look it up:
+The code that spawns a monster can give it the player, with `monster.player = player`. If the player is never freed, that is all you need. If the player can be freed and spawned again, every monster needs the new one. You could put the player in a group and look it up:
 
 ```gdscript
 # monster.gd
@@ -14,9 +14,9 @@ var player_health := X.derived(func():
 	return get_tree().get_first_node_in_group("player").health.value)
 ```
 
-This works as long as there is a player, and always the same one. But in a game, nodes come and go. If the player has not spawned yet, this is an error. When the player is freed, the value stays what it was. And when a new player takes its place, the monster does not notice, because the group is not a state.
+The lookup is an error while there is no player. A group is also not a state, so nothing runs the lookup again when the player is replaced. The value stays what it was, and the monster does not notice the new player.
 
-`X.from` takes care of all three:
+`X.from` takes care of both:
 
 ```gdscript
 # monster.gd

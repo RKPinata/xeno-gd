@@ -129,9 +129,7 @@ You read a derived value through `.value`, like a state, but you cannot write to
 
 ## Disable a Button
 
-A dead player cannot take more damage, so the hit button should be disabled. If we did this where the damage is dealt, the heal button would have to enable it again, and so would everything else that heals the player.
-
-However, the rule itself is short: the button is disabled whenever the player is dead. That has to hold at all times, so it is a job for `X.effect` too. Add this to `_ready()`:
+A dead player cannot take more damage, so the hit button should be disabled whenever the player is dead. Add this to `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->

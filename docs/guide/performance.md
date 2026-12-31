@@ -6,7 +6,7 @@ This page starts with the measurements. If you already have an update that takes
 
 ## Next to Plain Godot
 
-A HUD shows 100 values, each in its own label, and one of them changes. In plain Godot, we could do this in two ways. Each value can have a signal of its own that is connected to its label, or the whole HUD can share one signal, which writes every label again. Here is how long one change takes, also for a smaller and a larger HUD:
+A HUD shows 100 values, each in its own label, and one of them changes. In plain Godot, each value can have a signal that updates its own label, or one signal can write every label again. Here is how long one change takes, also for a smaller and a larger HUD:
 
 | | 20 labels | 100 labels | 500 labels |
 | --- | --- | --- | --- |
@@ -14,7 +14,9 @@ A HUD shows 100 values, each in its own label, and one of them changes. In plain
 | A signal for each value, connected to its label | 0.7 µs | 0.7 µs | 0.8 µs |
 | One signal, which writes every label again | 4 µs | 18 µs | 87 µs |
 
-With one signal for everything, the time grows with the HUD, because whenever any value changes, **every** label is written again. With xeno, only the label that reads the value is.
+**xeno is about as fast as signals that update one label.** Another way is one signal that says which value changed. It was measured later, on another machine. With 100 labels, it took 1.20 µs, a signal for each value 1.25 µs, and xeno 1.33 µs.
+
+The last row grows with the HUD, because it writes every label each time.
 
 ## Measurements
 
@@ -63,7 +65,9 @@ Imagine a panel that shows 500 towers, sorted by level, with a row for each. A r
 
 With all rows made again, upgrading, adding, or selling a tower takes almost three frames at 60 frames per second, even though a sale only has to remove one row.
 
-The version by hand sorts and moves the rows when a tower is added or upgraded, but not when one is sold. With `X.each`, the sorted list is a derived value, which is worked out again after each change. That is most of the time for adding and selling, and it is the reason why selling takes longer than by hand. Here, the list is sorted [by keys that are read once](./lists.md#sort-and-filter). With `sort_custom`, an upgrade took 4.1 ms.
+The version by hand sorts and moves the rows when a tower is added or upgraded, but not when one is sold. With `X.each`, the sorted list is a derived value, which is worked out again after each change. That is most of the time for adding and selling, and it is the reason why selling takes longer than by hand. Here, the list for `X.each` is sorted [by keys that are read once](./lists.md#sort-and-filter), and the version by hand uses `sort_custom`. With `sort_custom`, an upgrade with `X.each` took 4.1 ms.
+
+With the same keys, the version by hand is faster. On another machine, an upgrade took 1.8 ms by hand, 2.8 ms with `X.each`, and 62 ms with all rows made again.
 
 An upgrade costs gold, and every row reads the gold for its button. So an upgrade also runs an effect in each of the 500 rows.
 
