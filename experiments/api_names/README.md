@@ -1,6 +1,6 @@
 # Names for a smaller API
 
-A proposal. **Nothing here is in the addon yet**, except where the "Today" column says so.
+A proposal. **Nothing here is in the addon yet**, except where the "Today" column says so. [SPEC.md](SPEC.md) has the exact rules.
 
 `X.sync` has two jobs today: it shows a value of another node, and it runs a function that uses several values. That makes it hard to explain. Here, each role gets one definition and one name.
 
@@ -88,13 +88,12 @@ A value cannot say why it changed. In the prototype, a "Level up!" that followed
 
 - **Whether `X.on_change` can really go.** It is the only one that gives the old value. A signal needs every change to go through a function, and code that writes `health.value` itself sends none.
 - **A new name for `X.sync_each`**, if `X.sync` goes.
-- **Several nodes in one group.** The prototype takes the newest one.
 
 ## Known problems
 
-- **Nodes that are spawned in an effect stop updating when it runs again**, because their own effects belong to it. This is so today, see [Lifetime](../../docs/guide/lifetime.md#nodes-spawned-inside-listeners). It has to be solved before an effect can start a wave.
+- Nodes that are spawned in an effect stop updating when it runs again, because their own effects belong to it. The spec has a new owner rule for this.
 - A typo in the name of a group is not an error. It gives the fallback.
 - The wrong fallback is easy to miss. With `0` above, every monster would be enraged while there is no player.
 - Godot does not say when a node joins or leaves a group while it is in the tree, so `X.from` does not notice.
-- Watching groups makes adding nodes slower. This was not measured for `X.from`.
+- Watching groups makes adding nodes slower: 26 µs for each of 500 nodes in the group, and 2.6 µs for others.
 - The prototype was only tried with the GDScript version.

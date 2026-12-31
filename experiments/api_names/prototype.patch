@@ -1,0 +1,119 @@
+diff --git a/addons/xeno/reactive_runtime.gd b/addons/xeno/reactive_runtime.gd
+index 032c13d..7b4e994 100644
+--- a/addons/xeno/reactive_runtime.gd
++++ b/addons/xeno/reactive_runtime.gd
+@@ -161,8 +161,8 @@ func stop_scope(scope: ReactiveScope) -> void:
+ # passed in, else whatever is running, else the node its callback belongs to.
+ func _adopt(child: ReactiveNode, owner: Node, callback: Callable) -> void:
+ 	var parent: ReactiveNode = active_sub
+-	if owner == null and parent == null:
+-		owner = callback.get_object() as Node
++	if owner == null:
++		owner = maker_of(callback)
+ 	if owner != null:
+ 		parent = _scope_of(owner)
+ 	if parent != null:
+@@ -170,6 +170,17 @@ func _adopt(child: ReactiveNode, owner: Node, callback: Callable) -> void:
+ 		parent.flags |= HAS_CHILD_LISTENER
+ 
+ 
++## The node whose script made a callback, unless what is running should own it: a
++## scope, or a listener made by the same node.
++func maker_of(callback: Callable) -> Node:
++	var maker: Node = callback.get_object() as Node
++	if active_sub == null or maker == null:
++		return maker
++	if active_sub is ReactiveListener:
++		return null if (active_sub as ReactiveListener).fn.get_object() == maker else maker
++	return null
++
++
+ # The listener still runs: a leak is better than a missing feature.
+ func _report_unowned() -> void:
+ 	push_error("This listener has no owner, so nothing stops it automatically. "
+diff --git a/addons/xeno/x.gd b/addons/xeno/x.gd
+index 1b9efc6..28cd6c5 100644
+--- a/addons/xeno/x.gd
++++ b/addons/xeno/x.gd
+@@ -114,8 +114,8 @@ static func sync_each(
+ ## Vararg callables such as [code]some_signal.emit[/code] get no arguments; wrap
+ ## them in a lambda.
+ static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveListener:
+-	if owner == null and runtime.active_sub == null:
+-		owner = callback.get_object() as Node
++	if owner == null:
++		owner = runtime.maker_of(callback)
+ 	var target: Variant = derived(source as Callable) if source is Callable else source
+ 	# Below 0 for a vararg callable with bound arguments.
+ 	var argument_count: int = maxi(callback.get_argument_count(), 0)
+@@ -218,3 +218,70 @@ static func _read(source: Variant) -> Variant:
+ 		return (source as ReactiveDerived).value
+ 	assert(false, "Expected a ReactiveState, a ReactiveDerived or a Callable.")
+ 	return null
++
++
++static func effect(fn: Callable, owner: Node = null) -> ReactiveListener:
++	return sync(fn, owner)
++
++
++static func from(who: Variant, read: Callable, fallback: Variant = null) -> ReactiveDerived:
++	var here: ReactiveState = _members(StringName(who as String)) if (who is String or who is StringName) else _presence(who as Node)
++	return derived(func() -> Variant:
++		for node: Node in here.read():
++			if not node.is_queued_for_deletion():
++				return read.call(node)
++		return fallback)
++
++
++static var _groups: Dictionary[StringName, ReactiveState] = {}
++static var _is_checking: bool = false
++
++
++static func _members(group: StringName) -> ReactiveState:
++	var tree: SceneTree = Engine.get_main_loop() as SceneTree
++	if _groups.is_empty():
++		tree.node_added.connect(_on_node_added)
++		tree.node_removed.connect(_on_node_removed)
++	if not _groups.has(group):
++		_groups[group] = state(tree.get_nodes_in_group(group))
++	return _groups[group]
++
++
++static func _on_node_added(node: Node) -> void:
++	for group: StringName in _groups:
++		if node.is_in_group(group):
++			var list: Array = _groups[group].read()
++			if not list.has(node):
++				_groups[group].write(list + [node])
++	if not _is_checking:
++		_is_checking = true
++		_check_groups.call_deferred()
++
++
++static func _on_node_removed(node: Node) -> void:
++	for group: StringName in _groups:
++		var list: Array = _groups[group].read()
++		if list.has(node):
++			list = list.duplicate()
++			list.erase(node)
++			_groups[group].write(list)
++
++
++# For add_to_group() in _ready(), which comes after node_added.
++static func _check_groups() -> void:
++	_is_checking = false
++	for group: StringName in _groups:
++		var list: Array = _groups[group].read()
++		var now: Array = (Engine.get_main_loop() as SceneTree).get_nodes_in_group(group)
++		if list.size() != now.size() or not now.all(list.has):
++			_groups[group].write(list.filter(now.has) + now.filter(func(n: Node) -> bool: return not list.has(n)))
++
++
++static func _presence(node: Node) -> ReactiveState:
++	if node == null:
++		push_error("X.from was given no node. Is it set in the inspector, and is the variable @onready?")
++		return state([])
++	var here: ReactiveState = state([node])
++	node.tree_exited.connect(func() -> void: here.write([]))
++	node.tree_entered.connect(func() -> void: here.write([node]))
++	return here
