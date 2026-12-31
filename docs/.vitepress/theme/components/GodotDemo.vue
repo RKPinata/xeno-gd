@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The example game, exported from Godot by `npm run demo`. It is 10 MB, so it
+// The example game, exported from Godot by `npm run demo`. It is 11 MB, so it
 // waits for a click. Without the export there is a recording.
 import { withBase } from 'vitepress'
 import { onMounted, ref } from 'vue'
@@ -18,7 +18,7 @@ onMounted(() => {
     <iframe v-if="playing" :src="withBase('/demo/index.html')" title="The example game" allow="fullscreen" />
     <button v-else-if="available" class="poster" type="button" @click="playing = true">
       <img :src="withBase('/example.webp')" alt="The example game: X-shaped enemies on the left, the live reactive graph on the right" width="1200" height="675">
-      <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15L20 12z" /></svg>Play, 10 MB</span>
+      <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15L20 12z" /></svg>Play, 11 MB</span>
     </button>
     <video v-else ref="video" :poster="withBase('/example.webp')" width="1200" height="674" muted loop playsinline controls>
       <source :src="withBase('/example.mp4')" type="video/mp4">
