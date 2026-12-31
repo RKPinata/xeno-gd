@@ -12,13 +12,14 @@ pub extern service Gd {
     @indirect fn same_content(fp: u64, x: Var, y: Var) -> u8
     @indirect fn call_var(fp: u64, mut callable: Var, method: std.ffi.CSize, args: std.ffi.CSize, count: i64, mut result: Var, mut error: CallError)
     @indirect fn stringify(fp: u64, v: Var, mut to: Word)
+    @indirect fn construct(fp: u64, kind: u32, mut to: Var, args: Word, count: i32, mut error: CallError)
+    @indirect fn color_from(fp: u64, on: std.ffi.CSize, args: std.ffi.CSize, mut color: Four, count: i32)
     @indirect fn own_fun(fp: u64, mut to: Fun, args: Word)
     @indirect fn free_fun(fp: u64, mut f: Fun)
     @indirect fn ask_fun(fp: u64, f: Fun, args: std.ffi.CSize, mut answer: i64, count: i32)
     @indirect fn var_to_fun(fp: u64, mut to: Fun, from: std.ffi.CSize)
     @indirect fn owned_var_to_fun(fp: u64, mut to: Fun, mut from: Var)
     @indirect fn fun_to_var(fp: u64, mut to: Var, from: Fun)
-    @indirect fn text_to_var(fp: u64, mut to: Var, text: Word)
     @indirect fn object_to_var(fp: u64, to: std.ffi.CSize, object: Word)
     @indirect fn object_to_own(fp: u64, mut to: Var, object: Word)
     @indirect fn make_object(fp: u64, name: std.ffi.CSize) -> std.ffi.CSize
@@ -58,6 +59,10 @@ pub extern service Gd {
 @repr(C) @derive(Copy)
 pub struct Word { w: u64 }
 
+/// A Godot Color.
+@repr(C) @derive(Copy)
+pub struct Four { a: u64, b: u64 }
+
 @repr(C) @derive(Copy)
 pub struct CallError { error: u32, argument: i32, expected: i32 }
 
@@ -85,7 +90,9 @@ pub struct Api {
     var_to_fun: u64,
     fun_to_var: u64,
     object_to_var: u64,
-    text_to_var: u64,
+    construct: u64,
+    /// `Color.from_string`
+    color_from: u64,
     ref_set: u64,
     make_object: u64,
     set_instance: u64,
@@ -118,6 +125,13 @@ pub struct Api {
     n_int: u64,
     n_float: u64,
     n_string: u64,
+    n_vector2: u64,
+    n_vector2i: u64,
+    n_vector3: u64,
+    n_vector3i: u64,
+    n_color: u64,
+    n_string_name: u64,
+    n_node_path: u64,
     n_derived: u64,
     n_derived_node: u64,
     n_listener: u64,

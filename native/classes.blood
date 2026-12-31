@@ -3,7 +3,9 @@
 /// ReactiveNode                 flags, deps, subs, id. Scripts make these for a ReactiveSystem
 ///   ReactiveState              read(), write(), pending_value. Scripts extend this for types of their own
 ///     ReactiveAny              value
-///       ReactiveBool, ReactiveInt, ReactiveFloat, ReactiveString: the same `value`, with a type
+///       ReactiveBool, ReactiveInt, ReactiveFloat, ReactiveString, ReactiveVector2, ReactiveVector2i,
+///       ReactiveVector3, ReactiveVector3i, ReactiveColor, ReactiveStringName, ReactiveNodePath:
+///                              the same `value`, with a type
 ///   ReactiveListener           active, stop()
 ///   ReactiveScope              active, stop(), run(fn)
 ///   ReactiveDerivedNode        what `get_active()` returns inside a getter
@@ -101,6 +103,24 @@ priv fn new_object(at: u64, class: u64, cell: u64) -> Word needs { std.Unsafe, G
     Word { w: made }
 }
 
+/// The class of a state that starts with a value of this type.
+priv fn class_for(at: u64, kind: u32) -> u64 needs { std.Unsafe } {
+    match kind {
+        T_BOOL => api(at).n_bool,
+        T_INT => api(at).n_int,
+        T_FLOAT => api(at).n_float,
+        T_STRING => api(at).n_string,
+        T_VECTOR2 => api(at).n_vector2,
+        T_VECTOR2I => api(at).n_vector2i,
+        T_VECTOR3 => api(at).n_vector3,
+        T_VECTOR3I => api(at).n_vector3i,
+        T_COLOR => api(at).n_color,
+        T_STRING_NAME => api(at).n_string_name,
+        T_NODE_PATH => api(at).n_node_path,
+        _ => api(at).n_any,
+    }
+}
+
 /// A Variant that holds the object of `n`, which is made if there is none. It is ours to free or give away.
 pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     if n == 0 { return NIL }
@@ -119,13 +139,7 @@ pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
     }
     if g.it.nodes[n].obj == 0 {
         let class = match g.it.nodes[n].kind {
-            .State => match g.it.nodes[n].holds.to_u32() {
-                T_BOOL => api(at).n_bool,
-                T_INT => api(at).n_int,
-                T_FLOAT => api(at).n_float,
-                T_STRING => api(at).n_string,
-                _ => api(at).n_any,
-            },
+            .State => class_for(at, g.it.nodes[n].holds.to_u32()),
             .Listener => api(at).n_listener,
             .Scope => api(at).n_scope,
             _ => api(at).n_node,
@@ -180,7 +194,7 @@ pub fn set_state(at: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, coun
     let (at, me, args, error) = (at.to_u64(), me.to_u64(), args.to_u64(), error.to_u64())
     provide { std.Unsafe } { provide { Gd } {
         if !counted(count, 1, error) { return }
-        let refused = write_state_from(at, me, var_at(argument(args, 0)))
+        let refused = write_state_from(at, me, argument(args, 0))
         if refused != 0 {
             // GDScript then stops the function that wrote it, with an error that names the line.
             put32(error, 2)
@@ -193,14 +207,15 @@ pub fn set_state(at: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, coun
 pub fn set_state_ptr(at: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, result: std.ffi.CSize) {
     let (at, me, args) = (at.to_u64(), me.to_u64(), args.to_u64())
     provide { std.Unsafe } { provide { Gd } {
-        if write_state_from(at, me, var_at(argument(args, 0))) != 0 { complain(at, c"A state keeps the type it started with. This value does not fit, so it was not written.") }
+        if write_state_from(at, me, argument(args, 0)) != 0 { complain(at, c"A state keeps the type it started with. This value does not fit, so it was not written.") }
     } }
 }
-/// Every write comes through here. If `v` does not fit a state that holds one type, returns that
+/// Every write comes through here. If the Variant at `from` does not fit a state that holds one type, returns that
 /// type and changes nothing. Scripts are told the type of `value` and do not check it again, so
 /// nothing else may ever get in, also not through a method of the base class.
 @inline
-priv fn write_state_from(at: u64, me: u64, v: Var) -> u32 needs { std.Unsafe, Gd } {
+priv fn write_state_from(at: u64, me: u64, from: u64) -> u32 needs { std.Unsafe, Gd } {
+    let v = var_at(from)
     let .Some(ticket) = open(at) else { return 0 }
     let g = Graph.wake(at, move ticket)
     let n = node_at(me)
@@ -211,29 +226,59 @@ priv fn write_state_from(at: u64, me: u64, v: Var) -> u32 needs { std.Unsafe, Gd
         return 0
     }
     close(move g)
-    write_converted(at, me, v, holds)
+    write_converted(at, me, from, holds)
 }
 
 @inline(never)
-priv fn write_converted(at: u64, me: u64, v: Var, holds: u32) -> u32 needs { std.Unsafe, Gd } {
-    let converted = convert(at, v, holds)
+priv fn write_converted(at: u64, me: u64, from: u64, holds: u32) -> u32 needs { std.Unsafe, Gd } {
+    let converted = convert(at, from, holds)
     if converted.kind != holds { return holds }
-    let refused = write_state_from(at, me, converted)
+    if open(at) is .Some(ticket) {
+        let g = Graph.wake(at, move ticket)
+        g.write_state(node_at(me), converted)
+        close(move g)
+    }
     if !converted.is_plain() { Gd.free_var(api(at).free_var, mut converted) }
-    refused
+    0
 }
 
-/// `v` as another type, if GDScript would convert it in `var x: int = v`. Null if not. It is ours to free.
+/// The Variant at `from` as another type, if Godot would convert it when a script writes it to a
+/// variable of an object, as in `player.health = v` with `var health: int`. Null if not. It is ours to free.
 @inline(never)
-priv fn convert(at: u64, v: Var, to: u32) -> Var needs { std.Unsafe, Gd } {
-    if v.kind == T_STRING_NAME || v.kind == T_NODE_PATH {
-        if to != T_STRING { return NIL }
-        let (text, made) = (Word { w: 0 }, NIL)
-        Gd.stringify(api(at).stringify, v, mut text)
-        Gd.text_to_var(api(at).text_to_var, mut made, text)
-        Gd.free_word(api(at).free_text, mut text)
-        return made
-    }
+priv fn convert(at: u64, from: u64, to: u32) -> Var needs { std.Unsafe, Gd } {
+    if to <= T_FLOAT { return convert_number(var_at(from), to) }
+    if to == T_COLOR && is_text(var_at(from).kind) { return color_from(at, var_at(from)) }
+    // What Godot does there itself. If nothing fits, this leaves a null.
+    let (made, error) = (NIL, CallError { error: 0, argument: 0, expected: 0 })
+    Gd.construct(api(at).construct, to, mut made, Word { w: from }, 1, mut error)
+    made
+}
+
+priv fn is_text(kind: u32) -> bool { kind == T_STRING || kind == T_STRING_NAME || kind == T_NODE_PATH }
+
+/// The color with this name or code. Null if there is none: Godot would print an error and take black.
+priv fn color_from(at: u64, v: Var) -> Var needs { std.Unsafe, Gd } {
+    let text = Word { w: 0 }
+    Gd.stringify(api(at).stringify, v, mut text)
+    // Two addresses, then the text and the color to give back if it cannot be read: -1 four times,
+    // which no text stands for.
+    let block = Gd.alloc(api(at).alloc, address(40)).to_u64()
+    put_address(block, block + 16)
+    put_address(block + WIDTH, block + 24)
+    put(block + 16, text.w)
+    put(block + 24, NO_COLOR)
+    put(block + 32, NO_COLOR)
+    let color = Four { a: 0, b: 0 }
+    Gd.color_from(api(at).color_from, address(0), address(block), mut color, 2)
+    Gd.free(api(at).free, address(block))
+    Gd.free_word(api(at).free_text, mut text)
+    if color.a == NO_COLOR { NIL } else { Var { kind: T_COLOR, pad: 0, a: color.a, b: color.b } }
+}
+
+/// -1.0 twice, in 32 bits each.
+priv const NO_COLOR: u64 = 0xbf80_0000_bf80_0000
+
+priv fn convert_number(v: Var, to: u32) -> Var {
     let whole = 0i64
     let real = 0.0f64
     match v.kind {
@@ -321,6 +366,11 @@ const T_BOOL: u32 = 1
 const T_INT: u32 = 2
 const T_FLOAT: u32 = 3
 const T_STRING: u32 = 4
+const T_VECTOR2: u32 = 5
+const T_VECTOR2I: u32 = 6
+const T_VECTOR3: u32 = 9
+const T_VECTOR3I: u32 = 10
+const T_COLOR: u32 = 20
 const T_STRING_NAME: u32 = 21
 const T_NODE_PATH: u32 = 22
 
@@ -525,7 +575,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
             let made = g.add_node(.State, MUTABLE)
             let first = var_at(argument(args, 0))
             g.it.nodes[made].value = own(at, first)
-            g.it.nodes[made].holds = if first.kind <= T_STRING { first.kind.to_u8() } else { 0 }
+            g.it.nodes[made].holds = if class_for(at, first.kind) == api(at).n_any { 0 } else { first.kind.to_u8() }
             g.object_of(made)
         },
         .Scope => {
@@ -834,6 +884,11 @@ priv fn add_class_with(s: Setup, label: u64, parent: u64, free: u64, text: u64, 
     Gd.four(Gd.find(s.find, c"classdb_register_extension_class4").to_u64(), address(s.lib), address(label), address(parent), address(l.start))
 }
 
+/// The types that have a class of their own.
+priv const TYPED: [u32; 11] = [
+    T_BOOL, T_INT, T_FLOAT, T_STRING, T_VECTOR2, T_VECTOR2I, T_VECTOR3, T_VECTOR3I, T_COLOR, T_STRING_NAME, T_NODE_PATH,
+]
+
 @export("xeno_start")
 pub fn start(at: std.ffi.CSize, level: u32) {
     let at = at.to_u64()
@@ -878,7 +933,8 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         add_method(s, a.n_any, set_value, at, code(.SetState), code(.SetStatePtr), F_NORMAL, T_NIL, s.a_value, NOTHING)
         add_property(s, a.n_any, c"value", T_NIL, get_value, set_value)
         // Godot looks for `value` in these first, so scripts see its real type.
-        for (class, holds) in [(a.n_bool, T_BOOL), (a.n_int, T_INT), (a.n_float, T_FLOAT), (a.n_string, T_STRING)] {
+        for holds in TYPED {
+            let class = class_for(at, holds)
             add_class(s, class, a.n_any, free, state_text)
             // Only ever called with Variants: see `add_op`.
             add_method(s, class, get_value, at, code(.GetState), 0, F_VARARG | F_NORMAL, NOTHING, 0, holds)
@@ -953,7 +1009,9 @@ pub fn finish(at: std.ffi.CSize, level: u32) {
     provide { std.Unsafe } { provide { Gd } {
         let a = api(at)
         let drop_class = Gd.find(a.find, c"classdb_unregister_extension_class").to_u64()
-        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
+        // Those that extend another one first.
+        for holds in TYPED { Gd.two(drop_class, address(a.lib), address(class_for(at, holds))) }
+        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_any, a.n_state, a.n_node] {
             Gd.two(drop_class, address(a.lib), address(class))
         }
     } }
@@ -1011,7 +1069,8 @@ pub fn init(find: std.ffi.CSize, lib: std.ffi.CSize, out: std.ffi.CSize) -> u8 {
             var_to_fun: Gd.tool(from_var, T_CALLABLE).to_u64(),
             fun_to_var: Gd.tool(to_var, T_CALLABLE).to_u64(),
             object_to_var: Gd.tool(to_var, T_OBJECT).to_u64(),
-            text_to_var: Gd.tool(to_var, T_STRING).to_u64(),
+            construct: Gd.find(find, c"variant_construct").to_u64(),
+            color_from: Gd.method(method_of, T_COLOR, address(name(find, c"from_string")), 3755044230).to_u64(),
             ref_set: Gd.find(find, c"ref_set_object").to_u64(),
             make_object: Gd.find(find, c"classdb_construct_object2").to_u64(),
             set_instance: Gd.find(find, c"object_set_instance").to_u64(),
@@ -1041,6 +1100,13 @@ pub fn init(find: std.ffi.CSize, lib: std.ffi.CSize, out: std.ffi.CSize) -> u8 {
             n_int: name(find, c"ReactiveInt"),
             n_float: name(find, c"ReactiveFloat"),
             n_string: name(find, c"ReactiveString"),
+            n_vector2: name(find, c"ReactiveVector2"),
+            n_vector2i: name(find, c"ReactiveVector2i"),
+            n_vector3: name(find, c"ReactiveVector3"),
+            n_vector3i: name(find, c"ReactiveVector3i"),
+            n_color: name(find, c"ReactiveColor"),
+            n_string_name: name(find, c"ReactiveStringName"),
+            n_node_path: name(find, c"ReactiveNodePath"),
             n_derived: name(find, c"ReactiveDerived"),
             n_derived_node: name(find, c"ReactiveDerivedNode"),
             n_listener: name(find, c"ReactiveListener"),

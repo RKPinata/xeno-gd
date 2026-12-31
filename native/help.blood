@@ -4,14 +4,14 @@ namespace xeno_core
 
 pub fn load_help(find: u64) needs { std.Unsafe, Gd } {
     let load = Gd.find(find, c"editor_help_load_xml_from_utf8_chars_and_len").to_u64()
-    for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
+    for xml in [STATE, ANYTHING, INT, FLOAT, BOOL, STRING, VECTOR2, VECTOR2I, VECTOR3, VECTOR3I, COLOR, STRING_NAME, NODE_PATH, DERIVED, LISTENER, SCOPE, NODE, DERIVED_NODE, CORE, SYSTEM] { Gd.load_help(load, xml) }
 }
 
 priv const STATE: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 <class name="ReactiveState" inherits="ReactiveNode">
 	<brief_description>State that listeners can follow. Create one with [method X.state].</brief_description>
 	<description>
-		This is what all states have in common. The class that [method X.state] picks adds [code]value[/code]: [ReactiveInt], [ReactiveFloat], [ReactiveBool] and [ReactiveString] hold one type, [ReactiveAny] holds anything.
+		This is what all states have in common. The class that [method X.state] picks adds [code]value[/code]: [ReactiveInt], [ReactiveFloat], [ReactiveBool], [ReactiveString], [ReactiveVector2], [ReactiveVector2i], [ReactiveVector3], [ReactiveVector3i], [ReactiveColor], [ReactiveStringName] and [ReactiveNodePath] hold one type, [ReactiveAny] holds anything.
 		For a type of your own, extend this class:
 		[codeblock]
 		class EnemyState extends ReactiveState:
@@ -125,10 +125,129 @@ priv const STRING: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
 		[codeblock]
 		var title: ReactiveString = X.state("Slime")
 		[/codeblock]
-		Write the class down like this, and the editor knows what [member value] is. Numbers and booleans are converted when you write them. Anything else that does not fit is an error and changes nothing.
+		Write the class down like this, and the editor knows what [member value] is. A [StringName] or [NodePath] is converted when you write it. Anything else that does not fit is an error and changes nothing.
 	</description>
 	<members>
 		<member name="value" type="String" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const VECTOR2: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveVector2" inherits="ReactiveAny">
+	<brief_description>State that only holds a [Vector2]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var target: ReactiveVector2 = X.state(Vector2.ZERO)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Writing one component, as in [code]target.value.x = 5[/code], is a change. A [Vector2i] is converted when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="Vector2" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const VECTOR2I: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveVector2i" inherits="ReactiveAny">
+	<brief_description>State that only holds a [Vector2i]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var cell: ReactiveVector2i = X.state(Vector2i.ZERO)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Writing one component, as in [code]cell.value.x = 5[/code], is a change. A [Vector2] loses its fraction when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="Vector2i" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const VECTOR3: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveVector3" inherits="ReactiveAny">
+	<brief_description>State that only holds a [Vector3]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var target: ReactiveVector3 = X.state(Vector3.ZERO)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Writing one component, as in [code]target.value.x = 5[/code], is a change. A [Vector3i] is converted when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="Vector3" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const VECTOR3I: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveVector3i" inherits="ReactiveAny">
+	<brief_description>State that only holds a [Vector3i]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var cell: ReactiveVector3i = X.state(Vector3i.ZERO)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Writing one component, as in [code]cell.value.x = 5[/code], is a change. A [Vector3] loses its fraction when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="Vector3i" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const COLOR: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveColor" inherits="ReactiveAny">
+	<brief_description>State that only holds a [Color]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var tint: ReactiveColor = X.state(Color.WHITE)
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. Writing one component, as in [code]tint.value.a = 0.5[/code], is a change. The name or code of a color, such as [code]"red"[/code] or [code]&quot;#ff0000&quot;[/code], is converted when you write it, and so is a number such as [code]0xff0000ff[/code]. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="Color" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const STRING_NAME: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveStringName" inherits="ReactiveAny">
+	<brief_description>State that only holds a [StringName]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var animation: ReactiveStringName = X.state(&amp;"idle")
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. A [String] or [NodePath] is converted when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="StringName" setter="set_value" getter="get_value">
+			See [member ReactiveAny.value].
+		</member>
+	</members>
+</class>
+"#
+
+priv const NODE_PATH: str = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<class name="ReactiveNodePath" inherits="ReactiveAny">
+	<brief_description>State that only holds a [NodePath]. Create one with [method X.state].</brief_description>
+	<description>
+		[codeblock]
+		var target: ReactiveNodePath = X.state(^"Player")
+		[/codeblock]
+		Write the class down like this, and the editor knows what [member value] is. A [String] or [StringName] is converted when you write it. Anything else that does not fit is an error and changes nothing.
+	</description>
+	<members>
+		<member name="value" type="NodePath" setter="set_value" getter="get_value">
 			See [member ReactiveAny.value].
 		</member>
 	</members>

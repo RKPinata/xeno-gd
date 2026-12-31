@@ -111,8 +111,8 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
 - **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.sync` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
 - **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
-- **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
-- **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
+- **A state keeps the type it starts with**, if that is a number, a boolean, text, a vector or a color. `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
+- **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are named the same way, for `float`, `bool`, `String`, `Vector2`, `Vector2i`, `Vector3`, `Vector3i`, `Color`, `StringName` and `NodePath`. There is none for arrays, dictionaries, objects and the rest: those are a `ReactiveAny`.
 - **Spawn nodes in `X.on_change`, not in `X.sync`.** Listeners made while a sync runs stop the next time it runs.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
 - **Write from the main thread if anything listens.** Listeners only run there. From another thread, use `state.set_deferred("value", result)`.

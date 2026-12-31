@@ -228,7 +228,7 @@ health.value = "full"   # Parse error.
 health -= 10            # Parse error: .value is missing.
 ```
 
-This is possible because **a state that starts as a number, a boolean, or text keeps that type**. `X.state` picks the class from the first value:
+This is possible because **a state that starts as one of the types below keeps that type**. `X.state` picks the class from the first value:
 
 | First value | Class | `.value` |
 | --- | --- | --- |
@@ -236,6 +236,13 @@ This is possible because **a state that starts as a number, a boolean, or text k
 | `X.state(1.5)` | `ReactiveFloat` | `float` |
 | `X.state(false)` | `ReactiveBool` | `bool` |
 | `X.state("")` | `ReactiveString` | `String` |
+| `X.state(Vector2.ZERO)` | `ReactiveVector2` | `Vector2` |
+| `X.state(Vector2i.ZERO)` | `ReactiveVector2i` | `Vector2i` |
+| `X.state(Vector3.ZERO)` | `ReactiveVector3` | `Vector3` |
+| `X.state(Vector3i.ZERO)` | `ReactiveVector3i` | `Vector3i` |
+| `X.state(Color.WHITE)` | `ReactiveColor` | `Color` |
+| `X.state(&"idle")` | `ReactiveStringName` | `StringName` |
+| `X.state(^"Player")` | `ReactiveNodePath` | `NodePath` |
 | `X.state()` and every other type | `ReactiveAny` | `Variant`: it can hold anything |
 
 With `:=`, the state is the same, and it keeps its type as well. Only the editor does not know its class.
@@ -256,6 +263,17 @@ So the first value matters:
 - **Start with `100.0` if the value can have a fraction.** With `X.state(100)`, `health.value *= 0.5` loses it.
 
 - **Start with `X.state()` if the value can be missing.** It holds `null` until you write to it, and takes any type.
+
+The other types work the same way. A state converts what Godot can turn into its type, and anything else is an error:
+
+| State | Also takes |
+| --- | --- |
+| `String`, `StringName`, `NodePath` | Each other, as the same text |
+| `Vector2`, `Vector3` | `Vector2i`, `Vector3i` |
+| `Vector2i`, `Vector3i` | `Vector2`, `Vector3`, without the fraction: `(-2.7, 2.7)` becomes `(-2, 2)` |
+| `Color` | The name or code of a color, such as `"red"` or `"#ff0000"`, and a number such as `0xff0000ff` |
+
+Text that is not a color is an error too, and the state keeps the color it had.
 
 ### A Type of Your Own
 

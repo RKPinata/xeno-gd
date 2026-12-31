@@ -102,7 +102,9 @@ You can rename a variable later. As long as its name in the file stays the same,
 
 If you want a save as text, for example to send it to a server, use `JSON.stringify(JSON.from_native(get_values()))` and load it with `set_values(JSON.to_native(JSON.parse_string(text)))`. This writes the type next to each value, so all of them stay as they were.
 
-Plain JSON, such as `{"health": 90}`, has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. But a number **inside** an array or dictionary stays `90.0`, because the state converts only the value that it holds itself. Use `int()` on such numbers before you pass them on. Vectors and colors come back as text.
+Plain JSON, such as `{"health": 90}`, has no whole numbers, so Godot reads `90` as `90.0`. A state that [started as a whole number](./state.md#when-another-type-is-written) turns it back into `90`. But a number **inside** an array or dictionary stays `90.0`, because the state converts only the value that it holds itself. Use `int()` on such numbers before you pass them on.
+
+Vectors and colors come back as text such as `"(1.0, 0.0, 0.0, 1.0)"`. A state that started as a vector or a color does not take that: the write is an error, and `set_values` stops there, before the values that follow. So save a color as `tint.value.to_html()`, which its state turns back into a color. Save a vector as an array of its numbers, and make a vector of them again when you load.
 
 If a file comes from a server or can be edited by players, also read each value into a typed variable first. Text where a number should be is then an error at that line, before anything is loaded:
 
