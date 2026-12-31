@@ -14,7 +14,7 @@ A `Variant` can hold 38 types besides `null`:
 
 An `Object` type would not say which class it holds. [A class of your own](docs/guide/state.md#a-type-of-your-own) does, and it works for every type in this table today.
 
-**The types that are done go out together, in the next release.** A new type is [a breaking change](SPEC.md#breaking-changes): `X.state(Vector2.ZERO)` could hold `null` in 0.1.0, and cannot any more. This way, it happens to users once.
+**The types that are done came out together, in 0.2.0.** A new type is [a breaking change](SPEC.md#breaking-changes): `X.state(Vector2.ZERO)` could hold `null` in 0.1.0, and cannot any more. This way, it happened to users once.
 
 ## Next: Arrays and Dictionaries
 

@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.0 - 2026-12-31
 
 ### Added
 
@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Removed
 
 - `X.on_change`. It mixed two things: [values and events](docs/guide/events.md). To keep something matching a value, use `X.effect`, which also runs at the start. For something that happens once, such as a sound, send a Godot signal from the function that causes it. If you need the old value, [remember it](docs/guide/events.md#compare-with-the-last-value).
-- The version in pure GDScript. Only the one with the native core is left, so xeno does not run on phones and Macs with an Intel processor for now. The API is the same.
+- The version in pure GDScript. Only the one with the native core is left, so xeno does not run on phones and Macs with an Intel processor for now.
 
 ### Fixed
 
