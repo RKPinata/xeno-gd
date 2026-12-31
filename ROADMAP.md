@@ -54,7 +54,7 @@ Measured in Godot 4.7.2 by writing to a typed `value`. Everything else is an err
 | `StringName` | `String`, `NodePath` |
 | `NodePath` | `String`, `StringName` |
 
-**Watch out for `Color`.** Text that is not a color becomes black, without an error. Plain JSON saves a color as such text, so loading it would turn it black. The GDScript version cannot prevent this, because Godot converts the text before xeno sees it. The native version should refuse text and numbers, as it already refuses text for a number, and the docs should say so.
+**Watch out for `Color`.** For text that is not a color, Godot prints an error, but the state still turns black. Plain JSON saves a color as such text, so loading it does this. The GDScript version cannot prevent this, because Godot converts the text before xeno sees it. The native version should refuse text and numbers, as it already refuses text for a number, and the docs should say so.
 
 ## Step 2: Names and 3D Grids
 
