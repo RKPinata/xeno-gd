@@ -65,7 +65,7 @@ func _update():
 	value = 100.0 * player.health / player.max_health
 ```
 
-This is good code. The player doesn't know about the bar, and other nodes can use the same signal. But every value needs a setter that emits, and every node that shows it has to connect and do its own first update. If the bar later uses a third value and you forget the setter, you get no error, only a bar that shows an old number.
+The player doesn't know about the bar, and other nodes can use the same signal. But every value needs a setter that emits, and every node that shows it has to connect and do its own first update. If the bar later uses a third value and you forget the setter, you get no error, only a bar that shows an old number.
 
 With xeno, the player only has its values:
 
