@@ -216,15 +216,13 @@ X.sync(func():
 		X.sync(func(): $Shop/Gold.text = str(gold.value)))
 ```
 
-A listener created while another one runs **belongs to it**. When the outer listener runs again or stops, the inner one is stopped first. Otherwise, every time the shop opens there would be one more listener for the gold.
+A listener that a node creates while another one of its listeners runs **belongs to that one**. When the outer listener runs again or stops, the inner one is stopped first. Otherwise, every time the shop opens there would be one more listener for the gold.
 
 While the shop is open, a change of `gold` runs only the inner listener. Closing the shop runs the outer listener, which stops the inner one.
 
 When both have cleanups, those of the inner listeners run first, newest first, then the outer one's. If the outer listener is running again, its function runs after that.
 
-::: warning
-Adding a node to the tree inside a listener runs the node's `_ready` there, so listeners that it creates belong to the running listener. Before you spawn nodes from a listener, see [Nodes Spawned Inside Listeners](./lifetime.md#nodes-spawned-inside-listeners).
-:::
+This does not hold for another node. If a listener spawns an enemy, the listeners in the enemy's `_ready` belong to the enemy, and go on when the outer listener runs again. See [Nodes Spawned Inside Listeners](./lifetime.md#nodes-spawned-inside-listeners).
 
 ## Remember Something Between Runs
 

@@ -38,7 +38,7 @@ var listener: ReactiveListener = scope.run(func():
 
 ## The Owner of a Scope
 
-A scope gets its owner by the same [three rules](./lifetime.md#the-three-owner-rules) as a listener. The scope in our first example has a function that uses `score` and `$Score`, so by rule 3 it also stops when the node is freed.
+A scope gets its owner by the same [rules](./lifetime.md#the-four-owner-rules) as a listener. The scope in our first example has a function that uses `score` and `$Score`, so by rule 3 it also stops when the node is freed.
 
 The difference is that a scope may have no owner, which is not an error. As long as something is in it, it then lives until you call `stop()`, even if you no longer keep a reference to it.
 
@@ -67,7 +67,7 @@ func _exit_tree():
 	_scope.stop()
 ```
 
-The listener runs when it is created, so the label is up to date as soon as the node is back. We pass `self` because `_enter_tree()` may be called while a listener is running, for example one that adds this node to the tree. By [rule 2](./lifetime.md#_2-whatever-is-running), the scope would then belong to that listener.
+The listener runs when it is created, so the label is up to date as soon as the node is back. We pass `self` because `_enter_tree()` may be called while another scope is running, for example one that adds this node to the tree. By [rule 2](./lifetime.md#_2-the-scope-that-is-running), our scope would then belong to that one.
 
 ## Stopping Is Final
 

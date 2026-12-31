@@ -297,15 +297,15 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
     State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
-    GetActive, ActiveId, SetActive, MarkChanged, OnChange, Usage,
+    GetActive, ActiveId, ActiveFn, SetActive, MarkChanged, OnChange, Usage,
     LinkNode, LinkNext, LinkVersion,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
 }
 
-priv const OPS: [Op; 35] = [
+priv const OPS: [Op; 36] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
     .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
-    .GetActive, .ActiveId, .SetActive, .MarkChanged, .OnChange, .Usage,
+    .GetActive, .ActiveId, .ActiveFn, .SetActive, .MarkChanged, .OnChange, .Usage,
     .LinkNode, .LinkNext, .LinkVersion,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
 ]
@@ -550,6 +550,13 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         .LinkVersion => int(g.it.links[g.link_arg(args)].version),
         .GetActive => g.object_of(g.it.active),
         .ActiveId => int(g.id(g.it.active)),
+        .ActiveFn => {
+            let running = g.it.active
+            let fun = g.it.nodes[running].fun
+            // A listener that was stopped and then made active has none any more.
+            if g.it.nodes[running].kind != .Listener || fun.is_empty() { return NIL }
+            own(at, Var { kind: T_CALLABLE, pad: 0, a: fun.a, b: fun.b })
+        },
         .SetActive => {
             let next = g.find(int_arg(args, 0))
             // Would link our nodes to those of a system.
@@ -922,6 +929,7 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         let _ = add_op(s, core, c"link_version", .LinkVersion, F_STATIC)
         let _ = add_op(s, core, c"get_active", .GetActive, F_STATIC)
         let _ = add_op(s, core, c"get_active_id", .ActiveId, F_STATIC)
+        let _ = add_op(s, core, c"get_active_fn", .ActiveFn, F_STATIC)
         let _ = add_op(s, core, c"set_active", .SetActive, F_STATIC)
         let _ = add_op(s, core, c"mark_changed", .MarkChanged, F_STATIC)
         let _ = add_op(s, core, c"on_change", .OnChange, F_STATIC)

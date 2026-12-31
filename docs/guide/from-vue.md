@@ -106,7 +106,7 @@ Vue uses `Object.is()` to tell whether a value has changed, and xeno uses Godot'
 
 ## Listeners Belong to Nodes
 
-Vue ties a watcher to the component whose `setup()` is running, and stops it when that component is unmounted. xeno has no current component. Instead, a listener belongs to an owner, and stops when the owner goes away. The owner is the node you pass as `owner`, or else the listener, scope, or derived value that is running, or else the node that the callback uses.
+Vue ties a watcher to the component whose `setup()` is running, and stops it when that component is unmounted. xeno has no current component. Instead, a listener belongs to an owner, and stops when the owner goes away. The owner is the node you pass as `owner`, or else the scope that is running, or else the node that the callback uses.
 
 Most of the time, the callback uses its node, and there is nothing to pass. But there are a few consequences that you may not expect:
 
@@ -120,7 +120,7 @@ Most of the time, the callback uses its node, and there is nothing to pass. But 
 
 ## Nested Listeners Stop When the Outer One Re-Runs
 
-In Vue, a `watchEffect()` that is created inside another one keeps running when the outer one runs again, so each outer run adds one more. In xeno, the inner listener belongs to the outer listener, which stops it before running again, unless you pass the inner one an owner of its own. See [Sync](./sync.md#create-listeners-inside-listeners) for an example.
+In Vue, a `watchEffect()` that is created inside another one keeps running when the outer one runs again, so each outer run adds one more. In xeno, the inner listener belongs to the outer listener, which stops it before running again, unless the inner one belongs to another node. See [Sync](./sync.md#create-listeners-inside-listeners) for an example.
 
 ## `on_change` Is Not Quite `watch`
 

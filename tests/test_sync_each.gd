@@ -27,6 +27,24 @@ class Screen extends Node:
 		return Rows.row_of(item)
 
 
+## A panel whose rows follow a state of the panel, with functions that use the panel.
+class Shop extends Node:
+	var items: ReactiveState
+	var gold: ReactiveState = X.state(0)
+	var seen: Array = []
+
+	func _ready() -> void:
+		X.sync_each(items, self, _build, _sort_key)
+
+	func _build(item: Variant) -> Node:
+		X.sync(func() -> void: seen.push_back([item, gold.value]))
+		return Rows.row_of(item)
+
+	func _sort_key(item: Variant) -> Variant:
+		X.sync(func() -> void: seen.push_back(["key", item, gold.value]))
+		return item
+
+
 ## Something with functions that can go away.
 class Maker extends RefCounted:
 	var list: ReactiveState
@@ -253,6 +271,18 @@ func test_what_build_creates_stops_with_its_row() -> void:
 	_list.value = ["b"]
 	level.value = 2
 	assert_eq(log, ["end of a", "end of b", "b 2"])
+
+
+func test_what_build_creates_with_functions_of_the_panel_stops_with_its_row() -> void:
+	var shop: Shop = Shop.new()
+	shop.items = _list
+	_list.value = ["a", "b"]
+	_box.add_child(shop)
+	_list.value = ["b"]
+	shop.seen.clear()
+	shop.gold.value = 1
+	shop.seen.sort_custom(func(a: Array, b: Array) -> bool: return a.size() < b.size())
+	assert_eq(shop.seen, [["b", 1], ["key", "b", 1]])
 
 
 func test_listeners_of_a_row_survive_changes_of_the_list() -> void:

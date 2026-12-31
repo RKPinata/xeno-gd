@@ -95,7 +95,7 @@ func _ready():
 
 This prints a line when `score` changes, but not when `player_name` does.
 
-`X.untracked` affects only tracking. A write inside it still runs listeners immediately. Listeners created inside it do not belong to the listener around it, so they need [an owner of their own](./lifetime.md#the-three-owner-rules).
+`X.untracked` affects only tracking. A write inside it still runs listeners immediately. Listeners created inside it do not belong to the listener around it, so they need [an owner of their own](./lifetime.md#the-four-owner-rules).
 
 If a listener should depend on one value and leave everything else untracked, [`X.on_change`](./on-change.md) is shorter.
 

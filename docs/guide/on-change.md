@@ -35,7 +35,7 @@ This is also why they differ in when they run, and in what they receive:
 | Runs again for | Everything it read | The source only |
 | Receives | Nothing | The new and the old value |
 
-The callback is **not tracked**. It can read any state without depending on it. For example, if the callback above also read `volume.value`, changing the volume would not call it. Listeners created in the callback do not belong to it either. They follow the usual [owner rules](./lifetime.md#the-three-owner-rules).
+The callback is **not tracked**. It can read any state without depending on it. For example, if the callback above also read `volume.value`, changing the volume would not call it. Listeners created in the callback do not belong to it either. They follow the usual [owner rules](./lifetime.md#the-four-owner-rules).
 
 ## Choose a Source
 

@@ -21,18 +21,19 @@ If your listeners look like this one, feel free to skip the rest of this page, a
 
 - xeno reports that [a listener has no owner](#this-listener-has-no-owner).
 - A listener uses a node that may be freed [before the node whose script creates it](#_3-the-node-of-the-callback).
-- A node is correct at first, but [stops updating later](#nodes-spawned-inside-listeners).
+- A listener [runs more often each time](#listeners-that-pile-up).
 - You create listeners in a class that [is not a node](#objects-that-are-not-nodes).
 
 `X.sync` and `X.on_change` both create a listener, so everything on this page applies to both. State and derived values need no owner. [Derived Values](./derived.md#how-long-a-derived-value-lives) explains how a derived value is freed.
 
-## The Three Owner Rules
+## The Four Owner Rules
 
 To find the owner of a listener, xeno takes the first of these that exists:
 
 1. The `owner` node that you pass as the last argument
-2. The listener, scope, or derived value that is running when the new listener is created
-3. The node that the callback belongs to
+2. The scope or derived value that is running when the new listener is created
+3. The node that the callback belongs to, unless another listener of that same node is running
+4. The listener that is running
 
 A [scope](./scopes.md) is an object that owns several listeners, so that you can stop them together. You don't need one yet. It is in the list because it can be an owner.
 
@@ -51,17 +52,13 @@ func bind_text(label: Label, source: ReactiveState):
 
 The other functions take the owner last as well: `X.on_change(source, callback, owner)` and `X.scope(fn, owner)`.
 
-### 2. Whatever Is Running
+### 2. The Scope That Is Running
 
-A listener created while another listener runs belongs to that outer listener. It stops when the outer listener [runs again or stops](./sync.md#create-listeners-inside-listeners). Otherwise, every run of the outer listener would leave another one behind.
-
-The same holds inside [`scope.run()`](./scopes.md) and inside the getter of a derived value. It does **not** hold inside `X.untracked`, an `X.on_change` callback, or a cleanup. Nothing counts as running there, so a listener created there needs an owner by rule 1 or 3.
-
-Keep in mind that rule 1 comes first, even inside a listener. An inner listener with an owner node does not stop when the outer listener runs again, so each run adds another one. Pass an owner there only if the code creates the listener once per node.
+Inside [`scope.run()`](./scopes.md), every listener belongs to the scope, whichever node its callback comes from. The same holds inside the getter of a derived value, although listeners are rarely created there.
 
 ### 3. The Node of the Callback
 
-When nothing is running and you pass no owner, the callback decides:
+Most listeners get their owner from the callback:
 
 | Callback | Belongs to |
 | --- | --- |
@@ -92,12 +89,20 @@ func add_card(card: Control, cost: int):
 	X.sync(func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5, card)
 ```
 
+### 4. The Listener That Is Running
+
+A listener can create other listeners. If both are made by the same node, the inner one belongs to the outer one, and stops when the outer one [runs again or stops](./sync.md#create-listeners-inside-listeners). Otherwise, every run would leave another one behind. The same goes for an inner callback that belongs to no node, such as a lambda that only uses local variables.
+
+If the inner callback belongs to **another** node, rule 3 comes first, and that node is the owner. This is what you want for a node that is [spawned inside a listener](#nodes-spawned-inside-listeners).
+
+Nothing counts as running inside `X.untracked`, an `X.on_change` callback, or a cleanup. A listener created there needs an owner by rule 1 or 3.
+
 ### Lists
 
 [`X.sync_each`](./lists.md) takes no owner. A list has two instead, and it stops, and frees its rows, as soon as one of them goes away:
 
 - the container
-- what rule 2 or 3 finds, where the callback is the function that makes the rows
+- the listener, scope, or derived value that is running, or else the node of the function that makes the rows
 
 For example, a panel can fill a container elsewhere in the scene, with a method of its own that makes the rows. The rows then go away when the panel is freed, or when the container is. Because there is always a container, a list never causes the error that the next section is about.
 
@@ -133,7 +138,7 @@ func show_score(score: ReactiveState):
 
 ## Nodes Spawned Inside Listeners
 
-Rule 2 also applies where you may not expect it. Say that every wave should bring a new enemy, so we add one in a listener that reads `wave`:
+Say that every wave should bring a new enemy, so we add one in a listener that reads `wave`:
 
 <!-- given: var wave := X.state(1) -->
 <!-- given: var enemy_scene: PackedScene -->
@@ -141,33 +146,44 @@ Rule 2 also applies where you may not expect it. Say that every wave should brin
 func _ready():
 	X.sync(func():
 		print("Wave ", wave.value)
-		add_child(enemy_scene.instantiate())) # Its listeners stop at the next wave.
+		add_child(enemy_scene.instantiate()))
 ```
 
-Adding a node to the tree runs its `_ready()` immediately, which means that the outer listener is still running at that point. By rule 2, the listeners that the enemy creates in `_ready()` therefore belong to the outer listener. The next time it runs, they stop, although the enemy still exists.
+Adding a node to the tree runs its `_ready()` immediately, which means that the outer listener is still running at that point. The enemy's listeners belong to the enemy by rule 3, because their callbacks do. So when the next wave starts, the enemies of the last one go on as before.
 
-The symptom is a node that is correct at first and stops updating later, with no error message.
+There are two cases where rule 3 finds no node, and what the enemy creates stops at the next wave instead. The symptom is a node that is correct at first and stops updating later, with no error message:
 
-To avoid this, spawn from `X.on_change` instead. Its callback does not count as running, so the listeners in the enemy's `_ready()` belong to the enemy:
+- **A callback that uses only local variables**, and a scope that is created empty, with `X.scope()`. Pass `self` as the owner.
+- **A [list](./lists.md)**, which looks at what is running first. `X.sync_each` takes no owner, so call it inside [`X.untracked`](./batching.md#read-without-tracking) in a scene that is spawned this way.
 
+If you want one node for each item of a list, use `X.sync_each` to spawn them. The rows that it adds have neither problem, because nothing counts as running when it adds them.
+
+## Listeners That Pile Up
+
+Rule 3 has a price. Here, a listener of the game calls a method of the HUD, and that method creates a listener:
+
+<!-- given: class Hud extends Node: func show_wave(_number): pass -->
 <!-- given: var wave := X.state(1) -->
-<!-- given: var enemy_scene: PackedScene -->
+<!-- given: var hud: Hud -->
 ```gdscript
+# game.gd
 func _ready():
-	X.on_change(wave, func(): add_child(enemy_scene.instantiate()))
+	X.sync(func(): hud.show_wave(wave.value))
 ```
 
-This version waits for the first change, so if you also need an enemy at the start, [add it yourself](./on-change.md#also-run-it-at-the-start).
+<!-- given: var gold := X.state(0) -->
+```gdscript
+# hud.gd
+func show_wave(number):
+	$Wave.text = str(number)
+	X.sync(func(): $Gold.text = str(gold.value))  # Wrong: one more for every wave.
+```
 
-There are two other ways:
+The new listener belongs to the HUD, which is another node than the game, so it does not stop when the game's listener runs again. After five waves there are five of them, and all of them write the gold.
 
-- In a listener, wrap the spawning code in [`X.untracked`](./batching.md#read-without-tracking).
+The same happens if you pass an owner to a listener inside another one, because rule 1 always comes first.
 
-- In the spawned scene, pass `self` as the owner of its listeners. This makes the scene safe wherever it is spawned. No listeners pile up here, because `_ready()` runs once per node.
-
-The same happens to a [list](./lists.md). A panel that calls `X.sync_each` in `_ready()` and is spawned inside an `X.sync` loses all its rows when that listener runs again. `X.sync_each` takes no owner, so to make such a panel safe wherever it is spawned, call it inside `X.untracked`.
-
-The rows that `X.sync_each` adds do not have this problem, because the listeners in a row's `_ready()` belong to the row. So if you want to spawn one node for each item of a list, use `X.sync_each` instead of `X.on_change`.
+To avoid this, **create listeners in `_ready()`**, which runs once per node.
 
 ## When the Owner Goes Away
 

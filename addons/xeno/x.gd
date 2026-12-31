@@ -20,12 +20,12 @@ extends RefCounted
 ## with [code]state.set_deferred("value", new_value)[/code].
 ##
 ## [b]Lifetime.[/b] Every listener and scope has one owner, which stops it: the
-## [code]owner[/code] node you pass, else the listener, scope or derived value
-## that is running when it is created, else the node its callback belongs to. A
-## lambda belongs to a node only if it uses [code]self[/code] or one of its
-## members. Creating a listener with none of these is an error. To manage
-## listeners yourself, create them in a [method scope]; only scopes may go
-## without an owner.
+## [code]owner[/code] node you pass, else the scope or derived value that is running
+## when it is created, else the node its callback belongs to, else the listener that
+## is running. That listener comes first if it belongs to the same node. A lambda
+## belongs to a node only if it uses [code]self[/code] or one of its members.
+## Creating a listener with none of these is an error. To manage listeners yourself,
+## create them in a [method scope]; only scopes may go without an owner.
 
 ## Knows which node owns which listeners. The graph itself is in the native [ReactiveCore].
 static var runtime: ReactiveRuntime = ReactiveRuntime.new():
@@ -90,8 +90,9 @@ static func sync(fn: Callable, owner: Node = null) -> ReactiveListener:
 ## change only a part of it, read the state in a [method sync], in the node's own
 ## [code]_ready[/code] or inside [param build].
 ##
-## It ends, and frees its nodes, when [param parent] is freed, or when a [method
-## sync] in the same place would stop. To end it yourself, call [method
+## It ends, and frees its nodes, when [param parent] is freed, or when the listener
+## or scope that is running now stops or runs again. If there is none, the node that
+## [param build] belongs to takes its place. To end it yourself, call [method
 ## ReactiveScope.stop] on what it returns.
 static func sync_each(
 	source: Variant, parent: Node, build: Callable, sort_key: Callable = Callable()

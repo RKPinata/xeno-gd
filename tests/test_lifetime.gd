@@ -22,6 +22,11 @@ class Counter extends Node:
 			observe()
 			return func() -> void: log.push_back("cleanup of %s" % name))
 
+	func bind_in_a_listener(rerun: ReactiveState) -> void:
+		X.sync(func() -> void:
+			rerun.value
+			bind())
+
 	func _enter_tree() -> void:
 		if bind_on == &"enter_tree":
 			bind()
@@ -225,16 +230,76 @@ func test_only_a_listener_without_an_owner_is_reported() -> void:
 	X.runtime = original
 
 
-func test_on_change_inside_a_sync_belongs_to_that_listener() -> void:
-	var a: ReactiveState = X.state(0)
+func test_node_spawned_in_a_listener_keeps_its_own_listeners() -> void:
+	for on: StringName in [&"enter_tree", &"ready"]:
+		var wave: ReactiveState = X.state(1)
+		var count: ReactiveState = X.state(0)
+		var seen: Array[int] = []
+		var enemies: Array[Counter] = []
+		var spawner: ReactiveListener = X.sync(func() -> void:
+			for i: int in wave.value:
+				enemies.push_back(Counter.new(count, seen, on))
+				add_child(enemies.back()))
+		wave.value = 2
+		seen.clear()
+		count.value = 1
+		assert_eq(seen, [1, 1, 1], "Also the one from the first wave, %s" % on)
+		spawner.stop()
+		count.value = 2
+		assert_eq(seen, [1, 1, 1, 2, 2, 2], "They outlive the spawner, %s" % on)
+		for enemy: Counter in enemies:
+			enemy.free()
+		assert_null(count.subs)
+
+
+func test_scope_and_on_change_of_a_spawned_node_belong_to_it() -> void:
 	var rerun: ReactiveState = X.state(0)
-	var w: Counter = autofree(Counter.new(a, _seen))
+	var node: Counter = Counter.new(_count, _seen)
+	var made: Array = []
 	X.sync(func() -> void:
 		rerun.value
-		X.on_change(a, w.observe))
+		if made.is_empty():
+			made.push_back(X.scope(node.observe))
+			made.push_back(X.on_change(_count, node.observe)))
+	rerun.value = 1
+	assert_true(made[0].active)
+	assert_true(made[1].active)
+	node.free()
+	assert_false(made[0].active)
+	assert_false(made[1].active)
+
+
+func test_listener_of_the_same_node_belongs_to_the_one_that_is_running() -> void:
+	var rerun: ReactiveState = X.state(0)
+	var node: Counter = autofree(Counter.new(_count, _seen))
+	node.bind_in_a_listener(rerun)
+	rerun.value = 1
+	rerun.value = 2
+	_seen.clear()
+	_count.value = 1
+	assert_eq(_seen, [1], "Each run stops the one from the run before")
+
+
+func test_running_scope_owns_the_listeners_of_any_node() -> void:
+	var node: Counter = autofree(Counter.new(_count, _seen))
+	var scope: ReactiveScope = X.scope(node.bind)
+	scope.stop()
+	assert_null(_count.subs)
+
+
+func test_listener_that_another_node_makes_in_a_sync_is_made_again_by_each_run() -> void:
+	# The price of the rule above, which is why the docs say to create them in _ready().
+	var a: ReactiveState = X.state(0)
+	var rerun: ReactiveState = X.state(0)
+	var node: Counter = Counter.new(a, _seen)
+	X.sync(func() -> void:
+		rerun.value
+		X.on_change(a, node.observe))
 	rerun.value = 1
 	a.value = 1
-	assert_eq(_seen, [1])
+	assert_eq(_seen, [1, 1])
+	node.free()
+	assert_null(a.subs)
 
 
 func test_owner_keeps_no_trace_of_stopped_listeners() -> void:

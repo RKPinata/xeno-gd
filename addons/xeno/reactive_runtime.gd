@@ -15,20 +15,34 @@ var _run_depth: int:
 
 
 ## The id of what will stop a new listener or scope: the scope of the node passed
-## in, else whatever is running, else the scope of the node its callback belongs
-## to. 0 if there is none of these.
+## in or of the node that [method maker_of] finds, else whatever is running. 0 if
+## there is none of these.
 func parent_of(owner: Node, callback: Callable, report: bool) -> int:
 	if owner == null:
-		var active: int = ReactiveCore.get_active_id()
-		if active != 0:
-			return active
-		owner = callback.get_object() as Node
+		owner = maker_of(callback)
 	if owner != null:
 		var scope: int = _scope_ids.get(owner.get_instance_id(), 0)
 		return scope if scope != 0 else _add_scope(owner).id
-	if report:
+	var active: int = ReactiveCore.get_active_id()
+	if active == 0 and report:
 		_report_unowned()
-	return 0
+	return active
+
+
+## The node whose script made [param callback], if that should own what is made with
+## it. Null if whatever is running should: a scope, a derived value, or a listener
+## of the same node. A listener of another node should not, because it is most likely
+## spawning this one, which has to go on when that listener runs again.
+func maker_of(callback: Callable) -> Node:
+	var maker: Node = callback.get_object() as Node
+	if maker == null or ReactiveCore.get_active_id() == 0:
+		return maker
+	var running: Variant = ReactiveCore.get_active_fn()
+	if running == null:
+		return null
+	var by: Object = (running as Callable).get_object()
+	# X.sync_each runs its functions in listeners of its own. What they make belongs to the row.
+	return null if by == maker or by is ReactiveEach else maker
 
 
 # X.runtime can be replaced, for tests. Each one remembers what was tracking.

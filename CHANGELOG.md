@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The download is now `xeno.zip`. To update, close the project and replace the folder `addons/xeno`.
 - A state that starts as a number, a boolean or text keeps that type. Start it with `X.state()` if it has to hold `null` or different types.
+- A node that is spawned inside a listener keeps its own listeners when the outer one runs again. They belong to [the node of their callback](docs/guide/lifetime.md#the-four-owner-rules) now, unless that is also the node of the outer listener. In return, a method of another node that creates a listener [adds one more](docs/guide/lifetime.md#listeners-that-pile-up) each time a listener calls it.
 - Adding many children to a node that owns listeners is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
 
 ### Removed

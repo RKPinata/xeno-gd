@@ -133,7 +133,7 @@ Keeps something in sync with the state that a function reads: runs the function 
   - `fn`: called without arguments. If it returns a `Callable`, that is the cleanup: it runs before the next run and when the listener stops.
   - `owner`: the node that stops the listener when it is freed.
 
-  Without `owner`, the listener belongs to the listener, scope, or derived value that is running when it is created. If nothing is running, it belongs to the node that `fn` belongs to. If there is no such node either, `sync()` pushes an error. The listener still runs, but nothing stops it automatically.
+  Without `owner`, the listener belongs to the scope or derived value that is running when it is created, or else to the node that `fn` belongs to. If `fn` belongs to no node, or to the same node as a listener that is running, it belongs to that listener. If none of these exists, `sync()` pushes an error. The listener still runs, but nothing stops it automatically.
 
   You don't need to keep the returned [`ReactiveListener`](#reactivelistener) unless you want to stop the listener yourself.
 
@@ -174,7 +174,7 @@ Keeps one node in a container for each item of a list, in the order of the list.
 
   Items are matched with `is_same()`. An item that stays in the list keeps its node, also when it moves.
 
-  The list stops, and its nodes are freed, when `parent` is freed, or when a [`sync()`](#sync) that is called in the same place with `build` as its `fn` would stop, whichever comes first. To stop it yourself, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+  The list stops, and its nodes are freed, when `parent` is freed, or when the listener, scope, or derived value stops that is running when you call `sync_each()`, whichever comes first. If nothing is running, the node that `build` belongs to takes its place. A listener that runs again counts as stopped. To stop it yourself, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
 
 - **Example**
 
@@ -210,7 +210,7 @@ Calls a function with the new and the old value each time a source changes, and 
 
   - `source`: a `ReactiveState`, a `ReactiveDerived`, or a getter `Callable`. With a getter, the callback is called only when the getter's result changes.
   - `callback`: takes the new value and the old value, or only the new value, or nothing. If it returns a `Callable`, that is a cleanup, as in [`sync()`](#sync). What the callback itself reads is not tracked.
-  - `owner`: as in [`sync()`](#sync). Without it, and with nothing running, the listener belongs to the node of `callback`. The node of a getter passed as `source` does not count.
+  - `owner`: as in [`sync()`](#sync). The node of a getter passed as `source` does not count.
 
   There are a few special cases:
 

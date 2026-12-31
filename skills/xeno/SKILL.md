@@ -113,7 +113,7 @@ A variable with `@export` cannot be a state. Keep it for the inspector, and make
 - **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
 - **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
-- **Spawn nodes in `X.on_change`, not in `X.sync`.** Listeners made while a sync runs stop the next time it runs.
+- **Do not create listeners in a method that a listener of another node calls.** Each run adds one more. A node that is spawned in a listener is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
 - **Write from the main thread if anything listens.** Listeners only run there. From another thread, use `state.set_deferred("value", result)`.
 - **Leave values that change every frame alone.** Positions, velocities and timers stay in plain variables. Put what the screen shows of them in a state, such as whole seconds.
