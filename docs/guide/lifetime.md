@@ -12,7 +12,9 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = player.health.value)
+	X.effect(
+		func(): value = player.health.value
+	)
 ```
 
 The lambda uses `value` and `player`, which are members of the bar. This is how xeno knows that the effect belongs to the bar. When the bar is freed, the effect stops. The player and its `health` are not affected.
@@ -47,7 +49,10 @@ Pass a node when the effect should live as long as that node. This is useful in 
 
 ```gdscript
 func bind_text(label: Label, source: ReactiveState):
-	X.effect(func(): label.text = str(source.value), label)
+	X.effect(
+		func(): label.text = str(source.value),
+		label
+	)
 ```
 
 `X.scope(fn, owner)` takes the owner last as well.
@@ -77,7 +82,9 @@ Rule 3 picks the node that contains the lambda, which can differ from the node t
 func add_card(card: Control, cost: int):
 	add_child(card)
 	# Wrong: the effect belongs to the hand, not to the card.
-	X.effect(func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5)
+	X.effect(
+		func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5
+	)
 ```
 
 Here `energy` is a member of the hand, so the effects belong to the hand. When a card is freed, its effect keeps running, and the next change of `energy` makes it use a card that no longer exists. Godot [reports this as an error](./errors-and-limits.md#messages-from-godot). Instead, pass the card as the owner:
@@ -86,7 +93,10 @@ Here `energy` is a member of the hand, so the effects belong to the hand. When a
 ```gdscript
 func add_card(card: Control, cost: int):
 	add_child(card)
-	X.effect(func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5, card)
+	X.effect(
+		func(): card.modulate.a = 1.0 if energy.value >= cost else 0.5,
+		card
+	)
 ```
 
 ### 4. The Effect That Is Running
@@ -117,7 +127,9 @@ The usual cause is a lambda that uses only local variables, such as the paramete
 
 ```gdscript
 func show_score(score: ReactiveState):
-	X.effect(func(): print("Score: ", score.value)) # Error: no owner.
+	X.effect( # Error: no owner.
+		func(): print("Score: ", score.value)
+	)
 ```
 
 To find the effect, look in the backtrace below the error for the first line that is not in `addons/xeno`. Then decide how long the effect should live:
@@ -130,7 +142,10 @@ In our example, we can pass `self`:
 
 ```gdscript
 func show_score(score: ReactiveState):
-	X.effect(func(): print("Score: ", score.value), self)
+	X.effect(
+		func(): print("Score: ", score.value),
+		self
+	)
 ```
 
 ## Nodes Spawned Inside Effects
@@ -166,7 +181,9 @@ Rule 3 has a price. Here, an effect of the game calls a method of a panel, and t
 ```gdscript
 # game.gd
 func _ready():
-	X.effect(func(): if selected.value: panel.show_unit(selected.value))
+	X.effect(
+		func(): if selected.value: panel.show_unit(selected.value)
+	)
 ```
 
 <!-- given: class Unit: var title := ""; var health := X.state(100) -->
@@ -174,7 +191,9 @@ func _ready():
 # unit_panel.gd
 func show_unit(unit: Unit):
 	$Title.text = unit.title
-	X.effect(func(): $Health.text = str(unit.health.value))  # Wrong: one more for every unit.
+	X.effect(  # Wrong: one more for every unit.
+		func(): $Health.text = str(unit.health.value)
+	)
 ```
 
 The new effect belongs to the panel, which is another node than the game, so it does not stop when the game's effect runs again. Select the knight and then the mage, and there are two effects that write the same label. When the knight is hit, the panel shows the name of the mage with the health of the knight, and there is no error.
@@ -223,9 +242,14 @@ When an owner is freed, its effects stop in reverse order: the newest first, and
 ```gdscript
 func _ready():
 	X.effect(func():
-		X.effect(func(): return func(): print("hint"))
+		X.effect(
+			func(): return func(): print("hint")
+		)
 		return func(): print("dialogue"), self)
-	X.effect(func(): return func(): print("music"), self)
+	X.effect(
+		func(): return func(): print("music"),
+		self
+	)
 ```
 
 When the node is freed, this prints `music`, `hint`, `dialogue`.

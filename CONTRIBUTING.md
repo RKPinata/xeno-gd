@@ -67,9 +67,13 @@ GDScript examples must compile. If one takes a name for granted, declare it in a
 ````md
 <!-- given: var health := X.state(100) -->
 ```gdscript
-X.effect(func(): $Bar.value = health.value)
+X.effect(
+	func(): $Bar.value = health.value
+)
 ```
 ````
+
+As above, a one-line function in `X.effect` or `X.derived` gets a line of its own, so that it is easy to see what runs. Lines that are still too long wrap by themselves.
 
 An example inside a list, as in the API reference, is indented with the list.
 

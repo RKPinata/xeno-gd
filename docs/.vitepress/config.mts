@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
-import { xenoCode } from './theme/shiki'
+import { wrapLines, xenoCode } from './theme/shiki'
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -45,6 +45,7 @@ export default defineConfig({
   }),
   markdown: {
     theme: xenoCode,
+    codeTransformers: [wrapLines],
   },
   themeConfig: {
     // The logo spells the name, so there is no title beside it.

@@ -14,8 +14,13 @@ var scope: ReactiveScope
 
 func start_round():
 	scope = X.scope(func():
-		X.effect(func(): $Score.text = str(score.value))
-		X.effect(func(): $Goal.visible = score.value >= 100))
+		X.effect(
+			func(): $Score.text = str(score.value)
+		)
+		X.effect(
+			func(): $Goal.visible = score.value >= 100
+		)
+	)
 
 func end_round():
 	scope.stop()
@@ -33,7 +38,10 @@ You don't have to create all the effects at once. Without a function, `X.scope()
 ```gdscript
 var scope := X.scope()
 var effect: ReactiveEffect = scope.run(func():
-	return X.effect(func(): print(score.value)))
+	return X.effect(
+		func(): print(score.value)
+	)
+)
 ```
 
 ## The Owner of a Scope
@@ -61,7 +69,9 @@ var _scope: ReactiveScope
 
 func _enter_tree():
 	_scope = X.scope(func():
-		X.effect(func(): $Ammo.text = str(ammo.value)), self)
+		X.effect(
+			func(): $Ammo.text = str(ammo.value)
+		), self)
 
 func _exit_tree():
 	_scope.stop()
@@ -79,7 +89,11 @@ Our first example creates a new scope for each round. What if we create one scop
 var scope := X.scope()
 
 func start_round():
-	scope.run(func(): X.effect(func(): $Score.text = str(score.value)))
+	scope.run(func():
+		X.effect(
+			func(): $Score.text = str(score.value)
+		)
+	)
 
 func end_round():
 	scope.stop()

@@ -39,7 +39,9 @@ extends CanvasLayer
 @export var player: Player
 
 func _ready():
-	X.effect(func(): $Health.value = player.health.value)
+	X.effect(
+		func(): $Health.value = player.health.value
+	)
 	player.hit.connect(_on_hit)
 
 func _on_hit(damage):
@@ -68,10 +70,14 @@ extends Node2D
 signal died
 
 var health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 
 func _ready():
-	X.effect(func(): $Sprite.flip_v = is_dead.value)
+	X.effect(
+		func(): $Sprite.flip_v = is_dead.value
+	)
 
 func take_damage(damage: int):
 	if is_dead.value:

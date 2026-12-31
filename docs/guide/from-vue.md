@@ -26,7 +26,9 @@ extends Button
 var count := X.state(0)
 
 func _ready():
-	X.effect(func(): text = "Count is: %d" % count.value)
+	X.effect(
+		func(): text = "Count is: %d" % count.value
+	)
 	pressed.connect(func(): count.value += 1)
 ```
 
@@ -82,7 +84,9 @@ When you change a ref, Vue does not run your watchers right away. It queues them
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
-X.effect(func(): $Label.text = str(health.value))
+X.effect(
+	func(): $Label.text = str(health.value)
+)
 health.value = 70
 print($Label.text) # 70
 ```
@@ -176,7 +180,9 @@ var health_ratio: float:
 		health.value = roundi(ratio * max_health.value)
 
 func _ready():
-	X.effect(func(): $Bar.value = 100.0 * health_ratio)
+	X.effect(
+		func(): $Bar.value = 100.0 * health_ratio
+	)
 ```
 
 The effect never mentions a state, but still follows `health` and `max_health`. Reading the property runs its getter, and what the getter reads is tracked. Unlike a derived value, a property is not cached.

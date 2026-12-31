@@ -12,7 +12,9 @@ extends Button
 var count := X.state(0)
 
 func _ready():
-	X.effect(func(): text = "Pressed %d times" % count.value)
+	X.effect(
+		func(): text = "Pressed %d times" % count.value
+	)
 	pressed.connect(func(): count.value += 1)
 ```
 
@@ -80,7 +82,9 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.effect(func(): value = 100.0 * player.health.value / player.max_health.value)
+	X.effect(
+		func(): value = 100.0 * player.health.value / player.max_health.value
+	)
 ```
 
 `X.effect` runs the function immediately, so the bar is correct from the start. While the function runs, xeno records that it read `health` and `max_health`. From then on, writing to either one runs it again:
@@ -119,7 +123,9 @@ extends Node2D
 
 var health := X.state(100)
 var max_health := X.state(100)
-var is_dead := X.derived(func(): return health.value <= 0)
+var is_dead := X.derived(
+	func(): return health.value <= 0
+)
 ```
 
 The health bar stays as it is. A corpse appears when the player dies:
@@ -132,7 +138,9 @@ extends Sprite2D
 @export var player: Player
 
 func _ready():
-	X.effect(func(): visible = player.is_dead.value)
+	X.effect(
+		func(): visible = player.is_dead.value
+	)
 ```
 
 `X.effect` runs immediately, so the corpse is hidden right away, and it appears when `is_dead` becomes `true`. What about a sound? It should play at the moment the player dies, and not whenever the player is dead, so it does not belong in an effect. For that, Godot has signals. See [Values and Events](./events.md).
