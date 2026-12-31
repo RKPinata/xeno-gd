@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One frame of changes to a HUD, with xeno and with one signal that refreshes all of
-// it, side by side and 300 times slower. Every change prints one mark, so what got
+// One frame of changes to a HUD, with xeno and with a refresh of all labels for each
+// change, side by side and 300 times slower. Every change prints one mark, so what got
 // done is what you can see of its strip. The times are from tools/bench/hud.gd.
 import { useData } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -15,7 +15,7 @@ const { isDark } = useData()
 
 const lanes = [
   { name: 'xeno', speed: 1, one: '0.7' },
-  { name: 'one signal for all', speed: 1 / TIMES, one: '18' },
+  { name: 'refresh all labels', speed: 1 / TIMES, one: '18' },
 ]
 const box = ref<HTMLElement>()
 const strips = ref<HTMLElement[]>([])
@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
 const started = computed(() => isRunning.value || isDone.value)
 const done = (speed: number) => (Math.round((FRAME * speed * time.value) / 100) * 100).toLocaleString('en-US')
 const each = computed(() => (marks.value === FRAME ? 'Each mark is one change.' : 'Each mark is ten changes.'))
-const sentence = computed(() => (isDone.value ? 'xeno is done. With one signal, the same work takes 24 more frames.' : `One frame at 60 FPS, 300 times slower. ${each.value}`))
+const sentence = computed(() => (isDone.value ? 'xeno is done. Refreshing all labels takes 24 more frames.' : `One frame at 60 FPS, 300 times slower. ${each.value}`))
 </script>
 
 <template>
