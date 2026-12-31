@@ -4,7 +4,7 @@
 
 ## Basic Example
 
-Say a monster gets angry and turns red when the player is weak, so it needs the player's health. Monsters are spawned while the game runs, so you can't assign the player in the inspector.
+Say a monster gets angry when the player is weak. It then moves faster and plays another animation, so it needs the player's health. Monsters are spawned while the game runs, so you can't assign the player in the inspector.
 
 The code that spawns a monster can give it the player, with `monster.player = player`. That is enough if the player is never freed. If the player can be freed and spawned again, every monster needs the new one. You could put the player in a group and look it up:
 
@@ -29,12 +29,20 @@ var player_health := X.from("player", func(p): return p.health.value, 100)
 var is_enraged := X.derived(
 	func(): return player_health.value < 30
 )
+var speed := X.derived(
+	func(): return 120.0 if is_enraged.value else 50.0
+)
 
 func _ready():
 	X.effect(
-		func(): modulate = Color.RED if is_enraged.value else Color.WHITE
+		func(): $Sprite.play("run" if is_enraged.value else "walk")
 	)
+
+func _process(delta: float):
+	position.x += speed.value * delta
 ```
+
+The speed is a value, so it is derived. Playing an animation changes a node, so it is an effect.
 
 You give it:
 
