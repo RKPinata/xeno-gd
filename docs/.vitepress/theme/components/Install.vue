@@ -47,7 +47,7 @@ const move = (event: KeyboardEvent) => {
           <svg viewBox="0 0 20 20" aria-hidden="true"><path v-if="state === 'copied'" d="M3.500 10.500l4.500 4.500 8.500-10" /><path v-else d="M7 7h9.500v9.500H7zM13 7V3.500H3.500V13H7" /></svg>
           {{ state === 'copied' ? 'Copied' : state ? 'Press Ctrl+C' : 'Copy' }}
         </button>
-        <a v-else class="action" :href="`${REPO}/archive/refs/heads/main.zip`">
+        <a v-else class="action" :href="`${REPO}/releases/latest/download/xeno.zip`">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.500 9L10 13.500 14.500 9M3.500 17h13" /></svg>
           Download
         </a>
@@ -59,8 +59,8 @@ const move = (event: KeyboardEvent) => {
           <li><span ref="line" :class="{ copied: state === 'copied' }">{{ PROMPT }}</span></li>
         </ol>
         <ol :id="`${id}-1`" role="tabpanel" :aria-labelledby="`${id}-tab-1`" :class="{ shut: open !== 1 }">
-          <li>Download the repository.</li>
-          <li>Copy <b>addons/xeno</b> into your project's <b>addons</b> folder. There is no plugin to enable.</li>
+          <li>Download <b>xeno.zip</b>.</li>
+          <li>Unpack it in the folder of your project, so that you have <b>addons/xeno</b>. There is no plugin to enable.</li>
         </ol>
       </div>
     </div>

@@ -1,39 +1,50 @@
-# xeno native
+# The core of xeno
 
-The same xeno with a compiled core. You write the same GDScript; xeno's own work takes a fraction of the time.
+The graph, and everything that runs on every read and write, is compiled. This page is for people who work on it. To use xeno, see the [Quick Start](../docs/guide/getting-started.md).
 
-**To install it,** replace the folder `addons/xeno` with the one from the `xeno-native` download, with the project closed. To go back, put the GDScript version in its place again. Never have both: they define the same classes.
+[How it works](../docs/guide/how-it-works.md) explains the algorithm, and the [fuzzer's notes](../tools/fuzz/README.md) say where it differs from alien-signals.
 
-| | GDScript version | Native version |
-| --- | --- | --- |
-| Runs on | Everything Godot runs on | 64-bit Windows and Linux, Linux on ARM, macOS 15 or later on Apple silicon |
-| Godot | 4.5 or later | 4.5 or later |
+## Build it
 
-Not on the web, phones or Macs with an Intel processor. Everything that works through `X` and the objects it returns behaves the same, except that the native version is stricter about the [type of a state](../docs/guide/state.md#give-the-value-a-type):
-
-- Text written to a state that holds a number is an error. In the GDScript version, Godot has turned it into a number before xeno sees it.
-- The editor completes `.value` for every state. In the GDScript version, it only does if you wrote the class down, as in `var health: ReactiveInt = X.state(100)`.
-
-Code that looks inside xeno does not work the same: there is no `ReactiveLink` or `DerivedNode`, and links are numbers.
-
-## Work on it
-
-The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer. Build and test on your own machine: CI only does it [for a release](#build-it-for-a-release).
+The core is written in [Blood](https://github.com/anomalyco/blood), an early language, so use exactly version [0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). You also need Clang 16 or newer.
 
 ```sh
-native/build.sh native/build                       # makes native/build/addons/xeno for this machine
-GODOT=/path/to/godot native/test.sh native/build   # runs xeno's own tests on it
+native/build.sh   # makes the core for this machine, in addons/xeno
 ```
 
-To check more than the tests do:
+This takes about 5 seconds. Blood has to be on `PATH`, or pass it as `BLOOD=/path/to/blood`. What it makes is not committed.
+
+## Check it
 
 ```sh
-GODOT=/path/to/godot native/fuzz/projects.sh native/build /tmp/xeno     # three projects to compare
-export GODOT_PATH=/path/to/godot                                       # and Node 22.18 or later
-python3 native/fuzz/compare.py /tmp/xeno/native /tmp/xeno/gdscript     # random programs
-python3 native/fuzz/more.py /tmp/xeno/native /tmp/xeno/prompt          # and with owners, errors and made values
-GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse, threads, long chains
+GODOT=/path/to/godot native/test.sh         # the tests
+GODOT=/path/to/godot native/checks/run.sh   # tries to break the core: misuse, threads, long chains
+export GODOT_PATH=/path/to/godot
+python3 tools/fuzz/fuzz.py                  # random programs, compared with alien-signals
+python3 tools/fuzz/more.py                  # and with owners, errors and made values
 ```
+
+To run only some of the checks, add their names, such as `native/checks/run.sh threads deep`. The first comment in each says what it is about.
+
+CI runs the tests and both fuzzers on every pull request, on Linux. The checks only run [for a release](#release-it), so run them on your machine.
+
+## Build it for the web
+
+This also needs LLD and LLVM's tools, of the same version as Clang.
+
+```sh
+native/build.sh web
+```
+
+To run the tests in a browser, build the core for your machine too, because Godot needs it for the export:
+
+```sh
+GODOT=/path/to/godot WEB_TEMPLATE=/path/to/web_dlink_nothreads_debug.zip native/web/test.sh
+```
+
+This needs Node.js, and Playwright with its Chromium. The template comes with Godot's export templates. It has to be the debug one, because the tests need `assert()`.
+
+## Files
 
 | File | What it holds |
 | --- | --- |
@@ -43,23 +54,24 @@ GODOT=/path/to/godot native/checks/run.sh /tmp/xeno/native             # misuse,
 | `godot.blood` | Calls into Godot |
 | `classes.blood` | The classes that scripts see |
 | `help.blood` | Their built-in help |
-| `addon/` | The GDScript on top: `X`, and which node owns which listener. `reactive_each.gd`, for `X.sync_each`, is shared: `build.sh` copies it from `addons/xeno` |
-| `fuzz/` | Runs random programs on both versions and compares everything that happens |
+| `web/` | What the web needs: `godot.c` and `link.sh` make the core use Godot's memory, and find the addresses of its functions. `test.sh` and `run.cjs` run the tests in a browser |
 | `checks/` | Tries to break it |
-| `examples/` | A tour of the API, and the example game's graph view for this version |
+
+The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `reactive_runtime.gd` knows which node owns which listener, and `reactive_each.gd` is `X.sync_each`.
 
 **How it stays safe:**
 
 - While a script runs, the core has handed the graph back, so a callback can use xeno freely.
 - After any call that may run a script, only indexes are kept, never what they pointed at. Slots are not reused until nothing runs.
 - Values are let go of only after the graph was handed back, because that can run a script too.
+- If a check inside the core fails, xeno reports it and does nothing any more. On the web, the game stops.
 
-## Build it for a release
+## Release it
 
-One machine cannot make the downloads for every system, so CI does. It builds, tests and compares them:
+One machine cannot build the core for every system, so CI does. It builds, tests and packs all of them:
 
 - **To publish,** push a tag such as `v0.1.0`.
 - **To try it first,** put `[release]` in the title of a pull request, such as `[release] 0.2.0`. It builds then, and again after each push, but publishes nothing. Take it out to stop that.
-- **For any branch,** start the workflow by hand: `gh workflow run native.yml --ref my-branch`.
+- **For any branch,** start the workflow by hand: `gh workflow run release.yml --ref my-branch`.
 
-The run has the finished addon as `xeno-native`, to try in a project. The Mac build can wait ten minutes or more for a free machine.
+The run has the finished addon as `xeno`, to try in a project. The Mac build can wait ten minutes or more for a free machine.

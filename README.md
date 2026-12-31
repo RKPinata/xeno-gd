@@ -31,9 +31,9 @@ Install xeno in this Godot project from https://github.com/RKPinata/xeno-gd,
 following its skills/xeno/SKILL.md.
 ```
 
-Or do it by hand: download [`xeno-native.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno-native.zip) and unpack it in the folder of your project. The class `X` is then available in every script. There is no autoload and no editor plugin.
+Or do it by hand: download [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip) and unpack it in the folder of your project. The class `X` is then available in every script. There is no autoload and no editor plugin.
 
-It needs Godot 4.5 or later. The [native core](native/README.md) runs on Windows, Linux and Macs with Apple silicon. For the web, phones and Intel Macs, use [`addons/xeno`](addons/xeno) from this repository instead. It has the same API, in pure GDScript.
+It needs Godot 4.5 or later, and runs on Windows, Linux, Macs with Apple silicon and the web. For the web, [turn on one export option](docs/guide/getting-started.md#export-to-the-web). It does not run on phones or Intel Macs yet.
 
 ## What you stop writing
 
@@ -122,11 +122,11 @@ A HUD shows 100 values, and one of them changes. How long until its label is rig
 
 | | Time | You write |
 | --- | --- | --- |
-| **xeno, native core** | **0.7 µs** | one `X.sync` for each label |
+| **xeno** | **0.7 µs** | one `X.sync` for each label |
 | A signal for each value | 0.7 µs | a setter, a signal and a connection for each label |
 | One signal that refreshes the HUD | 18 µs | one signal, and a function that writes all 100 labels |
 
-It is as fast as wiring every label by hand, and 25 times faster than refreshing all of them. In pure GDScript, xeno takes 7 µs. [Performance](docs/guide/performance.md) has the other measurements, and how to run them yourself.
+It is as fast as wiring every label by hand, and 25 times faster than refreshing all of them. [Performance](docs/guide/performance.md) has the other measurements, and how to run them yourself.
 
 xeno suits UI and game state: HUDs, menus, inventories, settings. A value that changes on every frame, such as a position, gains nothing from it, so keep that in a plain variable. [Errors and limits](docs/guide/errors-and-limits.md) lists what xeno cannot do.
 

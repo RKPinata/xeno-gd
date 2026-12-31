@@ -166,15 +166,17 @@ There are cases where plain Godot serves you better:
 
 - **A value with one reader that rarely changes.** A setter is enough.
 
-- **Threads.** xeno works on the [main thread only](./errors-and-limits.md#main-thread-only).
+- **Games for phones, or for Macs with an Intel processor.** xeno does [not run there](./getting-started.md#where-it-runs) yet.
 
-It also helps to know about a few limits that come from GDScript itself:
+It also helps to know about a few limits:
 
 - A class cannot be told which type it will hold, so the editor only knows what a state holds if you [write its class down](./state.md#give-the-value-a-type). The value of a derived value is always a `Variant`.
 
 - Changes made inside an array, dictionary, or object [go unnoticed](./state.md#change-arrays-and-dictionaries) unless you announce them.
 
 - Callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
+
+- Listeners run on the main thread. [Another thread](./errors-and-limits.md#threads) has to defer what it writes for them.
 
 ## Where to Go Next
 

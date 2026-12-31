@@ -132,13 +132,13 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
       <Race>
         <p>A HUD shows 100 values, and one of them changes. In plain Godot, you could refresh the whole HUD with one signal. That is little code, but it writes all 100 labels for one new value. With xeno, only the label that reads the value is updated, as fast as if you had connected it&nbsp;yourself.</p>
       </Race>
-      <p class="small">This is the native core, with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but then you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
+      <p class="small">This is with 100 labels. A signal for each label takes 0.7&nbsp;µs too, but then you write and connect all of them. <a :href="withBase('/guide/performance.html')">How it was measured</a></p>
     </section>
 
     <section class="paper row">
       <div class="words">
         <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 56&nbsp;ms on the native core. Instead, <code>X.sync_each</code> keeps one node for each item, sorted by the value you return. Removing an item takes 0.3&nbsp;ms.</p>
+        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 56&nbsp;ms. Instead, <code>X.sync_each</code> keeps one node for each item, sorted by the value you return. Removing an item takes 0.3&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />
@@ -155,12 +155,13 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
 
     <section class="paper">
       <div class="words">
-        <h2>One script for every platform</h2>
-        <p>The native core does not run everywhere. Where it doesn't, you use the GDScript version of xeno. It is slower, but fast enough for interfaces and game state, and your code stays the same. xeno needs Godot&nbsp;4.5 or later, and has the MIT&nbsp;license.</p>
+        <h2>On desktop and on the&nbsp;web</h2>
+        <p>You download one folder with the core for every system in it. For the web, you turn on one export option. xeno needs Godot&nbsp;4.5 or later, and has the MIT&nbsp;license.</p>
+        <p><a :href="withBase('/guide/getting-started.html#where-it-runs')">Where it runs</a></p>
       </div>
       <dl class="whole">
-        <div><dt>Native</dt><dd>Windows</dd><dd>Linux</dd><dd>Macs with Apple silicon</dd></div>
-        <div><dt>In GDScript</dt><dd>Web</dd><dd>Phones</dd><dd>Intel Macs</dd></div>
+        <div><dt>Runs on</dt><dd>Windows</dd><dd>Linux</dd><dd>Macs with Apple silicon</dd><dd>Web</dd></div>
+        <div><dt>Not yet</dt><dd>Phones</dd><dd>Intel Macs</dd></div>
       </dl>
     </section>
 

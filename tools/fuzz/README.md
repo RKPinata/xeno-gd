@@ -1,6 +1,6 @@
 # Relation to alien-signals
 
-For maintainers. `reactive_system.gd` is alien-signals' `system.ts` and `reactive_runtime.gd` is its `index.ts`, kept close to the original so that upstream fixes can be carried over.
+For maintainers. xeno's algorithm is that of alien-signals: `native/graph.blood` follows its `system.ts` and `native/engine.blood` its `index.ts`, close enough that upstream fixes can be carried over.
 
 ## API mapping
 
@@ -54,4 +54,16 @@ python3 tools/fuzz/fuzz.py                  # expect no differences
 python3 tools/fuzz/fuzz.py --help
 ```
 
+`--values string` or `--values object` puts something else than numbers in the states.
+
 It compares against alien-signals with the patches in `tools/fuzz/patches/` applied, which are the deliberate differences above, in code. When porting a newer alien-signals, run the fuzzer first and then the tests: most bugs in this port were found that way, not by the ported tests.
+
+`more.py` runs random programs with what alien-signals does not have: owners, scopes that are filled later, errors, callbacks that cannot be called, and derived values that are made and dropped along the way. It checks that nothing crashes, leaks or keeps running. It needs only Godot and takes `--values` too.
+
+```sh
+python3 tools/fuzz/more.py                       # expect no differences
+python3 tools/fuzz/more.py --against ../before   # the same as a second checkout, with its core built
+python3 tools/fuzz/more.py --record              # after a deliberate change
+```
+
+Seeds 1 to 4, the default, also have to do exactly what they did before. `more.json` has their fingerprints, and `--record` writes new ones.

@@ -14,7 +14,7 @@ Click an enemy to hit it, and press <kbd>R</kbd> to reload. Here are a few thing
 
 ## Run It Yourself
 
-The [repository](https://github.com/RKPinata/xeno-gd) is a Godot 4.7 project, and the game is its main scene. Clone it, open it in the editor, and press <kbd>F5</kbd>.
+The [repository](https://github.com/RKPinata/xeno-gd) is a Godot 4.7 project, and the game is its main scene. Clone it and unpack [`xeno.zip`](https://github.com/RKPinata/xeno-gd/releases/latest/download/xeno.zip) in its folder, which adds the compiled core of xeno. Then open the project in the editor, and press <kbd>F5</kbd>.
 
 ## How It Is Built
 

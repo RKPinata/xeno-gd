@@ -20,8 +20,8 @@ body:
   - type: input
     id: godot
     attributes:
-      label: Godot version
-      placeholder: 4.7.2
+      label: Godot version and system
+      placeholder: 4.7.2 on Windows 11
     validations:
       required: true
   - type: input
