@@ -12,10 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `X.sync` is now [`X.effect`](docs/guide/effect.md), `ReactiveListener` is `ReactiveEffect`, and `X.is_listener` is `X.is_effect`. Replace the names in your project; what they do is the same. `X.sync_each` keeps its name.
 - The download is now `xeno.zip`. To update, close the project and replace the folder `addons/xeno`.
 - A state that starts as a number, a boolean or text keeps that type. Start it with `X.state()` if it has to hold `null` or different types.
-- A node that is spawned inside a listener keeps its own listeners when the outer one runs again. They belong to [the node of their callback](docs/guide/lifetime.md#the-four-owner-rules) now, unless that is also the node of the outer listener. In return, a method of another node that creates a listener [adds one more](docs/guide/lifetime.md#listeners-that-pile-up) each time a listener calls it.
-- Adding many children to a node that owns listeners is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
+- A node that is spawned inside an effect keeps its own effects when the outer one runs again. They belong to [the node of their callback](docs/guide/lifetime.md#the-four-owner-rules) now, unless that is also the node of the outer effect. In return, a method of another node that creates an effect [adds one more](docs/guide/lifetime.md#effects-that-pile-up) each time an effect calls it.
+- Adding many children to a node that owns effects is much faster if your code looks at the children in between, for example with `get_index()` or `move_child()`.
 
 ### Removed
 
@@ -23,10 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- A listener that writes to a state behind a derived value it has read no longer misses later changes of that state. This happened if its writes reached the derived value twice in one run, for example with two writes.
-- A listener that has nested listeners no longer runs again in the middle of its own run, possibly without end, when it writes to a state that a nested one reads. It also no longer stops reacting if it stops that nested listener in the same batch.
-- A cleanup that is a method, such as `return buff.undo`, also runs when the listener stops if only the listener's own function held the object.
-- `stop` of a listener or scope works from a signal or a cleanup when no variable holds the listener or scope any more. In the native version, it did nothing.
+- An effect that writes to a state behind a derived value it has read no longer misses later changes of that state. This happened if its writes reached the derived value twice in one run, for example with two writes.
+- An effect that has nested effects no longer runs again in the middle of its own run, possibly without end, when it writes to a state that a nested one reads. It also no longer stops reacting if it stops that nested effect in the same batch.
+- A cleanup that is a method, such as `return buff.undo`, also runs when the effect stops if only the effect's own function held the object.
+- `stop` of an effect or scope works from a signal or a cleanup when no variable holds the effect or scope any more. In the native version, it did nothing.
 
 ## 0.1.0 - 2026-12-30
 

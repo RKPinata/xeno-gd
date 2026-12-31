@@ -32,7 +32,7 @@ func test_89_effect_cleanup_reset_when_effect_throws() -> void:
 	var n: Dictionary = {cleanup_called = false}
 
 	attempt(func() -> void:
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			a.value
 			if a.value == 1:
 				assert(raise("effect error"))
@@ -51,7 +51,7 @@ func test_90_effect_disposed_when_cleanup_throws() -> void:
 	var handle: Dictionary = {}
 
 	attempt(func() -> void:
-		handle.effect = X.sync(func() -> Callable:
+		handle.effect = X.effect(func() -> Callable:
 			n.effect_runs += 1
 			a.value
 			return func() -> void: assert(raise("cleanup error"))))
@@ -123,7 +123,7 @@ func test_154_batch_throw_effects_survive_graph_consistent() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -153,7 +153,7 @@ func test_155_errors_cached_when_watched_by_effect_live_caching() -> void:
 
 	# Upstream's effect also catches the error itself. Here it never gets there.
 	attempt(func() -> void:
-		X.sync(func() -> void: c.value))
+		X.effect(func() -> void: c.value))
 
 	var calls_after: int = n.compute_calls
 
@@ -174,15 +174,15 @@ func test_177_skipped_effects_from_failed_flush_not_re_triggered_by_unrelated_si
 	var c: ReactiveState = X.state(0)
 	var d: ReactiveDerived = X.derived(func() -> int: return c.value)
 
-	X.sync(func() -> void: a.value)
+	X.effect(func() -> void: a.value)
 
 	attempt(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			if a.value == 2:
 				assert(raise("effect2 error"))))
 
 	var n: Dictionary = {effect3_runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		d.value
 		n.effect3_runs += 1)

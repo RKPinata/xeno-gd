@@ -87,7 +87,7 @@ func test_23_sync_access_of_invalidated_chained_computed_runs_effect() -> void:
 	var c: ReactiveDerived = X.derived(func() -> int: return b.value)
 
 	var n: Dictionary = {effect = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.effect += 1)
 	assert_eq(n.effect, 1)
@@ -145,7 +145,7 @@ func test_26_computed_remains_live_after_losing_all_subscribers() -> void:
 	var b: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 
 	# Subscribe then unsubscribe
-	var subscriber: ReactiveListener = X.sync(func() -> void: b.value)
+	var subscriber: ReactiveEffect = X.effect(func() -> void: b.value)
 	subscriber.stop()
 
 	# Computed should still work when read directly
@@ -204,7 +204,7 @@ func test_149_batch_preserves_correct_evaluation_order() -> void:
 		order.push_back("c")
 		return b.value)
 
-	X.sync(func() -> void: c.value)
+	X.effect(func() -> void: c.value)
 	order.clear()
 
 	X.batch(func() -> void: a.value = 1)

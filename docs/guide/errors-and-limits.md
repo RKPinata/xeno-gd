@@ -8,12 +8,12 @@ xeno reports a mistake where it notices it, which is inside the addon. To find t
 
 | Message | Cause and fix |
 | --- | --- |
-| `This listener has no owner, so nothing stops it automatically. Pass a node as its owner, or create it in a scope.` | Nothing would ever stop the listener. It still runs. See [Lifetime and Owners](./lifetime.md#this-listener-has-no-owner). |
+| `This effect has no owner, so nothing stops it automatically. Pass a node as its owner, or create it in a scope.` | Nothing would ever stop the effect. It still runs. See [Lifetime and Owners](./lifetime.md#this-effect-has-no-owner). |
 | `A derived value is read-only.` | You assigned to the `.value` of a derived value. The assignment is ignored. Write to the states it reads instead. |
 | `Cannot run in a stopped scope.` | A warning. `scope.run` did nothing, because [stopping is final](./scopes.md#stopping-is-final). |
 | `Derived values read each other in a circle. One of them gets the previous value of another.` | The getter of a derived value reads a derived value that depends on it, directly or through others. Compute one of them without reading the others. |
 | `Assertion failed: Expected a ReactiveState, a ReactiveDerived or a Callable.` | You passed something else to `X.on_change`, `X.sync_each`, or `X.mark_changed`, for example `health.value` instead of `health`. Release builds skip the check, so changes go unnoticed and a list stays empty. |
-| `A state that has listeners was changed on another thread. They will not run until the next change on the main thread. Use set_deferred("value", ...) instead.` | The state has its new value, but what follows it is out of date. Defer the write. See [Threads](#threads). |
+| `A state that has effects was changed on another thread. They will not run until the next change on the main thread. Use set_deferred("value", ...) instead.` | The state has its new value, but what follows it is out of date. Defer the write. See [Threads](#threads). |
 | `X.sync_each needs a node to put the rows in, and functions that it can call.` | The container is `null`, for example because of a wrong path, or a function does not exist. No rows are made. |
 | `The function given to X.sync_each has to return the row, not add it.` | The function called `add_child` and returned nothing. Leave out the `add_child` and return the node. |
 | `The function given to X.sync_each has to return a node, or null for no row.` | The function returned something else, for example the item. |
@@ -22,14 +22,14 @@ xeno reports a mistake where it notices it, which is inside the addon. To find t
 
 ## Messages from Godot
 
-The messages below are Godot's own. When a function that you passed to xeno cannot be called, the cause is your callback, although the error points to xeno. It says `at: call (xeno:0)`, or names `reactive_each.gd` for a function given to `X.sync_each`. The backtrace below it shows the line in your script that created the listener, or that wrote to the state.
+The messages below are Godot's own. When a function that you passed to xeno cannot be called, the cause is your callback, although the error points to xeno. It says `at: call (xeno:0)`, or names `reactive_each.gd` for a function given to `X.sync_each`. The backtrace below it shows the line in your script that created the effect, or that wrote to the state.
 
 | Message | Cause and fix |
 | --- | --- |
-| `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. A listener takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
+| `Invalid call to function '<anonymous lambda>(lambda) (Callable)'. Expected 1 argument(s).` | The callback has the wrong number of parameters. An effect takes none, and neither does a function that returns the list for `X.sync_each`. The function that makes a row and the sort key take the item. |
 | `Invalid assignment of property or key 'value' with value of type 'Nil' on a base object of type 'ReactiveInt'.` | The state started as a number and [keeps that type](./state.md#when-another-type-is-written). It ignores the write, and the function that made it stops. If the value can be missing, start with `X.state()`. |
 | `Invalid type in function '<anonymous lambda>(lambda) (Callable)'. Cannot convert argument 1.` | A typed parameter received a value that does not fit, usually `null`. The number says which parameter. If the state can hold `null`, leave the parameters of an [`X.on_change`](./on-change.md) callback untyped. |
-| `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the listener belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
+| `Lambda capture at index 0 was freed. Passed "null" instead.` | The callback uses a node that has been freed, but the effect belongs to another owner. [Pass the node](./lifetime.md#_3-the-node-of-the-callback) it uses as the owner. |
 | `Trying to call an async function without "await".` | The callback contains `await`. See [below](#callbacks-cannot-await). |
 | ``Parent node is busy setting up children, `add_child()` failed.`` | `X.sync_each` was called in `_ready` of a node inside the container. Call it from the container itself or from a [node above it](./lists.md#limits). |
 | `Trying to assign value of type 'Dictionary' to a variable of type 'Array'.` | In `reactive_each.gd`: the list given to `X.sync_each` is a dictionary. Pass a function that returns an array, such as `func(): return items.value.keys()`. |
@@ -39,9 +39,9 @@ The messages below are Godot's own. When a function that you passed to xeno cann
 
 GDScript has no exceptions. A script error aborts the function it happens in, and the code that called it continues. So xeno goes on after an error in one of your callbacks. What exactly happens depends on where the error is:
 
-- **A listener** stops at the line that failed. It stays active, depends on what it read before that line, and runs again when one of those values changes.
+- **An effect** stops at the line that failed. It stays active, depends on what it read before that line, and runs again when one of those values changes.
 
-- **Other listeners** still run, and so does the code after the write that caused them.
+- **Other effects** still run, and so does the code after the write that caused them.
 
 - **A derived value** takes the default value of the getter's return type: `0` for `-> int`, `null` if there is no return type. It keeps that value until something it read changes.
 
@@ -49,7 +49,7 @@ GDScript has no exceptions. A script error aborts the function it happens in, an
 
 - **A list** made with `X.sync_each` leaves out the row that failed. A sort key that fails counts as `null`, so its row comes first.
 
-- **A batch** ends and runs the waiting listeners. Writes after the failed line did not happen.
+- **A batch** ends and runs the waiting effects. Writes after the failed line did not happen.
 
 For example, this getter fails as long as there is no weapon:
 
@@ -95,11 +95,11 @@ The callback is a lambda that calls `_load_title`. Passing `_load_title` itself 
 
 ## Threads
 
-You can create, read, and write states and derived values on any thread. For example, a scene that loads in the background can have states of its own. What a thread reads does not count for a listener on the main thread.
+You can create, read, and write states and derived values on any thread. For example, a scene that loads in the background can have states of its own. What a thread reads does not count for an effect on the main thread.
 
-Listeners, on the other hand, run again only on the main thread, because they may change the scene tree. If another thread writes to a state that has listeners, the value changes, but **the listeners wait for the next change on the main thread**. Until then, the screen shows the old value, and xeno reports an error.
+Effects, on the other hand, run again only on the main thread, because they may change the scene tree. If another thread writes to a state that has effects, the value changes, but **the effects wait for the next change on the main thread**. Until then, the screen shows the old value, and xeno reports an error.
 
-So if a thread computes something for a state, defer the write. It then happens on the main thread, and the listeners run:
+So if a thread computes something for a state, defer the write. It then happens on the main thread, and the effects run:
 
 ```gdscript
 var map := X.state(null)
@@ -137,4 +137,4 @@ func _ready():
 
 To avoid this, create the derived value in the script that has the variable, or pass a method instead of a lambda. You can also set the variable to `null` before the game quits.
 
-For a scope in a `static var`, call `stop()` before the game quits. If listeners in it are still active then, Godot warns about leaked `ObjectDB` instances.
+For a scope in a `static var`, call `stop()` before the game quits. If effects in it are still active then, Godot warns about leaked `ObjectDB` instances.

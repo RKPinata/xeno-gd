@@ -2,7 +2,7 @@
 
 ## Basic Example
 
-So far, each listener has kept a node in sync that was already in the scene. But sometimes the number of nodes depends on the state too. A panel may show a row for each tower that the player owns, and the player buys and sells towers. A tower is an object that holds its own state:
+So far, each effect has kept a node in sync that was already in the scene. But sometimes the number of nodes depends on the state too. A panel may show a row for each tower that the player owns, and the player buys and sells towers. A tower is an object that holds its own state:
 
 ```gdscript
 # tower.gd
@@ -13,7 +13,7 @@ var title := "Archer"
 var level := X.state(1)
 ```
 
-With `X.sync`, we could loop over the towers and make all the rows again on each change. `Rows` is an empty `VBoxContainer` in the scene of the panel:
+With `X.effect`, we could loop over the towers and make all the rows again on each change. `Rows` is an empty `VBoxContainer` in the scene of the panel:
 
 ```gdscript
 # tower_panel.gd
@@ -22,7 +22,7 @@ extends VBoxContainer
 var towers := X.state([])
 
 func _ready():
-	X.sync(func():
+	X.effect(func():
 		for old_row in $Rows.get_children():
 			old_row.queue_free()
 		for tower in towers.value:
@@ -32,7 +32,7 @@ func _ready():
 			$Rows.add_child(row))
 ```
 
-The texts are always right. However, the listener has read the level of every tower, so pressing one button frees all the rows and makes new ones. The button that was pressed is gone, and the keyboard focus with it. The same happens to a text selection, or to a tween that was running on a row.
+The texts are always right. However, the effect has read the level of every tower, so pressing one button frees all the rows and makes new ones. The button that was pressed is gone, and the keyboard focus with it. The same happens to a text selection, or to a tween that was running on a row.
 
 To avoid this, use `X.sync_each`, which **keeps one node for each item of a list**. This time, the row is a scene of its own, here a button, and keeps itself in sync:
 
@@ -44,7 +44,7 @@ extends Button
 var tower: Tower
 
 func _ready():
-	X.sync(func(): text = "%s, level %d" % [tower.title, tower.level.value])
+	X.effect(func(): text = "%s, level %d" % [tower.title, tower.level.value])
 	pressed.connect(func(): tower.level.value += 1)
 ```
 
@@ -75,7 +75,7 @@ Call `X.sync_each` once, in `_ready`. It follows the list from then on, and a se
 
 ## Let Each Row Look After Itself
 
-In the example above, the work is divided: `X.sync_each` makes the rows, and each row looks after itself with `X.sync` in its own `_ready`. When you press a button, one text is written. The list has not changed, so nothing else runs.
+In the example above, the work is divided: `X.sync_each` makes the rows, and each row looks after itself with `X.effect` in its own `_ready`. When you press a button, one text is written. The list has not changed, so nothing else runs.
 
 What if the function that makes the row reads a state itself? Then a change of that state builds the whole row again:
 
@@ -89,16 +89,16 @@ func make_row(tower):
 
 This is never wrong, and the other rows stay as they are. But it is slower than writing one text, and the row loses its focus and selection.
 
-You don't need a scene to avoid this. A row without a scene can have its `X.sync` in the function:
+You don't need a scene to avoid this. A row without a scene can have its `X.effect` in the function:
 
 ```gdscript
 func make_row(tower):
 	var row := Label.new()
-	X.sync(func(): row.text = "%s, level %d" % [tower.title, tower.level.value])
+	X.effect(func(): row.text = "%s, level %d" % [tower.title, tower.level.value])
 	return row
 ```
 
-You do not pass an owner here. xeno stops the listener when the tower leaves the list, or when its row is built again.
+You do not pass an owner here. xeno stops the effect when the tower leaves the list, or when its row is built again.
 
 ## Change the List
 
@@ -126,7 +126,7 @@ You might expect that writing a new array replaces all the rows. It doesn't, bec
 
 | What happens | The row |
 | --- | --- |
-| A state that the row reads in its own `X.sync` changes | stays, and only that `X.sync` runs |
+| A state that the row reads in its own `X.effect` changes | stays, and only that `X.effect` runs |
 | Its item moves to another place in the list | stays, and moves |
 | A state that `make_row` reads changes | is built again |
 | Its item is replaced by another object, even one with the same content | is built again |
@@ -181,15 +181,15 @@ func is_shown(tower):
 
 A row that is filtered out is freed, and a new one is made when its item is back. There are two other ways to leave out a row:
 
-- **Set `visible` in the row's own `X.sync`.** Pass the state `min_level` to the row, as `make_row` passes the tower. The row keeps its node, and what the player typed into it. A `VBoxContainer` leaves no gap for it.
+- **Set `visible` in the row's own `X.effect`.** Pass the state `min_level` to the row, as `make_row` passes the tower. The row keeps its node, and what the player typed into it. A `VBoxContainer` leaves no gap for it.
 
 - **Return `null` in `make_row`.** It means no row for now. When a state that `make_row` read changes, it is called again, and the row it returns goes in the right place.
 
 ## Show That the List Is Empty
 
-When the filter leaves nothing to show, the container is empty, and the player may wonder why. To show a label instead, put it next to the container, not in it, and give it an `X.sync` of its own.
+When the filter leaves nothing to show, the container is empty, and the player may wonder why. To show a label instead, put it next to the container, not in it, and give it an `X.effect` of its own.
 
-The filtered list now has two readers, the rows and the label, so make it a [derived value](./sync.md#sync-vs-derived):
+The filtered list now has two readers, the rows and the label, so make it a [derived value](./effect.md#effect-vs-derived):
 
 <!-- given: var towers := X.state([]) -->
 <!-- given: func is_shown(_tower): return true -->
@@ -199,7 +199,7 @@ var shown := X.derived(func(): return towers.value.filter(is_shown))
 
 func _ready():
 	X.sync_each(shown, $Rows, make_row)
-	X.sync(func(): $Empty.visible = shown.value.is_empty())
+	X.effect(func(): $Empty.visible = shown.value.is_empty())
 ```
 
 ## Put a List Inside a Row
@@ -227,7 +227,7 @@ A new gem adds one label to one row. The inner list stops when its row is freed.
 
 ## When It Stops
 
-A list stops, and its rows are freed, when the container is freed. It also stops when an `X.sync` in the same place would, which is usually when the node that calls it is freed. [Lifetime and Owners](./lifetime.md#lists) has the exact rule.
+A list stops, and its rows are freed, when the container is freed. It also stops when an `X.effect` in the same place would, which is usually when the node that calls it is freed. [Lifetime and Owners](./lifetime.md#lists) has the exact rule.
 
 To stop it earlier, keep the [scope](./scopes.md) that `X.sync_each` returns and call `stop()` on it. That frees the rows too.
 

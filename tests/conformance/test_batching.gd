@@ -13,7 +13,7 @@ func test_66_nested_batches_outer_completion_triggers_propagation() -> void:
 	# The inner batch completes while the outer one is still open.
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -42,7 +42,7 @@ func test_69_pending_effects_run_even_if_batch_callback_throws() -> void:
 	# S(a) → E(eff)
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -63,7 +63,7 @@ func test_70_effect_first_run_is_immediate_even_inside_batch() -> void:
 	var n: Dictionary = {runs = 0}
 
 	X.batch(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			a.value
 			n.runs += 1)
 		assert_eq(n.runs, 1))
@@ -73,7 +73,7 @@ func test_72_intermediate_values_skipped_only_final_value_observed() -> void:
 	# S(a) → E(eff)
 	var a: ReactiveState = X.state(0)
 	var values: Array[int] = []
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		values.push_back(a.value))
 	assert_eq(values, [0])
 
@@ -92,7 +92,7 @@ func test_119_batch_computed_same_result_despite_source_change_no_effect_run() -
 	var b: ReactiveState = X.state(0)
 	var c: ReactiveDerived = X.derived(func() -> int: return a.value + b.value)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -113,11 +113,11 @@ func test_120_cleanup_writes_inside_effect_are_implicitly_batched() -> void:
 	var b: ReactiveState = X.state(0)
 	var log: Array[String] = []
 
-	X.sync(func() -> Callable:
+	X.effect(func() -> Callable:
 		a.value
 		return func() -> void: b.value = a.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		log.push_back("b:%d" % b.value))
 
 	log.clear()
@@ -133,12 +133,12 @@ func test_121_pending_effects_run_even_if_some_effects_throw_during_batch() -> v
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {good_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.good_runs += 1)
 
 	attempt(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			if a.value > 0:
 				assert(raise("bad effect"))))
 
@@ -156,7 +156,7 @@ func test_122_post_batch_writes_work_normally() -> void:
 	# One write is one effect run again: the batch state is fully reset.
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -174,7 +174,7 @@ func test_123_repeated_no_op_batches_dont_re_trigger_effects() -> void:
 	# S(a) → E(eff)
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -200,7 +200,7 @@ func test_124_trigger_dispose_retrigger_in_batch_no_run() -> void:
 	# Disposed mid-batch: must not run at the end despite being queued.
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	var effect: ReactiveListener = X.sync(func() -> void:
+	var effect: ReactiveEffect = X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -217,7 +217,7 @@ func test_125_batch_source_reverts_computed_not_notified() -> void:
 	var a: ReactiveState = X.state(0)
 	var c: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -236,7 +236,7 @@ func test_126_new_effect_inside_batch_after_write_sees_updated_value() -> void:
 
 	X.batch(func() -> void:
 		a.value = 42
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			n.seen = a.value))
 
 	assert_eq(n.seen, 42)
@@ -246,7 +246,7 @@ func test_127_unsubscribe_inside_batch_not_called_at_end() -> void:
 	# S(a) → E(eff) → dispose
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	var effect: ReactiveListener = X.sync(func() -> void:
+	var effect: ReactiveEffect = X.effect(func() -> void:
 		a.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -279,7 +279,7 @@ func test_129_reading_one_computed_doesnt_notify_sibling_effect_early() -> void:
 	var c2: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var n: Dictionary = {c2_runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c2.value
 		n.c2_runs += 1)
 	assert_eq(n.c2_runs, 1)
@@ -300,12 +300,12 @@ func test_130_effect_inner_writes_are_implicitly_batched() -> void:
 	var c: ReactiveState = X.state(0)
 	var log: Array[String] = []
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		b.value = v + 1
 		c.value = v + 2)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		log.push_back("%d,%d" % [b.value, c.value]))
 
 	log.clear()
@@ -323,7 +323,7 @@ func test_131_derived_of_derived_source_reverts_in_batch() -> void:
 	var c1: ReactiveDerived = X.derived(func() -> int: return a.value * 2)
 	var c2: ReactiveDerived = X.derived(func() -> int: return c1.value + b.value)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		c2.value
 		n.runs += 1)
 	assert_eq(n.runs, 1)
@@ -346,7 +346,7 @@ func test_132_batch_computed_not_recomputed_if_dep_reverts() -> void:
 		n.c_calls += 1
 		return a.value * 2)
 
-	X.sync(func() -> void: c.value)
+	X.effect(func() -> void: c.value)
 	n.c_calls = 0
 
 	X.batch(func() -> void:
@@ -363,7 +363,7 @@ func test_74_multiple_signals_grouped_in_single_update() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		b.value
 		n.runs += 1)

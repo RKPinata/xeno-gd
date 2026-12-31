@@ -1,6 +1,6 @@
 # Performance
 
-What does it cost to let xeno run your listeners? A change costs about as much as a setter and a signal that you write yourself. That suits interfaces and game state. The exception is a value that changes on every frame, which [gains nothing from xeno](#keep-per-frame-values-in-plain-variables).
+What does it cost to let xeno run your effects? A change costs about as much as a setter and a signal that you write yourself. That suits interfaces and game state. The exception is a value that changes on every frame, which [gains nothing from xeno](#keep-per-frame-values-in-plain-variables).
 
 This page starts with the measurements. If you already have an update that takes too long, you can skip to [Optimizations](#optimizations).
 
@@ -18,21 +18,21 @@ With one signal for everything, the time grows with the HUD, because whenever an
 
 ## Measurements
 
-To estimate what your own states and listeners will cost, you can look up the basic operations:
+To estimate what your own states and effects will cost, you can look up the basic operations:
 
 | Operation | Time |
 | --- | --- |
 | Read a state | 0.05 µs |
 | Read a derived value that is up to date | 0.05 µs |
 | Write to a state that nothing reads | 0.04 µs |
-| Write to a state read by 1 listener | 0.25 µs |
-| Write to a state read by 1 derived value, read by 1 listener | 0.45 µs |
-| Write to a state read by 100 listeners | 20 µs |
-| Write to a state at the start of a chain of 100 derived values, read by 1 listener | 20 µs |
+| Write to a state read by 1 effect | 0.25 µs |
+| Write to a state read by 1 derived value, read by 1 effect | 0.45 µs |
+| Write to a state read by 100 effects | 20 µs |
+| Write to a state at the start of a chain of 100 derived values, read by 1 effect | 20 µs |
 
-The time of a write depends mostly on how many listeners and getters it runs. By hand, it is similar: a setter that emits a signal takes 0.35 µs with 1 function connected, and 12 µs with 100.
+The time of a write depends mostly on how many effects and getters it runs. By hand, it is similar: a setter that emits a signal takes 0.35 µs with 1 function connected, and 12 µs with 100.
 
-These are medians, with the cost of the loop subtracted. They include running the listeners and getters, each of which reads one value and does next to nothing with it, so your own code comes on top. The reads were measured outside listeners and getters.
+These are medians, with the cost of the loop subtracted. They include running the effects and getters, each of which reads one value and does next to nothing with it, so your own code comes on top. The reads were measured outside effects and getters.
 
 The figures were measured with Godot 4.7.2 on a cloud machine with an Intel Xeon processor at 2.30 GHz. Godot ran as an editor build, which is also what you use when you run a project from the editor. Exported builds were not measured.
 
@@ -46,9 +46,9 @@ godot --headless --path . -s res://tools/bench/hud.gd
 
 ## What to Expect in a Frame
 
-To judge these numbers, compare them with the length of a frame, which is 16.7 ms at 60 frames per second. A write that re-runs 100 small listeners takes 0.1% of that. After a player action, this does not matter. If the write happens on every frame, however, it is a permanent cost, and what your listeners do comes on top.
+To judge these numbers, compare them with the length of a frame, which is 16.7 ms at 60 frames per second. A write that re-runs 100 small effects takes 0.1% of that. After a player action, this does not matter. If the write happens on every frame, however, it is a permanent cost, and what your effects do comes on top.
 
-Between writes, listeners and derived values take no processing time. xeno does nothing per frame.
+Between writes, effects and derived values take no processing time. xeno does nothing per frame.
 
 ## Lists
 
@@ -65,7 +65,7 @@ With all rows made again, upgrading, adding, or selling a tower takes more than 
 
 When a tower is added or upgraded, the version by hand puts all rows in order again, while `X.sync_each` only puts the row of that tower in its place.
 
-An upgrade costs gold, and every row reads the gold for its button. So an upgrade runs a listener in each of the 500 rows, which is most of its time with `X.sync_each`.
+An upgrade costs gold, and every row reads the gold for its button. So an upgrade runs an effect in each of the 500 rows, which is most of its time with `X.sync_each`.
 
 However, opening the panel takes longer than by hand, and each row needs more memory. A row took 17 KB by hand, and 22 KB with `X.sync_each`.
 
@@ -77,7 +77,7 @@ GODOT=/path/to/godot experiments/run.sh sync_each
 
 ## Optimizations
 
-An update takes a long time when it runs many listeners, or when a listener or getter does a lot of work. The following sections show how to avoid both. Their times were measured with the same build of Godot, on an Intel Xeon processor at 2.10 GHz.
+An update takes a long time when it runs many effects, or when an effect or getter does a lot of work. The following sections show how to avoid both. Their times were measured with the same build of Godot, on an Intel Xeon processor at 2.10 GHz.
 
 ### Keep Per-Frame Values in Plain Variables
 
@@ -89,13 +89,13 @@ extends Node
 var time_left := X.state(60.0)
 
 func _ready():
-	X.sync(func(): $Clock.text = str(ceili(time_left.value)))
+	X.effect(func(): $Clock.text = str(ceili(time_left.value)))
 
 func _process(delta: float):
 	time_left.value = maxf(time_left.value - delta, 0.0)
 ```
 
-This works, but the listener runs on every frame, although the text changes only once per second. xeno saves work by running a listener only when something it read has changed. A value that changes on every frame, such as a position, a velocity, or a timer, therefore gains nothing from tracking.
+This works, but the effect runs on every frame, although the text changes only once per second. xeno saves work by running an effect only when something it read has changed. A value that changes on every frame, such as a position, a velocity, or a timer, therefore gains nothing from tracking.
 
 Instead, keep it in a plain variable and use it in `_process`. Put the result in a state when it is something that changes now and then:
 
@@ -106,14 +106,14 @@ var time_left := 60.0
 var seconds_left := X.state(60)
 
 func _ready():
-	X.sync(func(): $Clock.text = str(seconds_left.value))
+	X.effect(func(): $Clock.text = str(seconds_left.value))
 
 func _process(delta: float):
 	time_left = maxf(time_left - delta, 0.0)
 	seconds_left.value = ceili(time_left)
 ```
 
-The write still happens on every frame, but writing the same value again costs about as much as a read. The listener now runs once per second.
+The write still happens on every frame, but writing the same value again costs about as much as a read. The effect now runs once per second.
 
 ### Read Once Before a Loop
 
@@ -136,44 +136,44 @@ With 1,000 entries in `damages`, this getter took 66 µs. With `armor.value` ins
 
 ### Batch Related Writes
 
-If a listener reads three states and you write to all of them, it runs three times, although only the last run shows the final result. Inside [`X.batch`](./batching.md), it runs once.
+If an effect reads three states and you write to all of them, it runs three times, although only the last run shows the final result. Inside [`X.batch`](./batching.md), it runs once.
 
-With a listener that only adds up three numbers, this hardly matters: the batch took 1.9 µs, and the separate writes 2.2 µs. The more a listener does, the closer the difference gets to a factor of three.
+With an effect that only adds up three numbers, this hardly matters: the batch took 1.9 µs, and the separate writes 2.2 µs. The more an effect does, the closer the difference gets to a factor of three.
 
-### Put a Derived Value in Front of Expensive Listeners
+### Put a Derived Value in Front of Expensive Effects
 
-Sometimes a listener depends on a value that changes less often than its source. For example, if 100 listeners check whether `health.value <= 0`, all of them run on every hit, even though the player is still alive. If they read a [derived value](./derived.md#an-unchanged-result-stops-the-update) instead, they run only when the result differs.
+Sometimes an effect depends on a value that changes less often than its source. For example, if 100 effects check whether `health.value <= 0`, all of them run on every hit, even though the player is still alive. If they read a [derived value](./derived.md#an-unchanged-result-stops-the-update) instead, they run only when the result differs.
 
-The writes in between are not free: the listeners behind the derived value are still marked and checked on every write. However, that takes little time. A write that left the result unchanged took 1.7 µs with 100 listeners behind one derived value, compared with 27 µs when the 100 listeners read the state and ran. For listeners that do more than read a number, the saving is larger.
+The writes in between are not free: the effects behind the derived value are still marked and checked on every write. However, that takes little time. A write that left the result unchanged took 1.7 µs with 100 effects behind one derived value, compared with 27 µs when the 100 effects read the state and ran. For effects that do more than read a number, the saving is larger.
 
-### Split Large Listeners
+### Split Large Effects
 
-A listener re-runs as a whole. Consider one that updates a health bar, a name, and an inventory list:
+An effect re-runs as a whole. Consider one that updates a health bar, a name, and an inventory list:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var title := X.state("Ada") -->
 <!-- given: var items := X.state([]) -->
 <!-- given: func rebuild_list(_items): pass -->
 ```gdscript
-X.sync(func():
+X.effect(func():
 	$Health.value = health.value
 	$Title.text = title.value
 	rebuild_list(items.value))
 ```
 
-Here, a change in health rebuilds the list too. Instead, use one listener for each part that changes on its own. For the list, use [`X.sync_each`](./lists.md), with an `X.sync` in each row:
+Here, a change in health rebuilds the list too. Instead, use one effect for each part that changes on its own. For the list, use [`X.sync_each`](./lists.md), with an `X.effect` in each row:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var title := X.state("Ada") -->
 <!-- given: var items := X.state([]) -->
 <!-- given: func make_row(_item): pass -->
 ```gdscript
-X.sync(func(): $Health.value = health.value)
-X.sync(func(): $Title.text = title.value)
+X.effect(func(): $Health.value = health.value)
+X.effect(func(): $Title.text = title.value)
 X.sync_each(items, $Items, make_row)
 ```
 
-The same goes for what you compute from a list. A derived value that sums the array in a state goes through all of it after each change, which took 44 µs for 1,000 numbers. If you hold a large collection of items that change one at a time, give each item its own states and its own listener.
+The same goes for what you compute from a list. A derived value that sums the array in a state goes through all of it after each change, which took 44 µs for 1,000 numbers. If you hold a large collection of items that change one at a time, give each item its own states and its own effect.
 
 ## Memory
 

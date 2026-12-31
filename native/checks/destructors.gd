@@ -14,7 +14,7 @@ func acts(a: ReactiveState, d: ReactiveDerived, log: Array) -> Dictionary:
 		"reads derived": func(): log.append(d.value),
 		"writes": func(): a.value += 1,
 		"makes": func(): for i in 5: X.state(Loud.new(Callable())).value = i,
-		"listens": func(): X.scope(func(): X.sync(func(): log.append(a.value))).stop(),
+		"listens": func(): X.scope(func(): X.effect(func(): log.append(a.value))).stop(),
 		"batches": func(): X.batch(func(): a.value += 1; a.value += 1),
 		"marks": func(): X.mark_changed(a),
 		"asks": func(): log.append(X.get_active_sub()),
@@ -47,19 +47,19 @@ func one(what: String, counted: Array) -> void:
 	var g := X.derived(func(_old): t.value; return loud.call())
 	g.value; t.value = 2; g.value
 	e = null; g = null
-	# What a listener, batch, scope and cleanup return, and what they capture.
+	# What an effect, batch, scope and cleanup return, and what they capture.
 	var scope := X.scope()
-	scope.run(func(): X.sync(func(): t.value; return loud.call()))
+	scope.run(func(): X.effect(func(): t.value; return loud.call()))
 	t.value = 3
 	X.batch(func(): return loud.call())
 	X.untracked(func(): return loud.call())
 	scope.run(func(): return loud.call())
-	scope.run(func(): var l: Variant = loud.call(); X.sync(func(): t.value; return func(): l.get_class(); return loud.call()))
+	scope.run(func(): var l: Variant = loud.call(); X.effect(func(): t.value; return func(): l.get_class(); return loud.call()))
 	scope.stop()
 	scope = null
-	# While a listener that depends on everything runs, and stops itself.
+	# While an effect that depends on everything runs, and stops itself.
 	var before: int = counted[0]
-	var watch := X.scope(func(): X.sync(func():
+	var watch := X.scope(func(): X.effect(func():
 		t.value; a.value
 		if t.value > 3 and t.value < 6: Loud.new(act)
 		var u := X.state(Loud.new(act))
@@ -68,7 +68,7 @@ func one(what: String, counted: Array) -> void:
 	t.value = 4
 	t.value = 5
 	watch.stop()
-	check(what + ": the listener's own", counted[0], before)
+	check(what + ": the effect's own", counted[0], before)
 
 func in_text() -> void:
 	var a := X.state(1)

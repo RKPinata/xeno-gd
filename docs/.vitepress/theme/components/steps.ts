@@ -8,7 +8,7 @@ import { createModel, type Vertex } from './model'
 
 type Model = ReturnType<typeof createModel>
 type Values = Record<string, any>
-/** Sets up the values and listeners of a script, and returns the state to write to. */
+/** Sets up the values and effects of a script, and returns the state to write to. */
 export type Script = (model: Model) => Vertex
 export interface Step { name: string; before: any; value: any; changed: boolean }
 /** What a step did to a line of code and to its part of the picture. */

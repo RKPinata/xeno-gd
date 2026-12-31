@@ -40,7 +40,7 @@ func test_should_trigger_effect_once() -> void:
 	var src2: ReactiveState = X.state([])
 	var n: Dictionary = {triggers = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.triggers += 1
 		src1.value
 		src2.value)
@@ -56,7 +56,7 @@ func test_should_not_notify_the_trigger_function_sub() -> void:
 	var src1: ReactiveState = X.state([])
 	var src2: ReactiveDerived = X.derived(func() -> Array: return src1.value)
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		src1.value
 		src2.value)
 	X.mark_changed(func() -> void:
@@ -78,7 +78,7 @@ func test_should_rerun_effect_once_when_writing_a_signal_after_reading_it() -> v
 	var src1: ReactiveState = X.state(1)
 	var n: Dictionary = {triggers = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.triggers += 1
 		src1.value)
 
@@ -95,9 +95,9 @@ func test_effect_created_and_notified_while_triggering() -> void:
 	var a: ReactiveState = X.state(0)
 	var seen: Array[int] = []
 	X.mark_changed(func() -> void:
-		X.sync(func() -> void: seen.push_back(a.value))
+		X.effect(func() -> void: seen.push_back(a.value))
 		a.value = 1)
-	X.sync(func() -> void: seen.push_back(a.value * 10))
+	X.effect(func() -> void: seen.push_back(a.value * 10))
 	seen.clear()
 	a.value = 2
 	assert_has(seen, 20)

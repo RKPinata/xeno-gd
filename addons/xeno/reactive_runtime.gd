@@ -1,11 +1,11 @@
 class_name ReactiveRuntime
 extends RefCounted
-## Decides who owns a new listener or scope, and stops what a node owns when the
+## Decides who owns a new effect or scope, and stops what a node owns when the
 ## node goes. The rest of xeno is in the native [ReactiveCore].
 
 # Instance id of an owner node -> the scope that is stopped along with it.
 var _owner_scopes: Dictionary[int, ReactiveScope] = {}
-# The same for the ids of those scopes, which are all that a new listener needs.
+# The same for the ids of those scopes, which are all that a new effect needs.
 var _scope_ids: Dictionary[int, int] = {}
 var _paused: ReactiveNode
 
@@ -14,7 +14,7 @@ var _run_depth: int:
 		return ReactiveCore.get_run_depth()
 
 
-## The id of what will stop a new listener or scope: the scope of the node passed
+## The id of what will stop a new effect or scope: the scope of the node passed
 ## in or of the node that [method maker_of] finds, else whatever is running. 0 if
 ## there is none of these.
 func parent_of(owner: Node, callback: Callable, report: bool) -> int:
@@ -30,9 +30,9 @@ func parent_of(owner: Node, callback: Callable, report: bool) -> int:
 
 
 ## The node whose script made [param callback], if that should own what is made with
-## it. Null if whatever is running should: a scope, a derived value, or a listener
-## of the same node. A listener of another node should not, because it is most likely
-## spawning this one, which has to go on when that listener runs again.
+## it. Null if whatever is running should: a scope, a derived value, or an effect
+## of the same node. An effect of another node should not, because it is most likely
+## spawning this one, which has to go on when that effect runs again.
 func maker_of(callback: Callable) -> Node:
 	var maker: Node = callback.get_object() as Node
 	if maker == null or ReactiveCore.get_active_id() == 0:
@@ -41,7 +41,7 @@ func maker_of(callback: Callable) -> Node:
 	if running == null:
 		return null
 	var by: Object = (running as Callable).get_object()
-	# X.sync_each runs its functions in listeners of its own. What they make belongs to the row.
+	# X.sync_each runs its functions in effects of its own. What they make belongs to the row.
 	return null if by == maker or by is ReactiveEach else maker
 
 
@@ -55,9 +55,9 @@ func resume() -> void:
 	_paused = null
 
 
-# The listener still runs: a leak is better than a missing feature.
+# The effect still runs: a leak is better than a missing feature.
 func _report_unowned() -> void:
-	push_error("This listener has no owner, so nothing stops it automatically. "
+	push_error("This effect has no owner, so nothing stops it automatically. "
 			+ "Pass a node as its owner, or create it in a scope.")
 
 
@@ -88,7 +88,7 @@ func _release_owner(id: int) -> void:
 
 ## Hidden child of an owner node. Godot deletes children while their parent still
 ## works, whichever way the parent goes, but never on reparenting, which makes
-## this the one reliable moment to stop the owner's listeners.
+## this the one reliable moment to stop the owner's effects.
 class OwnerGuard extends Node:
 	var owner_id: int
 

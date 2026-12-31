@@ -12,7 +12,7 @@ extends Button
 var count := X.state(0)
 
 func _ready():
-	X.sync(func(): text = "Pressed %d times" % count.value)
+	X.effect(func(): text = "Pressed %d times" % count.value)
 	pressed.connect(func(): count.value += 1)
 ```
 
@@ -80,10 +80,10 @@ extends ProgressBar
 @export var player: Player
 
 func _ready():
-	X.sync(func(): value = 100.0 * player.health.value / player.max_health.value)
+	X.effect(func(): value = 100.0 * player.health.value / player.max_health.value)
 ```
 
-`X.sync` runs the function immediately, so the bar is correct from the start. While the function runs, xeno records that it read `health` and `max_health`. From then on, writing to either one runs it again:
+`X.effect` runs the function immediately, so the bar is correct from the start. While the function runs, xeno records that it read `health` and `max_health`. From then on, writing to either one runs it again:
 
 <!-- given: class Player extends Node: var health := X.state(100); var max_health := X.state(100) -->
 <!-- given: var player := Player.new() -->
@@ -92,7 +92,7 @@ player.health.value -= 30     # the bar shows 70
 player.max_health.value = 140 # the bar shows 50
 ```
 
-We never listed what the bar depends on, so there is no list to forget something in. And a label that shows the same health is one more script with its own `X.sync`, while `player.gd` stays exactly as it is.
+We never listed what the bar depends on, so there is no list to forget something in. And a label that shows the same health is one more script with its own `X.effect`, while `player.gd` stays exactly as it is.
 
 ## The Building Blocks
 
@@ -102,13 +102,13 @@ Most code needs only five functions:
 
 - **`X.derived`** computes a value from states and other derived values. It is computed when it is first read, then cached until something it read changes. See [Derived Values](./derived.md).
 
-- **`X.sync`** keeps a node in sync with the state. It runs a function now, and again whenever something the function read changes. See [Sync](./sync.md).
+- **`X.effect`** keeps a node in sync with the state. It runs a function now, and again whenever something the function read changes. See [Effects](./effect.md).
 
 - **`X.sync_each`** does the same for a list, by keeping one node for each item. See [Lists](./lists.md).
 
 - **`X.on_change`** does something at the moment a value changes, such as playing a sound. It does nothing until then. See [On Change](./on-change.md).
 
-What `X.sync` and `X.on_change` create is called a **listener**.
+What `X.effect` and `X.on_change` create is called an **effect**.
 
 Let's give our player a derived value that tells whether it is dead:
 
@@ -132,11 +132,11 @@ extends Sprite2D
 @export var player: Player
 
 func _ready():
-	X.sync(func(): visible = player.is_dead.value)
+	X.effect(func(): visible = player.is_dead.value)
 	X.on_change(player.is_dead, func(dead): if dead: $DeathSound.play())
 ```
 
-Both lines in `_ready()` follow `is_dead`, but they behave differently when the scene starts. `X.sync` runs immediately, so the corpse is hidden right away. `X.on_change` waits for a change, so there is no sound until the player actually dies.
+Both lines in `_ready()` follow `is_dead`, but they behave differently when the scene starts. `X.effect` runs immediately, so the corpse is hidden right away. `X.on_change` waits for a change, so there is no sound until the player actually dies.
 
 The diagram below runs a small model of xeno in your browser. Take damage until the health runs out, and watch which parts run. The bar updates on every hit, but the corpse only when `is_dead` changes:
 
@@ -154,7 +154,7 @@ xeno is a good fit for state that several things depend on, and that changes in 
 
 There is no plugin to enable, no autoload, and no dependency, so you can adopt xeno gradually: use it in one scene, and leave the rest of your project as it is.
 
-Updates are also immediate. By the time a write to a state returns, every listener that depends on it has run, so the next line of your code sees an updated scene. When you write several values at once, you can group them into one update with [batching](./batching.md).
+Updates are also immediate. By the time a write to a state returns, every effect that depends on it has run, so the next line of your code sees an updated scene. When you write several values at once, you can group them into one update with [batching](./batching.md).
 
 ## When Not to Use xeno
 
@@ -176,7 +176,7 @@ It also helps to know about a few limits:
 
 - Callbacks [cannot use `await`](./errors-and-limits.md#callbacks-cannot-await).
 
-- Listeners run on the main thread. [Another thread](./errors-and-limits.md#threads) has to defer what it writes for them.
+- Effects run on the main thread. [Another thread](./errors-and-limits.md#threads) has to defer what it writes for them.
 
 ## Where to Go Next
 

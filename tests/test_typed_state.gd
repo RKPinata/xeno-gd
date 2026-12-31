@@ -91,7 +91,7 @@ func test_a_value_that_does_not_fit_is_an_error_and_changes_nothing() -> void:
 	for state: ReactiveState in states:
 		var before: Variant = state.value
 		var runs: Array = []
-		X.sync(func() -> void: runs.push_back(state.value))
+		X.effect(func() -> void: runs.push_back(state.value))
 		for wrong: Variant in [null, Vector2.ONE, [1], {}, self]:
 			attempt(func() -> void: state.value = wrong)
 			assert_same(state.value, before)
@@ -113,7 +113,7 @@ func test_a_class_of_your_own() -> void:
 	var changes: Array = []
 	assert_true(X.is_state(target))
 	assert_null(target.value)
-	X.sync(func() -> void: seen.push_back(target.value.title if target.value else "nobody"))
+	X.effect(func() -> void: seen.push_back(target.value.title if target.value else "nobody"))
 	X.on_change(target, func(now: Enemy, before: Enemy) -> void: changes.push_back([now, before]))
 	var slime := Enemy.new("Slime")
 	target.value = slime
@@ -133,7 +133,7 @@ func test_a_class_of_your_own_in_derived_values_and_batches() -> void:
 	var title: ReactiveDerived = X.derived(func() -> String:
 		return target.value.title if target.value else other.value.title if other.value else "")
 	var seen: Array = []
-	X.sync(func() -> void: seen.push_back(title.value))
+	X.effect(func() -> void: seen.push_back(title.value))
 	X.batch(func() -> void:
 		other.value = Enemy.new("Bat")
 		target.value = Enemy.new("Slime"))

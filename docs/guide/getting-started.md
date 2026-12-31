@@ -1,10 +1,10 @@
 # Quick Start
 
-In this section, we will install xeno and build a small health display with two buttons, one that hurts the player and one that heals it. We start with a single value, and add `X.state`, `X.sync`, `X.derived`, and `X.on_change` one at a time.
+In this section, we will install xeno and build a small health display with two buttons, one that hurts the player and one that heals it. We start with a single value, and add `X.state`, `X.effect`, `X.derived`, and `X.on_change` one at a time.
 
 ## Install
 
-xeno needs Godot 4.5 or later. You can let a coding agent install it, or do it by hand. Either way, you end up with one folder in your project, `addons/xeno/`. There is nothing to enable in the project settings: the class `X` is available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveListener`.
+xeno needs Godot 4.5 or later. You can let a coding agent install it, or do it by hand. Either way, you end up with one folder in your project, `addons/xeno/`. There is nothing to enable in the project settings: the class `X` is available in every script, along with the types it returns, such as `ReactiveState` and `ReactiveEffect`.
 
 ### With a Coding Agent
 
@@ -59,7 +59,7 @@ Leave the other properties at their defaults. A `ProgressBar` already goes from 
 
 ## Show a Value
 
-Let's start with the bar. We put the health in a **state**, which is an object that holds a value, and use `X.sync` to keep the bar in sync with it:
+Let's start with the bar. We put the health in a **state**, which is an object that holds a value, and use `X.effect` to keep the bar in sync with it:
 
 ```gdscript
 extends VBoxContainer
@@ -67,12 +67,12 @@ extends VBoxContainer
 var health := X.state(100)
 
 func _ready():
-	X.sync(func(): $Bar.value = health.value)
+	X.effect(func(): $Bar.value = health.value)
 ```
 
-Run the scene. The bar is full, because `X.sync` runs its function once right away. While the function ran, it read `health.value`, so it now depends on `health`. We call what `X.sync` creates a **listener**.
+Run the scene. The bar is full, because `X.effect` runs its function once right away. While the function ran, it read `health.value`, so it now depends on `health`. We call what `X.effect` creates an **effect**.
 
-Notice that we call `X.sync` in `_ready()`. Because it runs the function right away, the nodes that the function uses have to exist by then, so call it in `_ready()` or later. States and derived values don't need nodes, so you can create them where you declare the variable.
+Notice that we call `X.effect` in `_ready()`. Because it runs the function right away, the nodes that the function uses have to exist by then, so call it in `_ready()` or later. States and derived values don't need nodes, so you can create them where you declare the variable.
 
 ## Change the Value
 
@@ -84,7 +84,7 @@ $Hit.pressed.connect(func(): health.value = maxi(health.value - 30, 0))
 $Heal.pressed.connect(func(): health.value = mini(health.value + 20, 100))
 ```
 
-Run the scene and press the buttons. The bar follows, although neither button knows about it. They only write to `health`. Because the function in `X.sync` depends on `health`, the write runs it again, and that updates the bar.
+Run the scene and press the buttons. The bar follows, although neither button knows about it. They only write to `health`. Because the function in `X.effect` depends on `health`, the write runs it again, and that updates the bar.
 
 ## Derive a Value
 
@@ -95,12 +95,12 @@ Let's also show the health as a number, and the word "Dead" when there is none l
 var is_dead := X.derived(func(): return health.value <= 0)
 ```
 
-`X.derived` computes a value from states and other derived values. We can now use it in a second `X.sync`, in `_ready()`:
+`X.derived` computes a value from states and other derived values. We can now use it in a second `X.effect`, in `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
 ```gdscript
-X.sync(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
+X.effect(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
 ```
 
 Run the scene. The label shows "100 HP", counts down as you take damage, and shows "Dead" at zero.
@@ -111,12 +111,12 @@ You read a derived value through `.value`, like a state, but you cannot write to
 
 A dead player cannot take more damage, so the hit button should be disabled. If we did this where the damage is dealt, the heal button would have to enable it again, and so would everything else that heals the player.
 
-However, the rule itself is short: the button is disabled whenever the player is dead. That has to hold at all times, so it is a job for `X.sync` too. Add this to `_ready()`:
+However, the rule itself is short: the button is disabled whenever the player is dead. That has to hold at all times, so it is a job for `X.effect` too. Add this to `_ready()`:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var is_dead := X.derived(func(): return health.value <= 0) -->
 ```gdscript
-X.sync(func(): $Hit.disabled = is_dead.value)
+X.effect(func(): $Hit.disabled = is_dead.value)
 ```
 
 After its first run, this function runs when `is_dead` becomes true, and again when healing makes it false. Hits that leave `is_dead` unchanged do not run it.
@@ -147,9 +147,9 @@ var health := X.state(100)
 var is_dead := X.derived(func(): return health.value <= 0)
 
 func _ready():
-	X.sync(func(): $Bar.value = health.value)
-	X.sync(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
-	X.sync(func(): $Hit.disabled = is_dead.value)
+	X.effect(func(): $Bar.value = health.value)
+	X.effect(func(): $Status.text = "Dead" if is_dead.value else "%d HP" % health.value)
+	X.effect(func(): $Hit.disabled = is_dead.value)
 	X.on_change(health, func(now, before):
 		if now < before:
 			create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
@@ -169,11 +169,11 @@ If you press **Take 30 damage** four times and then **Heal 20**, you should see 
 | Take 30 damage | 0 | Dead | disabled |
 | Heal 20 | 20 | 20 HP | enabled |
 
-What happens to our listeners when the HUD is freed? The script does not have to stop them: their callbacks use `$Bar`, `$Hit`, and other members of the `HUD` node, so the node owns them, and they stop when it is freed. If a callback uses nothing from its node, you pass the owner yourself. The rules are explained in [Lifetime and Owners](./lifetime.md).
+What happens to our effects when the HUD is freed? The script does not have to stop them: their callbacks use `$Bar`, `$Hit`, and other members of the `HUD` node, so the node owns them, and they stop when it is freed. If a callback uses nothing from its node, you pass the owner yourself. The rules are explained in [Lifetime and Owners](./lifetime.md).
 
 ## Move the Health to the Player
 
-One script is enough to try things out. In a game, however, health belongs to the player, and the HUD only listens to it. So let's move the state and the derived value to the player, along with the functions that change the health:
+One script is enough to try things out. In a game, however, health belongs to the player, and the HUD only follows it. So let's move the state and the derived value to the player, along with the functions that change the health:
 
 ```gdscript
 # player.gd
@@ -190,7 +190,7 @@ func heal(amount: int):
 	health.value = mini(health.value + amount, 100)
 ```
 
-The listeners stay with the nodes that they change. They now read the health of the player:
+The effects stay with the nodes that they change. They now read the health of the player:
 
 <!-- given: class Healable extends Node: func heal(_amount): pass -->
 <!-- given: class Player extends Healable: var health := X.state(100); var is_dead := X.state(false); func take_damage(_amount): pass -->
@@ -201,9 +201,9 @@ extends VBoxContainer
 @export var player: Player
 
 func _ready():
-	X.sync(func(): $Bar.value = player.health.value)
-	X.sync(func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value)
-	X.sync(func(): $Hit.disabled = player.is_dead.value)
+	X.effect(func(): $Bar.value = player.health.value)
+	X.effect(func(): $Status.text = "Dead" if player.is_dead.value else "%d HP" % player.health.value)
+	X.effect(func(): $Hit.disabled = player.is_dead.value)
 	X.on_change(player.health, func(now, before):
 		if now < before:
 			create_tween().tween_property($Bar, "modulate", Color.WHITE, 0.3).from(Color.RED))
@@ -214,4 +214,4 @@ func _ready():
 
 Put a `Player` node and the HUD in the same scene, select the HUD, and assign the player in the inspector.
 
-It works as before, but the player no longer needs a HUD. If another node should show the health, such as a bar above the player's head, it gets [a listener of its own](./sync.md#let-the-node-listen), and `player.gd` does not change.
+It works as before, but the player no longer needs a HUD. If another node should show the health, such as a bar above the player's head, it gets [an effect of its own](./effect.md#let-the-node-follow), and `player.gd` does not change.

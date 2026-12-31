@@ -1,6 +1,6 @@
 # xeno
 
-> An addon that keeps Godot 4 nodes in sync with a game's state. Put a value in `X.state`, read it in `X.sync`, and the node updates when the value changes. You write GDScript, and the core is native. Needs Godot 4.5 or later. Runs on Windows, Linux, macOS on Apple silicon, and the web, but not on phones or Intel Macs. MIT license.
+> An addon that keeps Godot 4 nodes in sync with a game's state. Put a value in `X.state`, read it in `X.effect`, and the node updates when the value changes. You write GDScript, and the core is native. Needs Godot 4.5 or later. Runs on Windows, Linux, macOS on Apple silicon, and the web, but not on phones or Intel Macs. MIT license.
 
 ## Install
 
@@ -12,7 +12,7 @@ Follow [SKILL.md](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/skills
 - [Quick Start](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/getting-started.md)
 - [State](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/state.md)
 - [Derived Values](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/derived.md)
-- [Sync](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/sync.md)
+- [Effects](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/effect.md)
 - [On Change](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/on-change.md)
 - [Lists](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lists.md): one node for each item of an array
 - [Lifetime and Owners](https://raw.githubusercontent.com/RKPinata/xeno-gd/main/docs/guide/lifetime.md)

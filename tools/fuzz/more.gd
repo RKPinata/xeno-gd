@@ -109,8 +109,8 @@ func _getter(definition: Dictionary, label: String, limit: int) -> Callable:
 	return body
 
 
-func _create_effect(body: Array, cleanup: Variant) -> ReactiveListener:
-	return _keep(X.sync(_callback(body, cleanup)))
+func _create_effect(body: Array, cleanup: Variant) -> ReactiveEffect:
+	return _keep(X.effect(_callback(body, cleanup)))
 
 
 func _read_held(held: ReactiveDerived, sum: Array[int]) -> void:
@@ -250,7 +250,7 @@ func _act(action: Array, sum: Array[int]) -> void:
 			var target: Target = Target.new()
 			target.play = _callback(action[1], action[2])
 			_targets.push_back(target)
-			_handles.push_back(_keep(X.sync(target.react)))
+			_handles.push_back(_keep(X.effect(target.react)))
 		"free_target":
 			var index: int = _pick(action[1], _targets.size())
 			if index >= 0 and _targets[index].running == 0:  # Else Godot itself crashes.
@@ -258,7 +258,7 @@ func _act(action: Array, sum: Array[int]) -> void:
 		"owned":
 			if _owners.size() < 3:
 				_owners.push_back(Node.new())
-			_handles.push_back(_keep(X.sync(_callback(action[2], action[3]), _owners[_pick(action[1], _owners.size())])))
+			_handles.push_back(_keep(X.effect(_callback(action[2], action[3]), _owners[_pick(action[1], _owners.size())])))
 		"free_owner":
 			var index: int = _pick(action[1], _owners.size())
 			if index >= 0:
@@ -268,16 +268,16 @@ func _act(action: Array, sum: Array[int]) -> void:
 				owner.free()
 		"fail":
 			_failing = true
-		"bad_sync":
+		"bad_effect":
 			var callback: Callable = [Callable(), func(_a: Variant) -> void: pass, Callable(self, "no_such_method")][int(action[1])]
-			_handles.push_back(_keep(X.sync(callback)))
+			_handles.push_back(_keep(X.effect(callback)))
 		_:
 			super._act(action, sum)
 			return
 	_fuel -= 1
 
 
-func _watch(action: Array) -> ReactiveListener:
+func _watch(action: Array) -> ReactiveEffect:
 	var source: Variant
 	match action[1]:
 		"ref":

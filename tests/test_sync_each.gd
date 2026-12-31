@@ -37,11 +37,11 @@ class Shop extends Node:
 		X.sync_each(items, self, _build, _sort_key)
 
 	func _build(item: Variant) -> Node:
-		X.sync(func() -> void: seen.push_back([item, gold.value]))
+		X.effect(func() -> void: seen.push_back([item, gold.value]))
 		return Rows.row_of(item)
 
 	func _sort_key(item: Variant) -> Variant:
-		X.sync(func() -> void: seen.push_back(["key", item, gold.value]))
+		X.effect(func() -> void: seen.push_back(["key", item, gold.value]))
 		return item
 
 
@@ -263,7 +263,7 @@ func test_what_build_creates_stops_with_its_row() -> void:
 	var log: Array[String] = []
 	_list.value = ["a", "b"]
 	X.sync_each(_list, _box, func(item: String) -> Node:
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			log.push_back("%s %d" % [item, level.value])
 			return func() -> void: log.push_back("end of %s" % item))
 		return _build(item))
@@ -285,14 +285,14 @@ func test_what_build_creates_with_functions_of_the_panel_stops_with_its_row() ->
 	assert_eq(shop.seen, [["b", 1], ["key", "b", 1]])
 
 
-func test_listeners_of_a_row_survive_changes_of_the_list() -> void:
+func test_effects_of_a_row_survive_changes_of_the_list() -> void:
 	var level: ReactiveState = X.state(1)
 	var seen: Array[int] = []
 	_list.value = ["a"]
 	X.sync_each(_list, _box, func(item: String) -> Node:
 		var row: Node = _build(item)
 		row.ready.connect(func() -> void:
-			X.sync(func() -> void: seen.push_back(level.value), row))
+			X.effect(func() -> void: seen.push_back(level.value), row))
 		return row)
 	_list.value = ["b", "a"]
 	seen.clear()
@@ -514,7 +514,7 @@ func test_stops_when_the_container_is_freed() -> void:
 func test_stops_with_what_is_running() -> void:
 	var tab: ReactiveState = X.state(0)
 	_list.value = ["a", "b"]
-	var outer: ReactiveListener = X.sync(func() -> void:
+	var outer: ReactiveEffect = X.effect(func() -> void:
 		var is_all: bool = tab.value == 0
 		X.sync_each(func() -> Array: return _list.value if is_all else ["c"], _box, _build))
 	tab.value = 1
@@ -621,7 +621,7 @@ func test_a_cleanup_that_rebuilds_another_row() -> void:
 	X.sync_each(_list, _box, func(tower: Tower) -> Variant:
 		tower.level.value
 		if tower == towers[0]:
-			X.sync(func() -> Callable: return func() -> void: towers[3].level.value += 1)
+			X.effect(func() -> Callable: return func() -> void: towers[3].level.value += 1)
 		return _build(tower))
 	_list.value = [towers[2], towers[1], towers[3]]
 	assert_eq(_titles(), "c b d")
@@ -650,7 +650,7 @@ func test_stopping_in_the_middle_is_quiet() -> void:
 		_list.value = [0]
 		lists.assign([X.sync_each(_list, _box, func(item: int) -> Node:
 			stop.call("build")
-			X.sync(func() -> Callable: return stop.bind("cleanup"))
+			X.effect(func() -> Callable: return stop.bind("cleanup"))
 			var row: Node = _build(item)
 			row.ready.connect(stop.bind("ready"))
 			return row, func(item: int) -> int:
@@ -669,7 +669,7 @@ func test_stopping_in_the_middle_is_quiet() -> void:
 func test_a_cleanup_that_changes_the_list_on_stop() -> void:
 	_list.value = ["a", "b"]
 	var scope: ReactiveScope = X.sync_each(_list, _box, func(item: String) -> Node:
-		X.sync(func() -> Callable: return func() -> void: _list.value = ["c"])
+		X.effect(func() -> Callable: return func() -> void: _list.value = ["c"])
 		return _build(item))
 	scope.stop()
 	assert_eq(_built, ["a", "b"])
@@ -681,7 +681,7 @@ func test_a_cleanup_that_sorts_another_row_that_left() -> void:
 	_list.value = towers
 	X.sync_each(_list, _box, func(tower: Tower) -> Node:
 		if tower == towers[0]:
-			X.sync(func() -> Callable: return func() -> void: towers[1].level.value = 1)
+			X.effect(func() -> Callable: return func() -> void: towers[1].level.value = 1)
 		return _build(tower), _by_level)
 	_list.value = [towers[2], towers[3], towers[4]]
 	_list.value = [towers[4], towers[3], towers[2]]
@@ -723,7 +723,7 @@ func test_a_container_that_is_freed_while_its_rows_are_made() -> void:
 				box[0].free()
 		_list.value = [0]
 		var scope: ReactiveScope = X.sync_each(_list, box[0], func(_item: int) -> Node:
-			X.sync(func() -> Callable: return free_at.bind("cleanup"))
+			X.effect(func() -> Callable: return free_at.bind("cleanup"))
 			free_at.call("build")
 			free_at.call("build of no row")
 			return null if where == "build of no row" else Node.new(), func(item: int) -> int:

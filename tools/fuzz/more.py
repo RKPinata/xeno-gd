@@ -15,16 +15,16 @@ GDScript, did exactly the same. The programs are those of generate.py with these
                                   no argument, an optional one, or too many
   hold i                          let the next callback capture a derived value, and nothing else
   drop_ref i k                    replace a ref by a new one
-  drop_handle i                   let go of a listener or scope that has an owner
+  drop_handle i                   let go of an effect or scope that has an owner
   run_scope i A                   run A in a scope that exists already
   open, close                     start_batch and end_batch, across steps
   active i [refs]                 read refs with another active sub
   mark i, mark_made i             mark_changed with a state or a derived value
   on_change S i n A C             with a callback that takes n arguments
-  target A C, free_target i       a listener whose callback belongs to an object that gets freed
-  owned i A C, free_owner i       listeners that a node owns
+  target A C, free_target i       an effect whose callback belongs to an object that gets freed
+  owned i A C, free_owner i       effects that a node owns
   fail                            abort the running callback with a script error
-  bad_sync n                      a callback that cannot be called
+  bad_effect n                    a callback that cannot be called
 """
 
 import argparse
@@ -68,7 +68,7 @@ class More(Generator):
         kinds = {"made": 30, "drop_made": 5, "hold": 6, "drop_ref": 3, "active": 3, "mark": 3, "mark_made": 3, "fail": 2, "close": 4}
         if effects:
             kinds |= {"make": 12, "drop_handle": 6, "open": 3, "free_target": 3, "free_owner": 2, "run_scope": 8,
-                      "on_change": 10, "target": 5, "owned": 5, "bad_sync": 1}
+                      "on_change": 10, "target": 5, "owned": 5, "bad_effect": 1}
         kind = self.rnd.choices(list(kinds), list(kinds.values()))[0]
         inner = max(depth - 1, 0)
         if kind == "make":
@@ -92,7 +92,7 @@ class More(Generator):
             return [kind, *self.callback(inner, computeds)]
         if kind == "owned":
             return [kind, self.handle(), *self.callback(inner, computeds)]
-        if kind == "bad_sync":
+        if kind == "bad_effect":
             return [kind, self.rnd.randrange(3)]
         if kind in ("open", "close", "fail"):
             return [kind]

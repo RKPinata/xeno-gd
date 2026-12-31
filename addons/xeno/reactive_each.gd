@@ -2,8 +2,8 @@ class_name ReactiveEach
 extends RefCounted
 ## Keeps one row per item of a list. The work behind [method X.sync_each].
 ##
-## Every item has a scope of its own, next to the listener that follows the list.
-## Inside it, the scope would stop each time that listener runs again.
+## Every item has a scope of its own, next to the effect that follows the list.
+## Inside it, the scope would stop each time that effect runs again.
 ##
 ## Building a row, sorting it, adding it to the tree and cleaning up after it all
 ## run code of the game, which may write state, and so move, rebuild or remove
@@ -37,17 +37,17 @@ func start(source: Variant) -> ReactiveScope:
 		push_error("X.sync_each needs a node to put the rows in, and functions that it can call.")
 		scope.stop()
 		return scope
-	# The container stops the list. So does what an X.sync in the same place would belong to.
+	# The container stops the list. So does what an X.effect in the same place would belong to.
 	var is_nested: bool = X.get_active_sub() != null
 	var owner: Node = null if is_nested else _build.get_object() as Node
 	if is_nested or (owner != null and owner != _parent):
-		var link: ReactiveListener = X.sync(
+		var link: ReactiveEffect = X.effect(
 				func() -> Callable: return func() -> void: scope.stop(), owner)
 		# An owner that outlives many lists does not keep the links to them.
 		scope.run(func() -> void:
-			X.sync(func() -> Callable: return func() -> void: link.stop()))
+			X.effect(func() -> Callable: return func() -> void: link.stop()))
 	scope.run(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			if not read.is_valid():
 				scope.stop()  # The object behind it was freed.
 				return
@@ -129,7 +129,7 @@ func _open(entry: Entry) -> void:
 	if not _is_sorted:
 		return
 	entry.scope.run(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			if not _sort_key.is_valid():
 				_scope.stop()  # The object behind it was freed.
 				return
@@ -212,7 +212,7 @@ func _enter(entry: Entry) -> void:
 		return
 	entry.built = true
 	entry.scope.run(func() -> void:
-		X.sync(func() -> Callable:
+		X.effect(func() -> Callable:
 			if not _build.is_valid():
 				_scope.stop()  # The object behind it was freed.
 				return Callable()

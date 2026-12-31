@@ -1,5 +1,5 @@
 extends Node2D
-## An enemy with state of its own. Its listeners stop when it is freed, without any
+## An enemy with state of its own. Its effects stop when it is freed, without any
 ## code for that here.
 
 signal died
@@ -27,7 +27,7 @@ var _time := randf() * 5.0
 func setup(graph: GraphView) -> void:
 	graph.track("health", health, self)
 	graph.track("is_dead", is_dead, self)
-	graph.track("$Bar", X.sync(func(): $Bar.value = health.value), self)
+	graph.track("$Bar", X.effect(func(): $Bar.value = health.value), self)
 	graph.track("fall()", X.on_change(is_dead, _fall), self)
 
 

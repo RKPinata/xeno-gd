@@ -1,6 +1,6 @@
 # API Reference
 
-`X` is the whole public API of xeno: a class of static functions that create states, derived values, listeners, and scopes. This page lists every function, in the order of `x.gd`, followed by the members of the objects that they return. If you want to learn the concepts first, start with the [Introduction](../guide/introduction.md).
+`X` is the whole public API of xeno: a class of static functions that create states, derived values, effects, and scopes. This page lists every function, in the order of `x.gd`, followed by the members of the objects that they return. If you want to learn the concepts first, start with the [Introduction](../guide/introduction.md).
 
 A shorter version is available in the editor: press F1 and search for `X`.
 
@@ -8,7 +8,7 @@ A shorter version is available in the editor: press F1 and search for `X`.
 
 ### state()
 
-Takes an initial value and returns a state: an object with a [`value`](#state-value) that you can read and write, and that listeners can follow.
+Takes an initial value and returns a state: an object with a [`value`](#state-value) that you can read and write, and that effects can follow.
 
 - **Type**
 
@@ -85,7 +85,7 @@ Announces a change that was made inside a value, such as appending to an array h
 
   Without this call, such a change goes unnoticed, because the state still holds the same array.
 
-  - `source`: the changed `ReactiveState`, or a `Callable` that reads every changed state. With a `Callable`, a listener that depends on several of the states runs once.
+  - `source`: the changed `ReactiveState`, or a `Callable` that reads every changed state. With a `Callable`, an effect that depends on several of the states runs once.
 
   Pass the state that changed, **not** a derived value. Passing a derived value as `source` runs its dependents, but does not recompute it.
 
@@ -115,27 +115,27 @@ Announces a change that was made inside a value, such as appending to an array h
   - [Guide: State, Change Arrays and Dictionaries](../guide/state.md#change-arrays-and-dictionaries)
   - [Guide: Batching and Tracking, Announce Several In-Place Changes](../guide/batching.md#announce-several-in-place-changes)
 
-## Listeners
+## Effects
 
-### sync()
+### effect()
 
-Keeps something in sync with the state that a function reads: runs the function immediately, and again whenever something it read changes.
+Runs a function immediately, and again whenever a value that it read changes. Use it to keep a node matching the state.
 
 - **Type**
 
   <!-- no-check: signature -->
   ```gdscript
-  static func sync(fn: Callable, owner: Node = null) -> ReactiveListener
+  static func effect(fn: Callable, owner: Node = null) -> ReactiveEffect
   ```
 
 - **Details**
 
-  - `fn`: called without arguments. If it returns a `Callable`, that is the cleanup: it runs before the next run and when the listener stops.
-  - `owner`: the node that stops the listener when it is freed.
+  - `fn`: called without arguments. If it returns a `Callable`, that is the cleanup: it runs before the next run and when the effect stops.
+  - `owner`: the node that stops the effect when it is freed.
 
-  Without `owner`, the listener belongs to the scope or derived value that is running when it is created, or else to the node that `fn` belongs to. If `fn` belongs to no node, or to the same node as a listener that is running, it belongs to that listener. If none of these exists, `sync()` pushes an error. The listener still runs, but nothing stops it automatically.
+  Without `owner`, the effect belongs to the scope or derived value that is running when it is created, or else to the node that `fn` belongs to. If `fn` belongs to no node, or to the same node as an effect that is running, it belongs to that effect. If none of these exists, `effect()` pushes an error. The effect still runs, but nothing stops it automatically.
 
-  You don't need to keep the returned [`ReactiveListener`](#reactivelistener) unless you want to stop the listener yourself.
+  You don't need to keep the returned [`ReactiveEffect`](#reactiveeffect) unless you want to stop the effect yourself.
 
 - **Example**
 
@@ -147,11 +147,11 @@ Keeps something in sync with the state that a function reads: runs the function 
   @export var player: Player
 
   func _ready():
-  	X.sync(func(): value = player.health.value)
+  	X.effect(func(): value = player.health.value)
   ```
 
 - **See also**
-  - [Guide: Sync](../guide/sync.md)
+  - [Guide: Effects](../guide/effect.md)
   - [Guide: Lifetime and Owners](../guide/lifetime.md)
 
 ### sync_each()
@@ -174,7 +174,7 @@ Keeps one node in a container for each item of a list, in the order of the list.
 
   Items are matched with `is_same()`. An item that stays in the list keeps its node, also when it moves.
 
-  The list stops, and its nodes are freed, when `parent` is freed, or when the listener, scope, or derived value stops that is running when you call `sync_each()`, whichever comes first. If nothing is running, the node that `build` belongs to takes its place. A listener that runs again counts as stopped. To stop it yourself, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+  The list stops, and its nodes are freed, when `parent` is freed, or when the effect, scope, or derived value stops that is running when you call `sync_each()`, whichever comes first. If nothing is running, the node that `build` belongs to takes its place. An effect that runs again counts as stopped. To stop it yourself, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
 
 - **Example**
 
@@ -203,14 +203,14 @@ Calls a function with the new and the old value each time a source changes, and 
 
   <!-- no-check: signature -->
   ```gdscript
-  static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveListener
+  static func on_change(source: Variant, callback: Callable, owner: Node = null) -> ReactiveEffect
   ```
 
 - **Details**
 
   - `source`: a `ReactiveState`, a `ReactiveDerived`, or a getter `Callable`. With a getter, the callback is called only when the getter's result changes.
-  - `callback`: takes the new value and the old value, or only the new value, or nothing. If it returns a `Callable`, that is a cleanup, as in [`sync()`](#sync). What the callback itself reads is not tracked.
-  - `owner`: as in [`sync()`](#sync). The node of a getter passed as `source` does not count.
+  - `callback`: takes the new value and the old value, or only the new value, or nothing. If it returns a `Callable`, that is a cleanup, as in [`effect()`](#effect). What the callback itself reads is not tracked.
+  - `owner`: as in [`effect()`](#effect). The node of a getter passed as `source` does not count.
 
   There are a few special cases:
 
@@ -232,7 +232,7 @@ Calls a function with the new and the old value each time a source changes, and 
 
 ### scope()
 
-Creates a scope: an object that owns the listeners created inside it, and stops them together.
+Creates a scope: an object that owns the effects created inside it, and stops them together.
 
 - **Type**
 
@@ -243,19 +243,19 @@ Creates a scope: an object that owns the listeners created inside it, and stops 
 
 - **Details**
 
-  A listener belongs to the scope if it is created while `fn`, or a later [`run()`](#scope-run), is running.
+  An effect belongs to the scope if it is created while `fn`, or a later [`run()`](#scope-run), is running.
 
   - `fn`: called once, right away. Its return value is discarded. Leave it out to create an empty scope.
-  - `owner`: as in [`sync()`](#sync).
+  - `owner`: as in [`effect()`](#effect).
 
-  Unlike a listener, a scope may go without an owner. It then lives until you call [`stop()`](#scope-stop).
+  Unlike an effect, a scope may go without an owner. It then lives until you call [`stop()`](#scope-stop).
 
 - **Example**
 
   <!-- given: var health := X.state(100) -->
   ```gdscript
   var scope := X.scope()
-  scope.run(func(): X.sync(func(): print(health.value)))
+  scope.run(func(): X.effect(func(): print(health.value)))
   scope.stop()
   ```
 
@@ -266,7 +266,7 @@ Creates a scope: an object that owns the listeners created inside it, and stops 
 
 ### batch()
 
-Calls a function, holding back listeners until it is done, and returns its result.
+Calls a function, holding back effects until it is done, and returns its result.
 
 - **Type**
 
@@ -277,9 +277,9 @@ Calls a function, holding back listeners until it is done, and returns its resul
 
 - **Details**
 
-  Only listeners wait. States and derived values that are read inside the batch already give their new values.
+  Only effects wait. States and derived values that are read inside the batch already give their new values.
 
-  In nested batches, listeners wait for the outermost one.
+  In nested batches, effects wait for the outermost one.
 
   A script error in `fn` does not leave the batch open.
 
@@ -309,7 +309,7 @@ Calls a function without tracking what it reads, and returns its result.
 
 - **Details**
 
-  Listeners created inside do not belong to the running listener either, so they need an `owner`, a callback that belongs to a node, or a scope.
+  Effects created inside do not belong to the running effect either, so they need an `owner`, a callback that belongs to a node, or a scope.
 
 - **Example**
 
@@ -318,7 +318,7 @@ Calls a function without tracking what it reads, and returns its result.
   <!-- given: var score := X.state(0) -->
   <!-- given: var player_name := X.state("Ada") -->
   ```gdscript
-  X.sync(func():
+  X.effect(func():
   	var who: String = X.untracked(func(): return player_name.value)
   	print(who, " scored ", score.value))
   ```
@@ -354,9 +354,9 @@ Ends a batch that was started with [`start_batch()`](#start-batch).
 
 - **Details**
 
-  If the batch was the outermost one, the waiting listeners run before `end_batch()` returns.
+  If the batch was the outermost one, the waiting effects run before `end_batch()` returns.
 
-  Pair every `start_batch()` with **exactly one** `end_batch()`. Otherwise, writes [no longer run listeners](../guide/batching.md#low-level-functions) anywhere in the game.
+  Pair every `start_batch()` with **exactly one** `end_batch()`. Otherwise, writes [no longer run effects](../guide/batching.md#low-level-functions) anywhere in the game.
 
 ### get_batch_depth()
 
@@ -371,7 +371,7 @@ Returns how many batches are open, or 0 outside a batch.
 
 ### get_active_sub()
 
-Returns the listener, scope, or derived value that is currently tracking reads, or `null` if there is none.
+Returns the effect, scope, or derived value that is currently tracking reads, or `null` if there is none.
 
 - **Type**
 
@@ -439,15 +439,15 @@ Checks whether a value is a `ReactiveDerived`.
   static func is_derived(value: Variant) -> bool
   ```
 
-### is_listener()
+### is_effect()
 
-Checks whether a value is a `ReactiveListener`, which is what [`sync()`](#sync) and [`on_change()`](#on-change) return.
+Checks whether a value is a `ReactiveEffect`, which is what [`effect()`](#effect) and [`on_change()`](#on-change) return.
 
 - **Type**
 
   <!-- no-check: signature -->
   ```gdscript
-  static func is_listener(value: Variant) -> bool
+  static func is_effect(value: Variant) -> bool
   ```
 
 ### is_scope()
@@ -476,7 +476,7 @@ The object returned by [`X.state()`](#state). `ReactiveState` is the base class 
 
 ### value {#state-value}
 
-The current value. Reading it tracks the state in the running listener or derived value. Writing a different value updates everything that depends on the state.
+The current value. Reading it tracks the state in the running effect or derived value. Writing a different value updates everything that depends on the state.
 
 - **Type**
 
@@ -486,7 +486,7 @@ The current value. Reading it tracks the state in the running listener or derive
 
 - **Details**
 
-  Outside a batch, listeners run before the write returns.
+  Outside a batch, effects run before the write returns.
 
   Values are compared with `is_same()`. Writing the same value does nothing, and arrays, dictionaries, and objects count as changed only when they are replaced.
 
@@ -526,7 +526,7 @@ The object returned by [`X.derived()`](#derived).
 
 ### value {#derived-value}
 
-The derived value. Reading it runs the getter if a dependency has changed since the last read, and tracks the derived value in the running listener or derived value.
+The derived value. Reading it runs the getter if a dependency has changed since the last read, and tracks the derived value in the running effect or derived value.
 
 - **Type**
 
@@ -541,13 +541,13 @@ The derived value. Reading it runs the getter if a dependency has changed since 
 - **See also**
   - [Guide: Derived Values](../guide/derived.md)
 
-## ReactiveListener
+## ReactiveEffect
 
-The object returned by [`X.sync()`](#sync) and [`X.on_change()`](#on-change). The listener lives until it is stopped, whether or not you keep this object.
+The object returned by [`X.effect()`](#effect) and [`X.on_change()`](#on-change). The effect lives until it is stopped, whether or not you keep this object.
 
-### active {#listener-active}
+### active {#effect-active}
 
-`true` until the listener is stopped, and `false` from then on.
+`true` until the effect is stopped, and `false` from then on.
 
 - **Type**
 
@@ -557,11 +557,11 @@ The object returned by [`X.sync()`](#sync) and [`X.on_change()`](#on-change). Th
 
 - **Details**
 
-  You can read `active`, but do not write to it. To stop the listener, use [`stop()`](#listener-stop).
+  You can read `active`, but do not write to it. To stop the effect, use [`stop()`](#effect-stop).
 
-### stop() {#listener-stop}
+### stop() {#effect-stop}
 
-Stops the listener: unsubscribes it from everything, stops its nested listeners, and runs the pending cleanup.
+Stops the effect: unsubscribes it from everything, stops its nested effects, and runs the pending cleanup.
 
 - **Type**
 
@@ -572,12 +572,12 @@ Stops the listener: unsubscribes it from everything, stops its nested listeners,
 
 - **Details**
 
-  Nested listeners are stopped first, newest first.
+  Nested effects are stopped first, newest first.
 
-  Stopping is final. You can call `stop()` twice. You can also call it from within the listener's own run, which then continues to its end.
+  Stopping is final. You can call `stop()` twice. You can also call it from within the effect's own run, which then continues to its end.
 
 - **See also**
-  - [Guide: Sync](../guide/sync.md)
+  - [Guide: Effects](../guide/effect.md)
 
 ## ReactiveScope
 
@@ -599,7 +599,7 @@ The object returned by [`X.scope()`](#scope) and [`X.sync_each()`](#sync-each).
 
 ### run() {#scope-run}
 
-Runs a function so that the listeners it creates belong to this scope, and returns its result.
+Runs a function so that the effects it creates belong to this scope, and returns its result.
 
 - **Type**
 
@@ -612,13 +612,13 @@ Runs a function so that the listeners it creates belong to this scope, and retur
 
   You can call `run()` any number of times.
 
-  A listener that is given an `owner` belongs to that node instead of the scope.
+  An effect that is given an `owner` belongs to that node instead of the scope.
 
   On a stopped scope, `run()` pushes a warning and returns `null` without calling `fn`.
 
 ### stop() {#scope-stop}
 
-Stops every listener in this scope, newest first.
+Stops every effect in this scope, newest first.
 
 - **Type**
 

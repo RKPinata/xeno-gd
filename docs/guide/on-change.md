@@ -2,7 +2,7 @@
 
 ## Basic Example
 
-`X.sync` describes how something should look for the current state. However, there are cases where the change itself is what matters. A sound should play when the player gets hurt. With `X.sync`, it would also play when the scene starts, because the function runs right away. It would play when the player heals too, because the function only knows the current health, not the one before.
+`X.effect` describes how something should look for the current state. However, there are cases where the change itself is what matters. A sound should play when the player gets hurt. With `X.effect`, it would also play when the scene starts, because the function runs right away. It would play when the player heals too, because the function only knows the current health, not the one before.
 
 Instead, we can use `X.on_change`, which calls a function each time one particular value changes:
 
@@ -19,23 +19,23 @@ The first argument, `health`, is the **source**. The second is the **callback**,
 
 Nothing is called until the source changes, so there is no sound when the scene starts.
 
-## On Change vs. Sync
+## On Change vs. Effect
 
-Both functions create a listener, but for different jobs:
+Both functions create an effect, but for different jobs:
 
-- `X.sync` is for what should always match the state. Use it to set a label, a bar, or a visibility.
+- `X.effect` is for what should always match the state. Use it to set a label, a bar, or a visibility.
 
 - `X.on_change`, on the other hand, reacts to a moment. Use it to play a sound, save the game, spawn a node, or emit a signal, or when you need the old value.
 
 This is also why they differ in when they run, and in what they receive:
 
-| | `X.sync` | `X.on_change` |
+| | `X.effect` | `X.on_change` |
 | --- | --- | --- |
 | First call | Right away | On the first change |
 | Runs again for | Everything it read | The source only |
 | Receives | Nothing | The new and the old value |
 
-The callback is **not tracked**. It can read any state without depending on it. For example, if the callback above also read `volume.value`, changing the volume would not call it. Listeners created in the callback do not belong to it either. They follow the usual [owner rules](./lifetime.md#the-four-owner-rules).
+The callback is **not tracked**. It can read any state without depending on it. For example, if the callback above also read `volume.value`, changing the volume would not call it. Effects created in the callback do not belong to it either. They follow the usual [owner rules](./lifetime.md#the-four-owner-rules).
 
 ## Choose a Source
 
@@ -96,13 +96,13 @@ func _ready():
 	X.on_change(level, spawn_enemies)
 ```
 
-If all it does is show the current state, use [`X.sync`](./sync.md) instead, or [`X.sync_each`](./lists.md) for a list. Both cover the start and every change.
+If all it does is show the current state, use [`X.effect`](./effect.md) instead, or [`X.sync_each`](./lists.md) for a list. Both cover the start and every change.
 
 ## Clean Up
 
 A callback can start something that takes a while, such as a tween that makes a sprite flash whenever the health changes. What if the next change comes before the flash is over? Both tweens would then animate the same property.
 
-As in [`X.sync`](./sync.md#clean-up), the callback may return a `Callable` as its cleanup. It runs before the next call and when the listener stops. This way, a new flash replaces one that is still running:
+As in [`X.effect`](./effect.md#clean-up), the callback may return a `Callable` as its cleanup. It runs before the next call and when the effect stops. This way, a new flash replaces one that is still running:
 
 <!-- given: var health := X.state(100) -->
 ```gdscript
@@ -112,15 +112,15 @@ X.on_change(health, func():
 	return tween.kill)
 ```
 
-## Stop Listening
+## Stop It
 
-The listener stops with its owner, like one created by `X.sync`. If the callback uses [nothing from its node](./lifetime.md#_3-the-node-of-the-callback), pass the owner as the last argument: `X.on_change(source, callback, self)`.
+The effect stops with its owner, like one created by `X.effect`. If the callback uses [nothing from its node](./lifetime.md#_3-the-node-of-the-callback), pass the owner as the last argument: `X.on_change(source, callback, self)`.
 
-To stop it earlier, keep the `ReactiveListener` that `X.on_change` returns, and call `stop()` on it. For example, this callback reacts to the first points only:
+To stop it earlier, keep the `ReactiveEffect` that `X.on_change` returns, and call `stop()` on it. For example, this callback reacts to the first points only:
 
 <!-- given: var score := X.state(0) -->
 ```gdscript
-var first_points: ReactiveListener
+var first_points: ReactiveEffect
 
 func _ready():
 	first_points = X.on_change(score, func():

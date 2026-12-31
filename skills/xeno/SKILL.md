@@ -1,11 +1,11 @@
 ---
 name: xeno
-description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.sync, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
+description: Installs and uses xeno, an addon that keeps Godot 4 nodes in sync with game state (X.state, X.derived, X.effect, X.sync_each, X.on_change). Use when a Godot project contains addons/xeno, when the user asks to install xeno, or when HUD, menu, inventory or settings code should follow a value without a setter and a signal for each one.
 ---
 
 # xeno
 
-A value goes in `X.state`. A function given to `X.sync` runs now, and again whenever a value it read changes. There is nothing to connect, and the function stops when its node is freed.
+A value goes in `X.state`. A function given to `X.effect` runs now, and again whenever a value it read changes. There is nothing to connect, and the function stops when its node is freed.
 
 ## Install
 
@@ -39,7 +39,7 @@ extends SceneTree
 func _initialize():
 	var health := X.state(100)
 	var seen := []
-	var scope := X.scope(func(): X.sync(func(): seen.append(health.value)))
+	var scope := X.scope(func(): X.effect(func(): seen.append(health.value)))
 	health.value -= 25
 	scope.stop()
 	print("xeno works" if seen == [100, 75] else "xeno does not work: %s" % [seen])
@@ -78,19 +78,19 @@ extends ProgressBar
 @export var enemy: Enemy
 
 func _ready():
-	X.sync(func(): value = enemy.health.value)
+	X.effect(func(): value = enemy.health.value)
 ```
 
 | To | Use |
 | --- | --- |
 | hold a value that something else shows or follows | `X.state(value)`, and read and write `.value` |
 | work out a value from others | `X.derived(getter)`, read-only |
-| keep a node matching the state, from the start | `X.sync(fn)` |
+| keep a node matching the state, from the start | `X.effect(fn)` |
 | show a list, with one node for each item | `X.sync_each(items, container, make_row)`, where `make_row(item)` returns a new node |
 | do something at the moment a value changes: a sound, a save, a spawn | `X.on_change(source, callback)`, which gets the new and the old value |
 | write several values, and update once | `X.batch(fn)` |
 | announce a change inside an array, dictionary or object | `X.mark_changed(state)` |
-| stop several listeners together | `X.scope(fn)`, then `stop()` |
+| stop several effects together | `X.scope(fn)`, then `stop()` |
 
 These are all the functions most code needs. Do not guess others: the full list is in `addons/xeno/x.gd`.
 
@@ -98,32 +98,32 @@ These are all the functions most code needs. Do not guess others: the full list 
 
 1. Make the variable a state, and remove its setter and the signal that announced it, if nothing else connects to that signal.
 2. Search the whole project for the variable, scenes and other scripts included. Every read and write now needs `.value`.
-3. In each node that showed it, replace the connection and the first update with one `X.sync`.
+3. In each node that showed it, replace the connection and the first update with one `X.effect`.
 4. Keep signals that announce an event, such as `died`, and emit them from `X.on_change`. It runs once per change, so an event that a setter emitted on every write below zero now comes once. Tell the user where that differs.
 
 A variable with `@export` cannot be a state. Keep it for the inspector, and make a state from it in `_ready()`.
 
 ## Rules
 
-- **Create listeners in `_ready()`**, not in `_enter_tree()` or `_process()`, so that each is made once. States and derived values can be member variables.
-- **Each node listens for itself.** The bar reads the enemy's health. The enemy does not know the bar.
-- **A listener needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.sync(fn, self)`. If it changes a node created in the same function, pass that node.
+- **Create effects in `_ready()`**, not in `_enter_tree()` or `_process()`, so that each is made once. States and derived values can be member variables.
+- **Each node creates its own effects.** The bar reads the enemy's health. The enemy does not know the bar.
+- **An effect needs an owner.** It finds its node by itself if the lambda uses `self`, a member or `$Path`. If it uses only local variables, pass one: `X.effect(fn, self)`. If it changes a node created in the same function, pass that node.
 - **Changes inside an array go unnoticed.** `items.value.append(x)` updates nothing. Write `items.value += [x]`, or call `X.mark_changed(items)` afterwards.
-- **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.sync` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
+- **A list is an `X.sync_each`**, not a loop that makes all rows again. `make_row` returns the new row and does not call `add_child`. The row reads its states in an `X.effect` in its own `_ready()`. Give the rows a container of their own. To remove a row, take its item out of the list. To sort, pass a function that returns an item's sort key, lowest first, as the fourth argument.
 - **Pass the state, not its value:** `X.on_change(health, f)`, never `X.on_change(health.value, f)`.
 - **A state keeps the type it starts with.** `X.state(100)` holds whole numbers, so start with `100.0` for fractions. If the value can be `null`, start with `X.state()`.
 - **Name the type when you read:** `var hp: int = health.value`. With `:=` it is a parse error, unless the state was declared as `var health: ReactiveInt = X.state(100)`. The others are `ReactiveFloat`, `ReactiveBool` and `ReactiveString`.
-- **Do not create listeners in a method that a listener of another node calls.** Each run adds one more. A node that is spawned in a listener is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
+- **Do not create effects in a method that an effect of another node calls.** Each run adds one more. A node that is spawned in an effect is fine, because its `_ready()` runs once. Only an `X.sync_each` in there needs an `X.untracked` around it.
 - **No `await` in a callback.** Call a method that awaits instead, without passing that method itself.
-- **Write from the main thread if anything listens.** Listeners only run there. From another thread, use `state.set_deferred("value", result)`.
+- **Write from the main thread if an effect follows the state.** Effects only run there. From another thread, use `state.set_deferred("value", result)`.
 - **Leave values that change every frame alone.** Positions, velocities and timers stay in plain variables. Put what the screen shows of them in a state, such as whole seconds.
 
 Keep a plain setter where one node uses a value that rarely changes. Keep Godot signals for events, such as "the player jumped".
 
 ## Read more
 
-- [Sync](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/sync.md), [On Change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
+- [Effects](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/effect.md), [On Change](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/on-change.md) and [Derived Values](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/derived.md)
 - [Lists](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lists.md), to sort and filter rows, and for what keeps a row
-- [Lifetime and Owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This listener has no owner"
+- [Lifetime and Owners](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/lifetime.md), for the error "This effect has no owner"
 - [Errors and Limits](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/errors-and-limits.md), for every other message
 - [Recipes](https://github.com/RKPinata/xeno-gd/blob/main/docs/guide/recipes.md): shared state, saving and resetting, lists, settings, signals, tweens and tests

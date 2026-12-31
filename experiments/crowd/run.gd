@@ -16,10 +16,10 @@ func _initialize() -> void:
 			var l := Label.new(); root.add_child(l); labels.push_back(l)
 		var runs: Array = [0]
 		var sc := X.scope(func() -> void:
-			X.sync(func() -> void: labels[0].text = "Gold %d" % gold.value; runs[0] += 1)
-			X.sync(func() -> void: labels[1].text = "Capital %d" % capital.value; runs[0] += 1)
-			X.sync(func() -> void: labels[2].text = "%d zombies" % alive.value; runs[0] += 1)
-			X.sync(func() -> void: labels[3].visible = panic.value; runs[0] += 1))
+			X.effect(func() -> void: labels[0].text = "Gold %d" % gold.value; runs[0] += 1)
+			X.effect(func() -> void: labels[1].text = "Capital %d" % capital.value; runs[0] += 1)
+			X.effect(func() -> void: labels[2].text = "%d zombies" % alive.value; runs[0] += 1)
+			X.effect(func() -> void: labels[3].visible = panic.value; runs[0] += 1))
 		var t: Dictionary = { walk = [], shoot = [], reap = [], draw = [], xeno = [], total = [] }
 		var hits: int = 0; var killed: int = 0
 		for f: int in 240:

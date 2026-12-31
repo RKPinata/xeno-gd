@@ -120,10 +120,10 @@ func test_173_mid_propagation_read_isolation() -> void:
 	var a: ReactiveState = X.state(false)
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {reader_saw = null}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			b.value = 1)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			n.reader_saw = b.value)
 	a.value = true
@@ -137,7 +137,7 @@ func test_174_intra_run_read_after_write() -> void:
 	var a: ReactiveState = X.state(false)
 	var b: ReactiveState = X.state(0)
 	var n: Dictionary = {read_after_write = null}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		if a.value:
 			b.value = 1
 			n.read_after_write = b.value)
@@ -150,7 +150,7 @@ func test_88_effect_subscription_after_first_run_throw() -> void:
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs = 0}
 	assert_raises(func() -> void:
-		X.sync(func() -> void:
+		X.effect(func() -> void:
 			n.runs += 1
 			a.value
 			assert(raise("first run error"))), "first run error")
@@ -168,14 +168,14 @@ func test_106_effect_throw_isolation_in_flush() -> void:
 	# GDScript error stays inside its callback, so the other effects still run.
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {runs1 = 0, runs3 = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs1 += 1)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		if v == 1:
 			assert(raise("effect2 error")))
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		a.value
 		n.runs3 += 1)
 	n.runs1 = 0
@@ -232,7 +232,7 @@ func test_49_inner_write_re_run_through_computed_chain() -> void:
 	var c: ReactiveDerived = X.derived(func() -> int: return s.value)
 	var n: Dictionary = {runs = 0}
 
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.runs += 1
 		if n.runs > 20:
 			assert(raise("bail"))
@@ -260,7 +260,7 @@ func test_62_infinite_loop_in_effect() -> void:
 	# eff: a.write(a.read() + 1)   (unconditional self-increment)
 	var a: ReactiveState = X.state(0)
 	var n: Dictionary = {iterations = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		n.iterations += 1
 		if n.iterations > 201:
 			assert(raise("bail"))
@@ -276,13 +276,13 @@ func test_175_effect_multi_signal_write_batching() -> void:
 	var a: ReactiveState = X.state(0)
 	var b: ReactiveState = X.state(0)
 	var c: ReactiveState = X.state(0)
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		var v: int = a.value
 		b.value = v + 1
 		c.value = v + 2)
 	var d: ReactiveDerived = X.derived(func() -> int: return b.value + c.value)
 	var n: Dictionary = {runs = 0}
-	X.sync(func() -> void:
+	X.effect(func() -> void:
 		d.value
 		n.runs += 1)
 	n.runs = 0

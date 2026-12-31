@@ -5,6 +5,9 @@
   "installCommand": "npm ci",
   "buildCommand": "scripts/vercel.sh",
   "outputDirectory": ".vitepress/dist",
+  "redirects": [
+    { "source": "/guide/sync.html", "destination": "/guide/effect.html", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -7,13 +7,13 @@ signal _picked
 func test_on_change_calls_back_with_new_and_old_value() -> void:
 	var a: ReactiveState = X.state(1)
 	var calls: Array = []
-	var listener: ReactiveListener = X.on_change(a, func(new: int, old: int) -> void:
+	var effect: ReactiveEffect = X.on_change(a, func(new: int, old: int) -> void:
 		calls.push_back([new, old]))
 	assert_eq(calls, [], "Not called for the initial value")
 	a.value = 2
 	a.value = 3
 	assert_eq(calls, [[2, 1], [3, 2]])
-	listener.stop()
+	effect.stop()
 	a.value = 4
 	assert_eq(calls.size(), 2)
 
@@ -62,12 +62,12 @@ func test_on_change_callback_is_not_tracked() -> void:
 func test_on_change_callback_may_return_a_cleanup() -> void:
 	var a: ReactiveState = X.state(1)
 	var log: Array[String] = []
-	var listener: ReactiveListener = X.on_change(a, func(new: int) -> Callable:
+	var effect: ReactiveEffect = X.on_change(a, func(new: int) -> Callable:
 		log.push_back("run %d" % new)
 		return func() -> void: log.push_back("clean %d" % new))
 	a.value = 2
 	a.value = 3
-	listener.stop()
+	effect.stop()
 	assert_eq(log, ["run 2", "clean 2", "run 3", "clean 3"])
 
 
@@ -93,12 +93,12 @@ func test_on_change_skips_a_batch_that_restores_the_value() -> void:
 func test_on_change_waits_for_a_change_where_sync_runs_at_once() -> void:
 	var a: ReactiveState = X.state(1)
 	var log: Array[String] = []
-	X.sync(func() -> void: log.push_back("sync %d" % a.value))
+	X.effect(func() -> void: log.push_back("effect %d" % a.value))
 	X.on_change(a, func(now: int) -> void: log.push_back("on_change %d" % now))
 	a.value = 1
-	assert_eq(log, ["sync 1"], "Writing the same value is not a change")
+	assert_eq(log, ["effect 1"], "Writing the same value is not a change")
 	a.value = 2
-	assert_eq(log, ["sync 1", "sync 2", "on_change 2"])
+	assert_eq(log, ["effect 1", "effect 2", "on_change 2"])
 
 
 func test_on_change_gives_a_signal_only_its_bound_arguments() -> void:
@@ -116,12 +116,12 @@ func test_on_change_gives_a_signal_only_its_bound_arguments() -> void:
 func test_on_change_stops_when_its_own_cleanup_frees_its_object() -> void:
 	var a: ReactiveState = X.state(0)
 	var popup: Popup_ = Popup_.new()
-	var listener: ReactiveListener = X.on_change(a, popup.show_value)
+	var effect: ReactiveEffect = X.on_change(a, popup.show_value)
 	a.value = 1
-	assert_true(listener.active)
+	assert_true(effect.active)
 	a.value = 2
 	assert_false(is_instance_valid(popup))
-	assert_false(listener.active)
+	assert_false(effect.active)
 	assert_engine_error_count(0)
 
 

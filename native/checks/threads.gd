@@ -40,12 +40,12 @@ func basics() -> void:
 	healthy("basics")
 
 func not_tracked() -> void:
-	# While the main thread is inside a listener, a thread reads. That is not the listener's read.
+	# While the main thread is inside an effect, a thread reads. That is not the effect's read.
 	var a := X.state(0)
 	var other := X.state(0)
 	var runs := [0]
 	var seen := []
-	var scope := X.scope(func(): X.sync(func():
+	var scope := X.scope(func(): X.effect(func():
 		runs[0] += 1
 		a.value
 		seen.append(on_thread(func():
@@ -90,7 +90,7 @@ func batches() -> void:
 	# A batch belongs to the thread that made it.
 	var a := X.state(0)
 	var seen := []
-	var scope := X.scope(func(): X.sync(func(): seen.append(a.value)))
+	var scope := X.scope(func(): X.effect(func(): seen.append(a.value)))
 	var inside := Semaphore.new()
 	var go := Semaphore.new()
 	var thread := Thread.new()
@@ -109,13 +109,13 @@ func batches() -> void:
 	scope.stop()
 	healthy("batches")
 
-func listeners() -> void:
-	# Not supported: the listener waits for the main thread, and an error says so.
+func effects() -> void:
+	# Not supported: the effect waits for the main thread, and an error says so.
 	var a := X.state(0)
 	var b := X.state(0)
 	var seen := []
-	var scope := X.scope(func(): X.sync(func(): seen.append([a.value, OS.get_thread_caller_id() == OS.get_main_thread_id()])))
-	var scope2 := X.scope(func(): X.sync(func(): b.value))
+	var scope := X.scope(func(): X.effect(func(): seen.append([a.value, OS.get_thread_caller_id() == OS.get_main_thread_id()])))
+	var scope2 := X.scope(func(): X.effect(func(): b.value))
 	on_thread(func(): a.value = 1)
 	b.value = 1
 	check("ran on the main thread", seen, [[0, true], [1, true]])
@@ -125,9 +125,9 @@ func listeners() -> void:
 	# Making and stopping one there is fine.
 	var log := []
 	on_thread(func():
-		var sc := X.scope(func(): X.sync(func(): log.append(a.value); return func(): log.append("stopped")))
+		var sc := X.scope(func(): X.effect(func(): log.append(a.value); return func(): log.append("stopped")))
 		sc.stop())
-	check("listener on a thread", log, [1, "stopped"])
+	check("effect on a thread", log, [1, "stopped"])
 
 func busy() -> void:
 	# Everyone at once, on their own states and on shared ones.
@@ -150,7 +150,7 @@ func busy() -> void:
 		threads[id].start(work.bind(id))
 	var runs := [0]
 	var tick := X.state(0)
-	var scope := X.scope(func(): X.sync(func():
+	var scope := X.scope(func(): X.effect(func():
 		tick.value
 		runs[0] += 1
 		for i in 20: X.state([str(i)]).value = [i]
@@ -159,7 +159,7 @@ func busy() -> void:
 	var wrong := work.call(9) as int
 	for t in threads: wrong += t.wait_to_finish()
 	check("no wrong values", wrong, 0)
-	check("the listener ran for its own state only", runs[0], 1 + ROUNDS / 4)
+	check("the effect ran for its own state only", runs[0], 1 + ROUNDS / 4)
 	scope.stop()
 	healthy("four busy threads")
 
@@ -176,7 +176,7 @@ func letting_go() -> void:
 			var cleaned := [0]
 			var at := X.scope()
 			var top := at
-			for i in 300: at = at.run(func(): X.sync(func(): return func(): cleaned[0] += int(OS.get_thread_caller_id() == home)); return X.scope())
+			for i in 300: at = at.run(func(): X.effect(func(): return func(): cleaned[0] += int(OS.get_thread_caller_id() == home)); return X.scope())
 			top.stop()
 			if cleaned[0] != 300: wrong += 1
 			var where := [0]
@@ -193,7 +193,7 @@ func letting_go() -> void:
 			at = at.run(func():
 				var where := [me]
 				var it := Payload.new(where)
-				X.sync(func():
+				X.effect(func():
 					it.freed_on
 					return func():
 						count[0] += 1
@@ -210,23 +210,23 @@ func letting_go() -> void:
 	healthy("letting go on three threads")
 
 func stopped_elsewhere() -> void:
-	# A thread stops a listener that this thread is running. Its callback has to stay until it is done.
+	# A thread stops an effect that this thread is running. Its callback has to stay until it is done.
 	for i in 50:
 		var s := X.state(0)
 		var text := ["still here ", i]
 		var got := []
-		var listener := [null]
+		var effect := [null]
 		var scope := X.scope()
-		listener[0] = scope.run(func(): return X.sync(func():
+		effect[0] = scope.run(func(): return X.effect(func():
 			if s.value == 0: return null
-			on_thread(func(): listener[0].stop(); for j in 100: X.state(str(j)))
+			on_thread(func(): effect[0].stop(); for j in 100: X.state(str(j)))
 			got.append(text[0] + str(text[1]))
 			return func(): got.append("cleaned up")))
 		s.value = 1
 		if got != ["still here %d" % i, "cleaned up"]: check("ran to its end", got, ["still here %d" % i, "cleaned up"]); break
-		listener.clear()
+		effect.clear()
 		scope.stop()
-	healthy("a listener stopped on another thread")
+	healthy("an effect stopped on another thread")
 
 func loading() -> void:
 	# What games do: a resource whose script makes states, loaded in the background.
@@ -244,7 +244,7 @@ func loading() -> void:
 
 func _init() -> void:
 	var only := OS.get_environment("PART")
-	for part in ["basics", "not_tracked", "batches", "listeners", "busy", "letting_go", "stopped_elsewhere", "loading"]:
+	for part in ["basics", "not_tracked", "batches", "effects", "busy", "letting_go", "stopped_elsewhere", "loading"]:
 		if only and part != only: continue
 		print("-- ", part)
 		var before := usage()

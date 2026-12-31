@@ -1,6 +1,6 @@
 extends Control
 ## Draws a live reactive graph. Circles are state, squares are derived values,
-## hexagons are listeners, and a node lights up when it is written, recomputed or
+## hexagons are effects, and a node lights up when it is written, recomputed or
 ## run.
 ##
 ## This reads the library's internals ([member ReactiveNode.deps]), which are not
@@ -28,7 +28,7 @@ class Entry:
 var _entries: Array[Entry] = []
 
 
-## Shows state, a derived value or a listener under a name, until [param until] leaves the
+## Shows state, a derived value or an effect under a name, until [param until] leaves the
 ## tree.
 func track(title: String, source: RefCounted, until: Node = null) -> void:
 	var entry := Entry.new()

@@ -4,7 +4,7 @@
 ///   ReactiveState              read(), write(), pending_value. Scripts extend this for types of their own
 ///     ReactiveAny              value
 ///       ReactiveBool, ReactiveInt, ReactiveFloat, ReactiveString: the same `value`, with a type
-///   ReactiveListener           active, stop()
+///   ReactiveEffect             active, stop()
 ///   ReactiveScope              active, stop(), run(fn)
 ///   ReactiveDerivedNode        what `get_active()` returns inside a getter
 /// ReactiveDerived              value, node, id
@@ -126,7 +126,7 @@ pub fn Graph.object_of(mut g: Graph, n: u64) -> Var needs { std.Unsafe, Gd } {
                 T_STRING => api(at).n_string,
                 _ => api(at).n_any,
             },
-            .Listener => api(at).n_listener,
+            .Effect => api(at).n_effect,
             .Scope => api(at).n_scope,
             _ => api(at).n_node,
         }
@@ -296,7 +296,7 @@ priv fn counted(have: i64, want: i64, error: u64) -> bool needs { std.Unsafe } {
 @repr(u64)
 pub enum Op {
     Flags, SetFlags, Deps, Subs, Id, Pending, Active, Stop, Run, Node, SetDerived,
-    State, Derived, Sync, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
+    State, Derived, Effect, Scope, Batch, Untracked, StartBatch, EndBatch, BatchDepth, RunDepth,
     GetActive, ActiveId, ActiveFn, SetActive, MarkChanged, OnChange, Usage,
     LinkNode, LinkNext, LinkVersion,
     Link, Unlink, Propagate, CheckDirty, ShallowPropagate,
@@ -304,7 +304,7 @@ pub enum Op {
 
 priv const OPS: [Op; 36] = [
     .Flags, .SetFlags, .Deps, .Subs, .Id, .Pending, .Active, .Stop, .Run, .Node, .SetDerived,
-    .State, .Derived, .Sync, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
+    .State, .Derived, .Effect, .Scope, .Batch, .Untracked, .StartBatch, .EndBatch, .BatchDepth, .RunDepth,
     .GetActive, .ActiveId, .ActiveFn, .SetActive, .MarkChanged, .OnChange, .Usage,
     .LinkNode, .LinkNext, .LinkVersion,
     .Link, .Unlink, .Propagate, .CheckDirty, .ShallowPropagate,
@@ -328,7 +328,7 @@ priv fn arguments_of(op: Op) -> i64 {
     match op {
         .SetFlags | .Run | .SetDerived | .State | .Derived | .Batch | .Untracked | .Scope | .SetActive | .MarkChanged => 1,
         .Usage | .LinkNode | .LinkNext | .LinkVersion | .ShallowPropagate => 1,
-        .Sync | .Unlink | .Propagate | .CheckDirty => 2,
+        .Effect | .Unlink | .Propagate | .CheckDirty => 2,
         .Link | .OnChange => 3,
         _ => 0,
     }
@@ -373,7 +373,7 @@ pub fn method(info: std.ffi.CSize, me: std.ffi.CSize, args: std.ffi.CSize, count
         let op = OPS[word(info + 8)]
         if !counted(count, arguments_of(op), error) { return }
         match op {
-            .Run | .Derived | .Sync | .Batch | .Untracked | .MarkChanged => {
+            .Run | .Derived | .Effect | .Batch | .Untracked | .MarkChanged => {
                 let (ok, fun) = fun_arg(at, args, 0, error)
                 if !ok { return }
                 let .Some(ticket) = open(at) else { return }
@@ -446,8 +446,8 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
             Gd.object_to_own(api(at).object_to_var, mut held, Word { w: g.it.nodes[n].obj })
             return held
         },
-        .Sync => {
-            let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
+        .Effect => {
+            let n = g.add_node(.Effect, WATCHING | RECURSED_CHECK)
             g.it.nodes[n].fun = fun
             // Held from the start: the callback can ask for it and let go of it again.
             let held = g.object_of(n)
@@ -483,7 +483,7 @@ priv fn with_callback(mut g: Graph, op: Op, me: u64, fun: Fun, args: u64) -> Var
 /// `source` is a state or a derived value: x.gd checks that.
 priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs { std.Unsafe, Gd } {
     let at = g.it.api
-    let n = g.add_node(.Listener, WATCHING | RECURSED_CHECK)
+    let n = g.add_node(.Effect, WATCHING | RECURSED_CHECK)
     let works = source != 0 && is_valid(at, fun)
     let count = if works { argument_count(at, fun) } else { 0 }
     g.it.nodes[n].fun = fun
@@ -493,7 +493,7 @@ priv fn on_change(mut g: Graph, fun: Fun, source: u64, args: u64) -> Var needs {
     g.it.nodes[n].other = own(at, var_at(argument(args, 2)))
     let held = g.object_of(n)
     g.adopt(n, g.find(int_arg(args, 1)))
-    if works { g.execute(n) } else { g.stop_listener(n) }
+    if works { g.execute(n) } else { g.stop_effect(n) }
     held
 }
 
@@ -513,7 +513,7 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         .Pending => own(at, g.it.nodes[n].value),
         .Active => truth(g.it.nodes[n].active),
         .Stop => {
-            if g.it.nodes[n].kind == .Listener { g.stop_listener(n) } else { g.stop_scope(n) }
+            if g.it.nodes[n].kind == .Effect { g.stop_effect(n) } else { g.stop_scope(n) }
             NIL
         },
         .Node => g.object_of(n),
@@ -553,8 +553,8 @@ priv fn plain_method(mut g: Graph, op: Op, me: u64, args: u64) -> Var needs { st
         .ActiveFn => {
             let running = g.it.active
             let fun = g.it.nodes[running].fun
-            // A listener that was stopped and then made active has none any more.
-            if g.it.nodes[running].kind != .Listener || fun.is_empty() { return NIL }
+            // An effect that was stopped and then made active has none any more.
+            if g.it.nodes[running].kind != .Effect || fun.is_empty() { return NIL }
             own(at, Var { kind: T_CALLABLE, pad: 0, a: fun.a, b: fun.b })
         },
         .SetActive => {
@@ -775,7 +775,7 @@ priv fn add_op(s: Setup, class: u64, label: std.ffi.CStr, op: Op, flags: u32) ->
     method_name
 }
 
-/// A property that can only be read. Its type is what `listener.active` and such have in scripts.
+/// A property that can only be read. Its type is what `effect.active` and such have in scripts.
 priv fn add_getter(s: Setup, class: u64, label: std.ffi.CStr, getter: std.ffi.CStr, kind: u32, op: Op) -> u64 needs { std.Unsafe, Gd } {
     let method_name = name(s.find, getter)
     add_method(s, class, method_name, op_info(s, op), s.method, 0, F_VARARG | F_NORMAL, NOTHING, 0, kind)
@@ -893,9 +893,9 @@ pub fn start(at: std.ffi.CSize, level: u32) {
             add_property(s, class, c"value", holds, get_value, set_value)
         }
 
-        add_class(s, a.n_listener, a.n_node, free, 0)
-        let _ = add_getter(s, a.n_listener, c"active", c"is_active", T_BOOL, .Active)
-        add_stop(s, a.n_listener)
+        add_class(s, a.n_effect, a.n_node, free, 0)
+        let _ = add_getter(s, a.n_effect, c"active", c"is_active", T_BOOL, .Active)
+        add_stop(s, a.n_effect)
 
         add_class(s, a.n_scope, a.n_node, free, 0)
         let _ = add_getter(s, a.n_scope, c"active", c"is_active", T_BOOL, .Active)
@@ -916,7 +916,7 @@ pub fn start(at: std.ffi.CSize, level: u32) {
         add_class(s, core, a.n_ref_counted, free, 0)
         let _ = add_op(s, core, c"state", .State, F_STATIC)
         let _ = add_op(s, core, c"derived", .Derived, F_STATIC)
-        let _ = add_op(s, core, c"sync", .Sync, F_STATIC)
+        let _ = add_op(s, core, c"effect", .Effect, F_STATIC)
         let _ = add_op(s, core, c"scope", .Scope, F_STATIC)
         let _ = add_op(s, core, c"batch", .Batch, F_STATIC)
         let _ = add_op(s, core, c"untracked", .Untracked, F_STATIC)
@@ -961,7 +961,7 @@ pub fn finish(at: std.ffi.CSize, level: u32) {
     provide { std.Unsafe } { provide { Gd } {
         let a = api(at)
         let drop_class = Gd.find(a.find, c"classdb_unregister_extension_class").to_u64()
-        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_listener, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
+        for class in [a.n_system, a.n_core, a.n_derived, a.n_derived_node, a.n_scope, a.n_effect, a.n_string, a.n_float, a.n_int, a.n_bool, a.n_any, a.n_state, a.n_node] {
             Gd.two(drop_class, address(a.lib), address(class))
         }
     } }
@@ -1051,7 +1051,7 @@ pub fn init(find: std.ffi.CSize, lib: std.ffi.CSize, out: std.ffi.CSize) -> u8 {
             n_string: name(find, c"ReactiveString"),
             n_derived: name(find, c"ReactiveDerived"),
             n_derived_node: name(find, c"ReactiveDerivedNode"),
-            n_listener: name(find, c"ReactiveListener"),
+            n_effect: name(find, c"ReactiveEffect"),
             n_scope: name(find, c"ReactiveScope"),
             n_core: name(find, c"ReactiveCore"),
             n_system: name(find, c"ReactiveSystem"),

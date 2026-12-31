@@ -9,7 +9,7 @@ func _initialize() -> void:
 			var b := Button.new(); root.add_child(b); bs.push_back(b)
 			var fn: Callable = func() -> void: runs[0] += 1; b.disabled = gold.value < i; b.text = str(gold.value + i)
 			if native: NX.sync(fn)
-			else: X.sync(fn, b)
+			else: X.effect(fn, b)
 		for r: int in 20:
 			gold.value = randi() % 500
 			for i: int in 500: if bs[i].disabled != (gold.value < i) or bs[i].text != str(gold.value + i): wrong += 1
@@ -22,7 +22,7 @@ func _initialize() -> void:
 				for i: int in n:
 					var s: Variant = NX.state(0) if native else X.state(0); st.push_back(s)
 					if native: NX.sync(func() -> void: out[i] = s.value * 2)
-					else: X.sync(func() -> void: out[i] = s.value * 2))
+					else: X.effect(func() -> void: out[i] = s.value * 2))
 			var a: Array = []
 			for r: int in (9 if n > 1000 else 25):
 				var t: int = Time.get_ticks_usec()

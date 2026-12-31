@@ -69,7 +69,7 @@ export default defineConfig({
         items: [
           { text: 'State', link: '/guide/state' },
           { text: 'Derived Values', link: '/guide/derived' },
-          { text: 'Sync', link: '/guide/sync' },
+          { text: 'Effects', link: '/guide/effect' },
           { text: 'On Change', link: '/guide/on-change' },
           { text: 'Lists', link: '/guide/lists' },
           { text: 'Lifetime and Owners', link: '/guide/lifetime' },
