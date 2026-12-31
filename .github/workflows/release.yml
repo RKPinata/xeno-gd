@@ -21,7 +21,7 @@ jobs:
   version:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
     outputs:
       new: ${{ steps.find.outputs.new }}
@@ -54,6 +54,18 @@ jobs:
           fi
           echo "This is the release of $version"
           echo "new=$version" >> "$GITHUB_OUTPUT"
+      # GitHub lets a workflow release a commit that changes workflows only while a branch or a tag
+      # points at it. Main may move on during the build, so this branch stays until the release is out.
+      - name: Hold on to the commit
+        if: github.event_name == 'push' && steps.find.outputs.new != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: releasing/v${{ steps.find.outputs.new }}
+        run: |
+          # The second is for a branch that a failed release of this version has left.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$GITHUB_SHA" --silent ||
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$GITHUB_SHA" -F force=true --silent ||
+            echo "::warning::Could not make the branch $BRANCH. Merge nothing until the release is out"
 
   build:
     needs: version
@@ -175,7 +187,9 @@ jobs:
           name: xeno
           path: xeno
       - run: (cd xeno && zip -r ../xeno.zip addons)
-      - run: gh release create "v$VERSION" xeno.zip --target "$GITHUB_SHA" --generate-notes
+      - run: |
+          gh release create "v$VERSION" xeno.zip --target "$GITHUB_SHA" --generate-notes
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/releasing/v$VERSION" --silent || echo "::warning::The branch releasing/v$VERSION is still there"
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.new }}
