@@ -4,7 +4,16 @@ Thank you for helping. Bug reports, documentation fixes and pull requests are al
 
 ## Report a bug
 
-Open an issue with the smallest script that shows the problem, what you expected, what happened, and your Godot version. Include any errors from the output panel.
+Paste this into your coding agent, in the folder of your Godot project, and add what goes wrong:
+
+```text
+Report a problem with xeno, following skills/xeno-report/SKILL.md
+in https://github.com/RKPinata/xeno-gd.
+```
+
+It finds out whether xeno or your code is the cause, and shows you the issue before it files one. The same works if nothing is broken, but xeno is awkward to use.
+
+Or do it by hand: open an issue with the smallest script that shows the problem, what you expected, what happened, and your Godot version. Include any errors from the output panel.
 
 ## Set up
 
@@ -50,7 +59,7 @@ CI does not run on every pull request, so run these yourself. It builds the core
 ## Change the addon
 
 - Before you change `graph.blood`, `engine.blood` or `reactive_runtime.gd`, read [How it works](docs/guide/how-it-works.md) and the [fuzzer's notes](tools/fuzz/README.md).
-- Add a test that fails without your change. If you touched the algorithm, run the fuzzer with a few different `--seeds` too.
+- Add a test that fails without your change. If the issue has a script that prints `FAIL`, turn that into the test. If you touched the algorithm, run the fuzzer with a few different `--seeds` too.
 - Type everything. The project settings turn untyped declarations in `addons/` into errors.
 - Document public functions with `##` comments, which Godot shows in the editor. For the classes of the core, the same text is in `native/help.blood`.
 

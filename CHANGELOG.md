@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- [Instructions for coding agents](skills/xeno-report/SKILL.md) that find out whether a problem comes from xeno, and draft the issue. [How to use them](CONTRIBUTING.md#report-a-bug).
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
