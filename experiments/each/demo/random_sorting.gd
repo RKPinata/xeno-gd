@@ -9,9 +9,11 @@ func _initialize() -> void:
 	for sd: int in 200:
 		seed(sd); var box := Node.new(); root.add_child(box); var list := X.state([]); var pool: Array = []
 		for i: int in 9: pool.push_back(It.new()); pool[-1].id = i
-		X.sync_each(list, box, func(it: It) -> Node:
-			if it.hide.value: return null
-			var r := Node.new(); r.set_meta("i", it); return r, func(it: It) -> Array: return [it.k.value, it.id])
+		var sorted := X.derived(func() -> Array:
+			var keyed: Array = list.value.filter(func(it: It) -> bool: return not it.hide.value).map(func(it: It) -> Array: return [it.k.value, it.id, it])
+			keyed.sort(); return keyed.map(func(entry: Array) -> It: return entry[2]))
+		X.each(sorted, box, func(it: It) -> Node:
+			var r := Node.new(); r.set_meta("i", it); return r)
 		for s: int in 25:
 			steps += 1
 			var was: Dictionary = {}

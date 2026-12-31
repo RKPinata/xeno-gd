@@ -146,7 +146,7 @@ player = player_scene.instantiate()
 add_child(player)
 ```
 
-To use all nodes of a group, for example to count the enemies that are left, keep them in an array in a state instead. [`X.sync_each`](./lists.md) can then show them.
+To use all nodes of a group, for example to count the enemies that are left, keep them in an array in a state instead. [`X.each`](./lists.md) can then show them.
 
 ## Limits
 

@@ -1,6 +1,6 @@
 # Names for a smaller API
 
-How the names in the addon were chosen. **All of this is in the addon now**, except a new name for `X.sync_each`. "Today" means before that. [SPEC.md](SPEC.md) has the exact rules, and what turned out differently.
+How the names in the addon were chosen. **All of this is in the addon now**, and `X.sync_each` has become `X.each`. "Today" means before that. [SPEC.md](SPEC.md) has the exact rules, and what turned out differently.
 
 `X.sync` had two jobs: it shows a value of another node, and it runs a function that uses several values. That makes it hard to explain. Here, each role gets one definition and one name.
 
@@ -84,9 +84,9 @@ A value cannot say why it changed. In the prototype, a "Level up!" that followed
 
 So `X.on_change` is gone. It mixed the two.
 
-## Not decided
+## Decided last
 
-- **A new name for `X.sync_each`**, and whether it should follow the owner rule of an effect.
+Nothing is open. The last question was a new name for `X.sync_each`, and who owns its list. It is `X.each(list, parent, make)` now, and the list belongs to the parent. `X.children`, `X.child_per_item` and `X.show_list` were in the running. "A loop that stays up to date" explains it best, and "each" is the word for that. [Experiments](../README.md#lists) has the rest.
 
 ## Known problems
 

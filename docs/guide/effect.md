@@ -95,7 +95,7 @@ An effect runs right away, and it cannot tell why a value has changed. So it is 
 
 [Values and Events](./events.md) shows how the two work together.
 
-To keep one node for each item of a list, such as the rows of an inventory, use [`X.sync_each`](./lists.md).
+To keep one node for each item of a list, such as the rows of an inventory, use [`X.each`](./lists.md).
 
 ## When Effects Run
 

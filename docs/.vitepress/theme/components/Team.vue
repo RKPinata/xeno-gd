@@ -117,16 +117,15 @@ const isBusy = computed(() => leaving.value !== undefined)
 <template>
   <Gdscript v-model:pointed="pointed" class="script" :marks="marks" :lines="[
     { code: '# pets.gd' },
+    { code: 'var sorted := X.derived(by_level)', name: 'sort' },
+    { code: '' },
     { code: 'func _ready():' },
-    { code: 'X.sync_each(pets, $Pets, build, by_level)', name: 'list', inside: true },
+    { code: 'X.each(sorted, $Pets, make_card)', name: 'list', inside: true },
     { code: '' },
-    { code: 'func build(pet):' },
+    { code: 'func make_card(pet):' },
     { code: 'var card := Card.instantiate()', name: 'make', inside: true },
-    { code: 'card.pet = pet  # syncs its own label', inside: true },
+    { code: 'card.pet = pet  # follows its own level', inside: true },
     { code: 'return card', inside: true },
-    { code: '' },
-    { code: 'func by_level(pet):' },
-    { code: 'return -pet.level.value', name: 'sort', inside: true },
   ]" />
   <Specimen class="picture" :cast="cast" label="The pets, highest level first">
     <template #default="{ width, height }">

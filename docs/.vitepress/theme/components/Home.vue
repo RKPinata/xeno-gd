@@ -138,7 +138,7 @@ const missed = computed(() => { const { misses = 0 } = peek.value ?? {}; return 
     <section class="paper row">
       <div class="words">
         <h2>Change one item. One&nbsp;node&nbsp;updates.</h2>
-        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 56&nbsp;ms. Instead, <code>X.sync_each</code> keeps one node for each item, sorted by the value you return. Removing an item takes 0.3&nbsp;ms.</p>
+        <p>You could build all the nodes again whenever a list changes. But then they lose their focus, and a list of 500 takes 46&nbsp;ms. Instead, <code>X.each</code> keeps one node for each item, in the order of your list. Removing an item takes 1&nbsp;ms.</p>
         <p><a :href="withBase('/guide/lists.html')">More on lists</a></p>
       </div>
       <Team />

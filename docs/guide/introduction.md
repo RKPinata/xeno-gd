@@ -106,7 +106,7 @@ Most code needs only five functions:
 
 - **`X.effect`** keeps a node in sync with the state. It runs a function now, and again whenever something the function read changes. See [Effects](./effect.md).
 
-- **`X.sync_each`** does the same for a list, by keeping one node for each item. See [Lists](./lists.md).
+- **`X.each`** does the same for a list, by keeping one node for each item. See [Lists](./lists.md).
 
 What `X.effect` creates is called an **effect**.
 

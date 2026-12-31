@@ -178,20 +178,17 @@ class EnemyList extends ReactiveState:
 		value = []
 
 
-func test_a_typed_list_of_your_own_in_sync_each() -> void:
+func test_a_typed_list_of_your_own_in_each() -> void:
 	var enemies := EnemyList.new()
-	var limit: ReactiveInt = X.state(2)
 	var parent: Node = add_child_autofree(Node.new())
-	X.sync_each(enemies, parent, func(enemy: Enemy) -> Node:
+	X.each(enemies, parent, func(enemy: Enemy) -> Node:
 		var row := Node.new()
 		row.name = enemy.title
-		return row, func(enemy: Enemy) -> int: return int(enemy.title.length() <= limit.value))
+		return row)
 	enemies.value = [Enemy.new("Bat"), Enemy.new("Ox")] as Array[Enemy]
 	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Bat", "Ox"])
-	limit.value = 3.0  # Now they are equal, and in the order of the list.
-	assert_same(limit.value, 3)
 	enemies.value += [Enemy.new("Slime")] as Array[Enemy]
-	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Slime", "Bat", "Ox"])
+	assert_eq(parent.get_children().map(func(row: Node) -> String: return row.name), ["Bat", "Ox", "Slime"])
 	enemies.value.clear()
 	X.mark_changed(enemies)
 	await wait_process_frames(1)  # Rows are freed at the end of the frame.

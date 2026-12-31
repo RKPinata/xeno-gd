@@ -102,27 +102,31 @@ static func effect(fn: Callable, owner: Node = null) -> ReactiveEffect:
 	return ReactiveCore.effect(fn, runtime.parent_of(owner, fn, true))
 
 
-## Like [method effect], for each item of a list: keeps one node in [param parent]
-## per item, in the order of the list. [param build] receives an item and returns
-## a new node for it, or [code]null[/code] for none. This adds the node, and frees
-## it when its item leaves the list. Give the nodes a parent of their own.
+## Keeps a node in [param parent] for each item of [param list], in the order of the
+## list. [param make] receives an item and returns a new node for it. This adds the
+## node, and frees it when its item leaves the list. The nodes of items that stay are
+## kept. Call it once, in [code]_ready[/code]:
+## [codeblock]
+## func _ready():
+##     X.each(cities, $Rows, make_row)
+## [/codeblock]
+## [param list] is a [ReactiveState] or [ReactiveDerived] that holds an array, or a
+## [Callable] that returns one. Pass [code]cities[/code], not [code]cities.value[/code].
+## [code]null[/code] counts as an empty list. To sort or filter, pass a [method derived]
+## value that does so with a copy, [code]cities.value.duplicate()[/code].
 ##
-## [param source] is a [ReactiveState] or [ReactiveDerived] that holds an array, or
-## a getter [Callable]. [param sort_key] receives an item and returns what to sort
-## its node by, lowest first: a number, a string, or an array of several.
+## [param make] runs once for each item, whatever it reads, and before the new node is
+## in the tree. What changes about an item has to be a state of its own, such as
+## [code]city.size[/code], that a [method effect] reads, in the [code]_ready[/code] of
+## the new node or in [param make].
 ##
-## If [param build] itself reads state, a change builds that one node again. To
-## change only a part of it, read the state in a [method effect], in the node's own
-## [code]_ready[/code] or inside [param build].
+## Items are told apart by [method @GlobalScope.is_same]: two equal strings are the same
+## item twice, and a copy of a dictionary is another item.
 ##
-## It ends, and frees its nodes, when [param parent] is freed, or when the effect
-## or scope that is running now stops or runs again. If there is none, the node that
-## [param build] belongs to takes its place. To end it yourself, call [method
-## ReactiveScope.stop] on what it returns.
-static func sync_each(
-	source: Variant, parent: Node, build: Callable, sort_key: Callable = Callable()
-) -> ReactiveScope:
-	return ReactiveEach.new(parent, build, sort_key).start(source)
+## It ends when [param parent] is freed. To end it earlier, and free its nodes, call
+## [method ReactiveScope.stop] on what it returns. A parent shows one list at a time.
+static func each(list: Variant, parent: Node, make: Callable) -> ReactiveScope:
+	return ReactiveEach.new(parent, make).start(list)
 
 
 ## Creates a scope that owns the effects created while [param fn], or a later

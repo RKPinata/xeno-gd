@@ -105,6 +105,6 @@ If you would like to read the code, these are the files to look at in the [repos
 - `native/graph.blood` holds the graph and the algorithm. `propagate` is the push phase, and `link` and `cut` maintain the links.
 - `native/engine.blood` runs getters, callbacks, and cleanups. `check_dirty` is the pull phase, and `flush` goes through the queue.
 - `addons/xeno/reactive_runtime.gd` decides which node owns which effect.
-- `addons/xeno/reactive_each.gd` makes `X.sync_each` out of effects and scopes.
+- `addons/xeno/reactive_each.gd` makes `X.each` out of effects and scopes.
 
 The first two are written in [Blood](https://github.com/anomalyco/blood), a language that compiles to native code. The [README of the core](https://github.com/RKPinata/xeno-gd/tree/main/native) lists the other files.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts an experiment together with the addon in a temporary project and runs it.
-#   GODOT=/path/to/godot experiments/run.sh sync_each|native|blood|crowd
+#   GODOT=/path/to/godot experiments/run.sh each|native|blood|crowd
 # blood also needs the compiler: BLOOD=/path/to/blood
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -12,8 +12,8 @@ cp -r "$here/../addons/xeno" "$project/addons/"
 printf 'config_version=5\n[application]\nconfig/name="experiment"\n' > "$project/project.godot"
 
 case "${1:-}" in
-	sync_each)
-		cp -r "$here/sync_each/demo" "$project/"
+	each)
+		cp -r "$here/each/demo" "$project/"
 		scripts="demo/show_rows demo/random_lists demo/random_sorting demo/compare_panels demo/bench" ;;
 	native)
 		cargo build --release --manifest-path "$here/native/Cargo.toml"
@@ -28,7 +28,7 @@ case "${1:-}" in
 		cp "$here"/crowd/*.gd "$project/"
 		scripts="run" ;;
 	*)
-		echo "Usage: GODOT=/path/to/godot $0 sync_each|native|blood|crowd" >&2
+		echo "Usage: GODOT=/path/to/godot $0 each|native|blood|crowd" >&2
 		exit 1 ;;
 esac
 

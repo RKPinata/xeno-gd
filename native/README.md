@@ -57,7 +57,7 @@ This needs Node.js, and Playwright with its Chromium. The template comes with Go
 | `web/` | What the web needs: `godot.c` and `link.sh` make the core use Godot's memory, and find the addresses of its functions. `test.sh` and `run.cjs` run the tests in a browser |
 | `checks/` | Tries to break it |
 
-The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `reactive_runtime.gd` knows which node owns which effect, and `reactive_each.gd` is `X.sync_each`.
+The GDScript on top is in [`addons/xeno`](../addons/xeno): `x.gd` is the API, `reactive_runtime.gd` knows which node owns which effect, and `reactive_each.gd` is `X.each`.
 
 **How it stays safe:**
 

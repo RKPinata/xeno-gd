@@ -117,7 +117,7 @@ func load_data():
 
 ## Show the Items of an Inventory
 
-The player finds items, uses them, and runs out of them, and the inventory panel has to follow all of it. Give each item a row with [`X.sync_each`](./lists.md), and let the item hold its count in a state:
+The player finds items, uses them, and runs out of them, and the inventory panel has to follow all of it. Give each item a row with [`X.each`](./lists.md), and let the item hold its count in a state:
 
 ```gdscript
 # item.gd
@@ -153,8 +153,13 @@ extends VBoxContainer
 var items := X.state([])
 
 func _ready():
-	X.sync_each(items, $Rows, make_row, func(item): return item.title)
+	X.each(by_title, $Rows, make_row)
 	X.effect(func(): $Empty.visible = items.value.is_empty())
+
+func by_title():
+	var sorted: Array = items.value.duplicate()
+	sorted.sort_custom(func(a, b): return a.title < b.title)
+	return sorted
 
 func make_row(item):
 	var row := ItemRow.new()
@@ -174,7 +179,7 @@ func use_item(item):
 		items.value = items.value.filter(func(other): return other != item)
 ```
 
-Here, the rows are sorted by title. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again. When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
+Here, the rows are sorted by title, and the list itself is not. Using an item writes one text and leaves the other rows alone. The button stays the same node, so it keeps the keyboard focus, and the player can press it again. When an item is used up, `use_item` takes it out of the list, and xeno frees its row.
 
 ## Bind a Slider or Checkbox to a Setting
 

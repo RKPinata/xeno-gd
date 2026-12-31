@@ -197,27 +197,28 @@ Runs a function immediately, and again whenever a value that it read changes. Us
   - [Guide: Values and Events](../guide/events.md)
   - [Guide: Lifetime and Owners](../guide/lifetime.md)
 
-### sync_each()
+### each()
 
-Keeps one node in a container for each item of a list, in the order of the list. It adds the node of a new item, and frees the node of an item that has left the list.
+Keeps one node in a parent for each item of a list, in the order of the list. It adds the node of a new item, and frees the node of an item that has left the list.
 
 - **Type**
 
   <!-- no-check: signature -->
   ```gdscript
-  static func sync_each(source: Variant, parent: Node, build: Callable, sort_key: Callable = Callable()) -> ReactiveScope
+  static func each(list: Variant, parent: Node, make: Callable) -> ReactiveScope
   ```
 
 - **Details**
 
-  - `source`: a `ReactiveState` or `ReactiveDerived` that holds an array, or a getter `Callable` that returns one. `null` counts as an empty list.
-  - `parent`: the container for the nodes. It should hold nothing else.
-  - `build`: receives an item and returns a new node for it, without adding it, or `null` for no node. If it reads a state, a change of that state builds this one node again.
-  - `sort_key`: receives an item and returns what to sort its node by, lowest first: a number, a string, or an array of several. Equal keys keep the order of the list. If it reads a state, a change of that state moves the node.
+  - `list`: a `ReactiveState` or `ReactiveDerived` that holds an array, or a `Callable` that returns one. A plain array is an error. `null` counts as an empty list.
+  - `parent`: the node to put the new nodes in. It should hold nothing else, and it shows one list at a time: a second one is an error.
+  - `make`: receives an item and returns a new node for it, which is not in the tree yet. It runs once for each item, also if it reads a state that changes later. Effects that it creates stop when the item leaves the list.
 
   Items are matched with `is_same()`. An item that stays in the list keeps its node, also when it moves.
 
-  The list stops, and its nodes are freed, when `parent` is freed, or when the effect, scope, or derived value stops that is running when you call `sync_each()`, whichever comes first. If nothing is running, the node that `build` belongs to takes its place. An effect that runs again counts as stopped. To stop it yourself, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+  The list lives as long as `parent`, whatever is running when you call `each()`. To stop it earlier and free its nodes, call [`stop()`](#scope-stop) on the returned [`ReactiveScope`](#reactivescope).
+
+  In a debug build, xeno warns when the array was changed in place, for example with `append()`. It also looks at the arrays in states that a sorted or filtered list comes from.
 
 - **Example**
 
@@ -227,7 +228,12 @@ Keeps one node in a container for each item of a list, in the order of the list.
   <!-- given: var row_scene: PackedScene -->
   ```gdscript
   func _ready():
-  	X.sync_each(towers, $Rows, make_row, func(tower): return -tower.level.value)
+  	X.each(by_level, $Rows, make_row)
+
+  func by_level():
+  	var sorted: Array = towers.value.duplicate()
+  	sorted.sort_custom(func(a, b): return a.level.value > b.level.value)
+  	return sorted
 
   func make_row(tower):
   	var row := row_scene.instantiate()
@@ -589,7 +595,7 @@ Stops the effect: unsubscribes it from everything, stops its nested effects, and
 
 ## ReactiveScope
 
-The object returned by [`X.scope()`](#scope) and [`X.sync_each()`](#sync-each).
+The object returned by [`X.scope()`](#scope) and [`X.each()`](#each).
 
 ### active {#scope-active}
 
@@ -637,7 +643,7 @@ Stops every effect in this scope, newest first.
 
 - **Details**
 
-  On the scope of a [`sync_each()`](#sync-each), it also frees the nodes.
+  On the scope of an [`each()`](#each), it also frees the nodes.
 
   Stopping is final, and you can call `stop()` twice.
 

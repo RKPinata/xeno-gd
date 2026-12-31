@@ -42,7 +42,7 @@ func _ready():
 | `computed({ get, set })` | none, use [a property](#derived-values-are-read-only) |
 | `watchEffect(fn)` | `X.effect(fn, owner)` |
 | `watch(source, cb, options)` | none, use [an effect or a signal](#there-is-no-watch) |
-| `v-for` | `X.sync_each(source, container, build)`, [without a `:key`](#lists-have-no-key) |
+| `v-for` | `X.each(list, parent, make)`, [without a `:key`](#lists-have-no-key) |
 | `onWatcherCleanup(fn)` | return a `Callable` from the callback |
 | the stop handle | `.stop()` on the returned effect |
 | `effectScope()` | `X.scope(fn, owner)`, with `.run(fn)` and `.stop()` |
@@ -153,13 +153,13 @@ X.effect(func():
 
 ## Lists Have No `:key`
 
-[`X.sync_each`](./lists.md) does the job of `v-for`: it keeps one node for each item, and a node stays with its item when the list changes. However, some things work differently:
+[`X.each`](./lists.md) does the job of `v-for`: it keeps one node for each item, and a node stays with its item when the list changes. However, some things work differently:
 
-- **Items are matched with `is_same()`, not by a key.** If you load a list again as new objects, all rows are built again, where Vue would find the old ones by their `id`.
+- **Items are matched with `is_same()`, not by a key.** If you load a list again as new objects, all rows are made again, where Vue would find the old ones by their `id`.
 
-- **The function that makes a row is not reactive in parts.** It takes the place of the component's template, but if it reads a state, a change of that state builds the whole row again. What changes in the row therefore goes in an `X.effect` in the row itself.
+- **The function that makes a row is not a template.** It runs once for each item, like the `setup` of a component. Setting `row.tower = tower` in it is like passing a prop. What changes in the row goes in an `X.effect`, in this function or in the row itself.
 
-- **Sorting needs no sorted copy of the list.** Instead, you pass a function that returns the sort key.
+- **A prop never changes.** A row always shows the same item. If another object takes the item's place in the list, it gets a new row.
 
 ## Derived Values Are Read-Only
 

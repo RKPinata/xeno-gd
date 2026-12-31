@@ -43,9 +43,7 @@ func maker_of(callback: Callable) -> Node:
 	var running: Variant = ReactiveCore.get_active_fn()
 	if running == null:
 		return null
-	var by: Object = (running as Callable).get_object()
-	# X.sync_each runs its functions in effects of its own. What they make belongs to the row.
-	return null if by == maker or by is ReactiveEach else maker
+	return null if (running as Callable).get_object() == maker else maker
 
 
 # X.runtime can be replaced, for tests. Each one remembers what was tracking.
@@ -146,6 +144,22 @@ func _add_scope(owner: Node) -> ReactiveScope:
 	else:
 		guard.attach()
 	return scope
+
+
+## Stops now what this node and all that is in it own. For a node that waits for
+## [method Node.queue_free].
+func release(node: Node) -> void:
+	var ids: Array[int] = []
+	_find_owners(node, ids)
+	for id: int in ids:
+		_release_owner(id)
+
+
+func _find_owners(node: Node, ids: Array[int]) -> void:
+	if _owner_scopes.has(node.get_instance_id()):
+		ids.push_back(node.get_instance_id())
+	for child: Node in node.get_children(true):
+		_find_owners(child, ids)
 
 
 func _release_owner(id: int) -> void:

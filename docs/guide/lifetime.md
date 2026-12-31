@@ -99,12 +99,9 @@ Nothing counts as running inside `X.untracked` or a cleanup, or in the `_ready()
 
 ### Lists
 
-[`X.sync_each`](./lists.md) takes no owner. A list has two instead, and it stops, and frees its rows, as soon as one of them goes away:
+The rules above are not for lists. A list made with [`X.each`](./lists.md) always belongs to the parent of its rows, whatever is running, and stops when that is freed.
 
-- the container
-- the effect, scope, or derived value that is running, or else the node of the function that makes the rows
-
-For example, a panel can fill a container elsewhere in the scene, with a method of its own that makes the rows. The rows then go away when the panel is freed, or when the container is. Because there is always a container, a list never causes the error that the next section is about.
+What you create in the function that makes a row belongs to that row, and stops when its item leaves the list.
 
 ## "This Effect Has No Owner"
 
@@ -156,7 +153,7 @@ Adding a node to the tree runs its `_ready()` immediately, and that of its child
 
 This holds for `_ready()`, also if it waits there with `await owner.ready`. If the enemy reads a state in its `_init()` or `_enter_tree()`, or in a method that the outer effect calls, such as `setup()`, then the outer effect follows that state too, and adds another enemy when it changes. Wrap such a call in [`X.untracked`](./batching.md#read-without-tracking), or do it in `_ready()`.
 
-If you want one node for each item of a list, use [`X.sync_each`](./lists.md) to spawn them.
+If you want one node for each item of a list, use [`X.each`](./lists.md) to spawn them.
 
 ## Effects That Pile Up
 

@@ -1,5 +1,5 @@
 extends SceneTree
-const NAMES := { vanilla = "vanilla", rebuild = "xeno, rebuild", synced = "xeno, sync_each" }
+const NAMES := { vanilla = "vanilla", rebuild = "xeno, rebuild", synced = "xeno, X.each" }
 func med(a: Array) -> float: a.sort(); return a[a.size() / 2] / 1000.0
 func mk(k: String, i: int) -> Variant:
 	var t: Variant = load("res://demo/%s/tower.gd" % k).new(); t.title = "T%04d" % i

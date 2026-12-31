@@ -52,27 +52,27 @@ Between writes, effects and derived values take no processing time. xeno does no
 
 ## Lists
 
-Imagine a panel that shows 500 towers, sorted by level, with a row for each. A row has a button that upgrades its tower, and the button is disabled when the player has too little gold. We could make all rows again whenever something changes. While this works, the problem is that upgrading **one** tower then builds 500 rows. [`X.sync_each`](./lists.md) avoids this by keeping the row of every item that stays in the list. Here is the difference in milliseconds, where "by hand" means plain GDScript with signals:
+Imagine a panel that shows 500 towers, sorted by level, with a row for each. A row has a button that upgrades its tower, and the button is disabled when the player has too little gold. We could make all rows again whenever something changes. While this works, the problem is that upgrading **one** tower then builds 500 rows. [`X.each`](./lists.md) avoids this by keeping the row of every item that stays in the list. Here is the difference in milliseconds, where "by hand" means plain GDScript with signals:
 
-| | By hand | All rows made again | [`X.sync_each`](./lists.md) |
+| | By hand | All rows made again | [`X.each`](./lists.md) |
 | --- | --- | --- | --- |
-| Upgrade a tower, which changes its text and its place | 4.1 | 56 | 1.6 |
-| Add a tower | 3.3 | 55 | 0.5 |
-| Sell a tower | 0.03 | 56 | 0.3 |
-| Open the panel | 36 | 43 | 49 |
+| Upgrade a tower, which changes its text and its place | 3.3 | 46 | 2.1 |
+| Add a tower | 2.6 | 45 | 1.1 |
+| Sell a tower | 0.02 | 46 | 1.0 |
+| Open the panel | 31 | 34 | 36 |
 
-With all rows made again, upgrading, adding, or selling a tower takes more than three frames at 60 frames per second, even though a sale only has to remove one row.
+With all rows made again, upgrading, adding, or selling a tower takes almost three frames at 60 frames per second, even though a sale only has to remove one row.
 
-When a tower is added or upgraded, the version by hand puts all rows in order again, while `X.sync_each` only puts the row of that tower in its place.
+The version by hand sorts and moves the rows when a tower is added or upgraded, but not when one is sold. With `X.each`, the sorted list is a derived value, which is worked out again after each change. That is most of the time for adding and selling, and it is the reason why selling takes longer than by hand. Here, the list is sorted [by keys that are read once](./lists.md#sort-and-filter). With `sort_custom`, an upgrade took 4.1 ms.
 
-An upgrade costs gold, and every row reads the gold for its button. So an upgrade runs an effect in each of the 500 rows, which is most of its time with `X.sync_each`.
+An upgrade costs gold, and every row reads the gold for its button. So an upgrade also runs an effect in each of the 500 rows.
 
-However, opening the panel takes longer than by hand, and each row needs more memory. A row took 17 KB by hand, and 22 KB with `X.sync_each`.
+Opening the panel takes a little longer than by hand, and each row needs more memory. A row took 17 KB by hand, and 20 KB with `X.each`.
 
 This was measured with the same version and build of Godot, headless on a cloud machine. Drawing the rows and laying them out is not included. To measure it yourself, set up the repository as above and run this in its root folder. It takes about a minute, and also prints the times for 10 and 100 rows:
 
 ```sh
-GODOT=/path/to/godot experiments/run.sh sync_each
+GODOT=/path/to/godot experiments/run.sh each
 ```
 
 ## Optimizations
@@ -161,7 +161,7 @@ X.effect(func():
 	rebuild_list(items.value))
 ```
 
-Here, a change in health rebuilds the list too. Instead, use one effect for each part that changes on its own. For the list, use [`X.sync_each`](./lists.md), with an `X.effect` in each row:
+Here, a change in health rebuilds the list too. Instead, use one effect for each part that changes on its own. For the list, use [`X.each`](./lists.md), with an `X.effect` in each row:
 
 <!-- given: var health := X.state(100) -->
 <!-- given: var title := X.state("Ada") -->
@@ -170,7 +170,7 @@ Here, a change in health rebuilds the list too. Instead, use one effect for each
 ```gdscript
 X.effect(func(): $Health.value = health.value)
 X.effect(func(): $Title.text = title.value)
-X.sync_each(items, $Items, make_row)
+X.each(items, $Items, make_row)
 ```
 
 The same goes for what you compute from a list. A derived value that sums the array in a state goes through all of it after each change, which took 44 µs for 1,000 numbers. If you hold a large collection of items that change one at a time, give each item its own states and its own effect.

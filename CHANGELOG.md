@@ -8,12 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - xeno runs on the web. [Turn on Extensions Support](docs/guide/getting-started.md#export-to-the-web) in the export preset.
 - [`X.from`](docs/guide/from.md), which takes a value from another node that may come and go. It gets the name of a group or a node, and a fallback for while there is none.
-- [`X.sync_each`](docs/guide/lists.md), which keeps one node for each item of a list, in order. An item that stays keeps its node.
+- [`X.each`](docs/guide/lists.md), which keeps one node for each item of a list, in order. An item that stays keeps its node. In a debug build, it warns when the list was changed in place, for example with `cities.value.append(city)`.
 - [Types for states](docs/guide/state.md#give-the-value-a-type). Write one down, as in `var health: ReactiveInt = X.state(100)`, and the editor checks it. Extend `ReactiveState` for a type of your own.
 
 ### Changed
 
-- `X.sync` is now [`X.effect`](docs/guide/effect.md), `ReactiveListener` is `ReactiveEffect`, and `X.is_listener` is `X.is_effect`. Replace the names in your project; what they do is the same. `X.sync_each` keeps its name.
+- `X.sync` is now [`X.effect`](docs/guide/effect.md), `ReactiveListener` is `ReactiveEffect`, and `X.is_listener` is `X.is_effect`. Replace the names in your project; what they do is the same.
 - The download is now `xeno.zip`. To update, close the project and replace the folder `addons/xeno`.
 - A state that starts as a number, a boolean or text keeps that type. Start it with `X.state()` if it has to hold `null` or different types.
 - A node that is spawned inside an effect keeps its own effects when the outer one runs again. They belong to [the node of their callback](docs/guide/lifetime.md#the-four-owner-rules) now, unless that is also the node of the outer effect. In return, a method of another node that creates an effect [adds one more](docs/guide/lifetime.md#effects-that-pile-up) each time an effect calls it.
