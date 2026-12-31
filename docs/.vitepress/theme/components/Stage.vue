@@ -2,6 +2,7 @@
 // The enemy as a picture of its script. Each line of code has one part here: its
 // ink is `health`, the bar is `$Bar`, its eyes are `is_dead`, and `fall` tips it
 // over. A change goes from part to part along a line, in the order it really has.
+// A script may have only `health` and `$Bar`. Then the enemy falls when it has none left.
 import { computed } from 'vue'
 import { FRONT, LINE, outlineOf, pathOf, project, SPAN, taut, type Point } from './outline'
 import Specimen, { type Figure } from './Specimen.vue'
@@ -23,7 +24,8 @@ const PAST = 0.4 // radians past the end of an arm, so that a line leaves it wit
 const EYE = [13.75, 11, FRONT]
 
 const isNow = (name: string) => steps.shown[name]?.now
-const isDown = computed(() => steps.values.fall)
+const isWhole = computed(() => 'is_dead' in steps.values)
+const isDown = computed(() => (isWhole.value ? steps.values.fall : steps.values.health <= 0))
 const place = (width: number, height: number) => {
   const isNarrow = width < NARROW
   const beside = BAR + 2 * GAP + LINE + (isNarrow ? 60 : 108)
@@ -39,7 +41,7 @@ const cast = (width: number, height: number): Figure[] => [{
   was: isNow('fall') ? 1 : before('health') / 100, // all of it falls, so all of it is red
   hits: steps.at.write,
   down: isDown.value,
-  shut: steps.values.is_dead,
+  shut: isWhole.value ? steps.values.is_dead : isDown.value,
   lit: isNow('is_dead') && steps.shown.is_dead.changed,
   asked: isNow('is_dead') && !steps.shown.is_dead.changed,
   pointed: pointed.value === 'is_dead',
@@ -85,8 +87,8 @@ const layout = (width: number, height: number) => {
     links: [
       { name: 'health', path: pathOf([[isDown.value ? right : body.at(body.level(Math.min(y, bottom - 8), 'Right'))[0], y], node]) },
       { name: '$Bar', path: pathOf([node, [width - BAR, y]]) },
-      { name: 'is_dead', path: pathOf(taut([node, ...around.walk(around.level(y, 'Right'), upRight - PAST).filter(([x]) => x > toEyes[0]), toEyes])) },
-      { name: 'fall', path: pathOf(taut([fromEyes, ...around.walk(upLeft + PAST, downLeft - PAST).filter(([x]) => x < fromEyes[0] - 10), toFeet])) },
+      ...(isWhole.value ? [{ name: 'is_dead', path: pathOf(taut([node, ...around.walk(around.level(y, 'Right'), upRight - PAST).filter(([x]) => x > toEyes[0]), toEyes])) },
+      { name: 'fall', path: pathOf(taut([fromEyes, ...around.walk(upLeft + PAST, downLeft - PAST).filter(([x]) => x < fromEyes[0] - 10), toFeet])) }] : []),
     ],
   }
 }
@@ -116,15 +118,15 @@ const point = (name?: string) => { pointed.value = name }
           <path v-if="at.whole" :d="at.whole" />
           <template v-if="at.ink"><path class="casing" :d="at.ink" /><path class="inside" :d="at.ink" /></template>
           <path class="touch" :d="at.body" @pointerenter="point(isDown ? 'fall' : 'health')" @pointerleave="point()" @click="emit('hit')" />
-          <circle v-for="([x, y], i) in at.sockets" :key="i" class="touch" :cx="x" :cy="y" :r="at.unit * 8" @pointerenter="point('is_dead')" @pointerleave="point()" @click="emit('hit')" />
+          <circle v-for="([x, y], i) in at.sockets" :key="i" class="touch" :cx="x" :cy="y" :r="at.unit * 8" @pointerenter="point(isWhole ? 'is_dead' : 'health')" @pointerleave="point()" @click="emit('hit')" />
         </svg>
         <template v-for="link in at.links" :key="link.name">
           <i v-if="steps.marks[link.name]" class="dot" :class="{ moving: steps.isMoving && steps.marks[link.name].now, same: steps.shown[link.name]?.changed === false }" :style="{ offsetPath: `path('${link.path}')` }" />
         </template>
         <p class="name health" :class="{ above: steps.values.health < 10, narrow: width < NARROW }" :style="{ left: `${at.right + (width < NARROW ? 9 : 13)}px`, top: `${at.y}px` }" @pointerenter="point('health')" @pointerleave="point()"><span :class="look('health')">health <b>{{ steps.values.health }}</b></span></p>
         <p class="name bar-name" :style="{ top: `${at.row}px` }" @pointerenter="point('$Bar')" @pointerleave="point()"><span :class="look('$Bar')">$Bar <b>{{ steps.values.$Bar }}</b></span></p>
-        <p class="name mid" :style="{ left: `${at.eyes}px`, top: `${at.row}px` }" @pointerenter="point('is_dead')" @pointerleave="point()"><span :class="look('is_dead')">is_dead <b>{{ steps.values.is_dead }}</b></span></p>
-        <p class="name mid" :style="{ left: `${at.feet[0]}px`, top: `${at.feet[1]}px` }" @pointerenter="point('fall')" @pointerleave="point()"><span :class="look('fall')">fall</span></p>
+        <p v-if="isWhole" class="name mid" :style="{ left: `${at.eyes}px`, top: `${at.row}px` }" @pointerenter="point('is_dead')" @pointerleave="point()"><span :class="look('is_dead')">is_dead <b>{{ steps.values.is_dead }}</b></span></p>
+        <p v-if="isWhole" class="name mid" :style="{ left: `${at.feet[0]}px`, top: `${at.feet[1]}px` }" @pointerenter="point('fall')" @pointerleave="point()"><span :class="look('fall')">fall</span></p>
       </template>
     </template>
   </Specimen>
