@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts an experiment together with the addon in a temporary project and runs it.
-#   GODOT=/path/to/godot experiments/run.sh each|native|blood|crowd
+#   GODOT=/path/to/godot experiments/run.sh each|native|blood|crowd|grand_strategy
 # blood also needs the compiler: BLOOD=/path/to/blood
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,8 +27,11 @@ case "${1:-}" in
 	crowd)
 		cp "$here"/crowd/*.gd "$project/"
 		scripts="run" ;;
+	grand_strategy)
+		cp "$here"/grand_strategy/*.gd "$project/"
+		scripts="run" ;;
 	*)
-		echo "Usage: GODOT=/path/to/godot $0 each|native|blood|crowd" >&2
+		echo "Usage: GODOT=/path/to/godot $0 each|native|blood|crowd|grand_strategy" >&2
 		exit 1 ;;
 esac
 

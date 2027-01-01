@@ -3,7 +3,7 @@
 Prototypes and what we learned from them. Nothing in this folder is part of the addon, and Godot ignores it.
 
 ```sh
-GODOT=/path/to/godot experiments/run.sh each   # also: native, blood, crowd
+GODOT=/path/to/godot experiments/run.sh each   # also: native, blood, crowd, grand_strategy
 ```
 
 All times were measured headless with an editor build of Godot 4.7.2 on a cloud machine. They leave out drawing and layout. "GDScript" is xeno as it was then, when its core was written in GDScript. `X.sync` is what `X.effect` was called then, and a listener is an effect.
@@ -17,6 +17,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [The same in Blood](blood) | About as fast overall: slower reads, faster writes |
 | [All of xeno in Blood](../native) | Grew into xeno's core |
 | [Huge crowds](crowd) | Shelved as a separate problem |
+| [A grand strategy game](grand_strategy) | Plain Godot is enough |
 | [Names for a smaller API](api_names) | In the addon: `state`, `derived`, `from`, `effect` and `each` |
 
 ## Lists
@@ -113,6 +114,10 @@ Not tried: Windows, macOS, a release build of Godot, and what happens after a fa
 ## Huge crowds
 
 10,000 zombies that move every frame do not belong in xeno. Simulated in plain arrays, with a `MultiMesh` and a few totals written to states once per frame, a frame took 2.2 ms, of which xeno took 0.04 ms. The crowd is a simulation, and xeno is the dashboard. The test had no collisions or pathfinding.
+
+## A grand strategy game
+
+5,000 provinces that change every day, and a panel with totals of one country. With every value in a state, a day took 7.1 ms, and 1.4 ms with plain variables. With plain provinces and states only for the panel, xeno was as fast as one signal and a function that refreshes the panel, but it also saved little work. [The write-up](grand_strategy/README.md) has the numbers, the plain way and what this does not show.
 
 ## Tried and dropped
 
