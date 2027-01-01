@@ -18,6 +18,7 @@ All times were measured headless with an editor build of Godot 4.7.2 on a cloud 
 | [All of xeno in Blood](../native) | Grew into xeno's core |
 | [Huge crowds](crowd) | Shelved as a separate problem |
 | [A grand strategy game](grand_strategy) | Plain Godot is enough |
+| [A resolver for effects](effects) | Works for two games, but plain code is as good |
 | [Names for a smaller API](api_names) | In the addon: `state`, `derived`, `from`, `effect` and `each` |
 
 ## Lists
@@ -118,6 +119,10 @@ Not tried: Windows, macOS, a release build of Godot, and what happens after a fa
 ## A grand strategy game
 
 5,000 provinces that change every day, and a panel with totals of one country. With every value in a state, a day took 7.1 ms, and 1.4 ms with plain variables. With plain provinces and states only for the panel, xeno was as fast as one signal and a function that refreshes the panel, but it also saved little work. [The write-up](grand_strategy/README.md) has the numbers, the plain way and what this does not show.
+
+## A resolver for effects
+
+Not about xeno, but about what could be worth building instead: a library that runs the effects of a turn-based game in the right order. One resolver of 63 lines ran a card fight and a tactics battle without a change. But both took more code than in plain GDScript, where a function call already gives the right order. [The write-up](effects/README.md) has the comparison, and three rules to copy instead.
 
 ## Tried and dropped
 
