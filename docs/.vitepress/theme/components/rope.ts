@@ -8,12 +8,15 @@ import type { Point } from './outline'
 const COUNT = 26
 const FALL = 2600 // px per second, each second
 const STEP = 1 / 120 // seconds
+const CALM = 0.06 // how much of the way to where it rests it is drawn in each step, once it has swung for a second
 
 export interface Ends { from: Point; to?: Point; floor: number; wall: number; long: number }
 
 export function useRope(ends: () => Ends) {
   const points = ref<Point[]>([])
   let old: Point[] = []
+  let rest: Point[] = []
+  let age = 0 // seconds since its ends moved
   let handle = 0
   let last = 0
   let quiet = 0
@@ -46,24 +49,43 @@ export function useRope(ends: () => Ends) {
       }
     }
     next[0] = [...from]
-    if (to) next[COUNT - 1] = [...to]
+    if (to) {
+      next[COUNT - 1] = [...to]
+      // Left to itself, it could stay in a knot where its two ends are nearly above each other.
+      const share = CALM * Math.min(1, (age += STEP))
+      rest.forEach(([x, y], i) => { next[i] = [next[i][0] + (x - next[i][0]) * share, next[i][1] + (y - next[i][1]) * share] })
+    }
     old = now
     points.value = next
     return Math.max(...next.map((point, i) => Math.hypot(point[0] - now[i][0], point[1] - now[i][1])))
   }
-  /** Puts it where it comes to rest, without showing the way there. */
-  const settle = () => {
-    for (let i = 0; i < 600; i++) if (step() < 0.02 && i > 60) break
-  }
-  /** Hangs it up roughly, for settle() to go on from. */
-  const hang = () => {
-    const { from, to = from, long } = ends()
-    points.value = old = Array.from({ length: COUNT }, (_, i) => {
-      const share = i / (COUNT - 1)
-      return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share + 2 * long * share * (1 - share)]
+  /** How it hangs between its two ends: in a catenary. */
+  const hung = (): Point[] => {
+    const { from, to = from, long, floor } = ends() // loose, it falls from there
+    const side = Math.sign(to[0] - from[0]) || 1
+    const wide = Math.max(1, Math.abs(to[0] - from[0]))
+    const rise = from[1] - to[1]
+    const length = Math.max(long, 1.001 * Math.hypot(wide, rise))
+    const ratio = Math.sqrt(length ** 2 - rise ** 2) / wide
+    let [low, high] = [0.0001, 20]
+    for (let i = 0; i < 40; i++) {
+      const middle = (low + high) / 2
+      if (Math.sinh(middle) / middle < ratio) low = middle
+      else high = middle
+    }
+    const bend = wide / 2 / low
+    const start = Math.atanh(rise / length) * bend - wide / 2 // from its lowest point
+    return Array.from({ length: COUNT }, (_, i) => {
+      const at = Math.asinh(Math.sinh(start / bend) + (length * i) / (COUNT - 1) / bend)
+      return [from[0] + side * (at * bend - start), Math.min(floor, from[1] - (Math.cosh(at) - Math.cosh(start / bend)) * bend)]
     })
   }
-  const lay = () => { hang(); settle() }
+  const tie = () => { points.value = old = rest = hung() }
+  /** Puts it where it comes to rest, without showing the way there. */
+  const settle = () => {
+    if (ends().to) return tie()
+    for (let i = 0; i < 600; i++) if (step() < 0.02 && i > 60) break
+  }
   const loop = (time: number) => {
     let left = Math.min(0.05, (time - last) / 1000)
     last = time
@@ -72,19 +94,19 @@ export function useRope(ends: () => Ends) {
     quiet = far < 0.04 ? quiet + 1 : 0
     handle = quiet > 10 ? 0 : requestAnimationFrame(loop)
   }
-  hang()
-  onMounted(() => {
-    still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    lay()
-  })
+  tie()
+  onMounted(() => { still = matchMedia('(prefers-reduced-motion: reduce)').matches })
   onBeforeUnmount(() => cancelAnimationFrame(handle))
   return {
     points,
+    /** Hangs it up in a new place. */
+    hang: () => { tie(); if (!ends().to) settle() },
     /** Its ends have moved: it follows, or is there at once. */
-    move: (isNew = false) => {
-      if (isNew) lay()
-      else if (still) settle()
-      else if (!handle) { last = performance.now(); quiet = 0; handle = requestAnimationFrame(loop) }
+    move: () => {
+      if (still) return settle()
+      rest = hung()
+      age = 0
+      if (!handle) { last = performance.now(); quiet = 0; handle = requestAnimationFrame(loop) }
     },
   }
 }

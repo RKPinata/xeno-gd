@@ -46,7 +46,7 @@ const LIGHT = [-0.32, 0.9, 0.55]
 /** The shadow goes straight back, so that it stays clear of what is drawn beside a creature. */
 const BACK = 0.7
 /** The lines of the print: how far apart, how steep, and how far they follow the surface. */
-export const PITCH = 6
+const PITCH = 6
 const SLOPE = 0.6
 const BEND = 0.4 // much more, and a line would turn back on itself
 
@@ -125,16 +125,16 @@ const body = /* glsl */ `
     vec3 color = mix(mix(ground, thin, bare * (1.0 - full)), mix(ink, deep, toned * full), cover);
     // What has just gone is red, with only enough ink on it to stay round.
     color = mix(color, mix(signal, ink, hatch(mix(-0.2, mix(0.3, -0.2, lit), form), rise)), fresh);
-    // The eyes: cut out of the ink, or drawn with it where there is none left.
+    // The eyes keep their look at any level: a hole with a rim of ink around it.
     if (facing.z > -0.2 && at.z > 0.0) {
       float d = leaf(vec2(-abs(at.x), at.y), eyes);
       float inside = 1.0 - step1(0.0, d);
-      float rim = 1.0 - step1(1.5, d);
-      color = mix(color, ink, rim * full);
-      color = mix(color, mix(mix(ink, ground, full), signal, alert), inside);
+      float rim = 1.0 - step1(mix(0.4, 1.5, eyes), d); // thinner when shut, or the line would be too heavy
+      color = mix(color, ink, rim);
+      color = mix(color, mix(mix(ink, ground, max(full, smoothstep(0.05, 0.2, eyes))), signal, alert), inside);
       float away = d * unit / ${THICK.toFixed(1)}; // in pixels
       // Close to the ink, which it needs to stand out: that is the rim, or the eye itself.
-      float from = 3.0 * full;
+      float from = 3.0;
       float around = step1(from, away) * (1.0 - step1(from + ${LINE.toFixed(1)}, away));
       color = mix(color, mix(ink, ground, full), around * pointed);
       color = mix(color, signal, around * asked);
@@ -252,10 +252,10 @@ export function createPress() {
   }
   let [wide, high] = [0, 0]
   return {
-    /** Prints the poses on a canvas that is `width` by `height` CSS pixels. */
-    print: (canvas: HTMLCanvasElement, width: number, height: number, poses: Pose[], inks: Inks) => {
+    /** Prints the poses on a canvas that is `width` by `height` CSS pixels, and `room` more on every side. */
+    print: (canvas: HTMLCanvasElement, width: number, height: number, poses: Pose[], inks: Inks, room = 0) => {
       const scale = Math.min(devicePixelRatio, 2)
-      const [w, h] = [Math.round(width * scale), Math.round(height * scale)]
+      const [w, h] = [Math.round((width + 2 * room) * scale), Math.round((height + 2 * room) * scale)]
       if (w > wide || h > high) renderer.setSize((wide = Math.max(w, wide)), (high = Math.max(h, high)), false)
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
       shared.scale.value = scale
@@ -266,8 +266,10 @@ export function createPress() {
       set(deep, inks.deep)
       set(thin, inks.thin)
       own.night.value = inks.night ? 1 : 0
-      camera.right = w / scale
-      camera.bottom = -h / scale
+      camera.left = -room
+      camera.top = room
+      camera.right = w / scale - room
+      camera.bottom = room - h / scale
       camera.updateProjectionMatrix()
       renderer.setViewport(0, 0, w, h)
       renderer.setClearColor(0, 0)

@@ -22,7 +22,7 @@ You can also use one signal that says which value changed. This was measured lat
 - 1.25 µs with a signal for each value
 - 1.33 µs with xeno
 
-So xeno is about as fast as signals that update one label.
+So xeno is about as fast as signals that update one label. These times are for setting the text. Godot lays out and draws it later in the frame, which takes longer than any of them.
 
 ## Measurements
 
